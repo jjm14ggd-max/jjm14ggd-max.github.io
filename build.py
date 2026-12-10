@@ -1092,7 +1092,7 @@ def render_portfolio(posts):
 
 <section class="wrap pf-section" id="projects">
   <h2>오픈소스·인프라 프로젝트</h2>
-  <p class="pf-sub">셋 다 “설치해 봤다”에서 끝내지 않고, 측정값과 런북을 남기는 것을 목표로 했습니다.</p>
+  <p class="pf-sub">모두 “설치해 봤다”에서 끝내지 않고, 측정값과 런북을 남기는 것을 목표로 했습니다.</p>
   {''.join(projects)}
 </section>
 
