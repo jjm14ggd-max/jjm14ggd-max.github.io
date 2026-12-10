@@ -9,7 +9,7 @@ Jekyll 없이 **순수 HTML/CSS + 파이썬 생성 스크립트**로 만들어 G
 ## 글 발행 (한 줄)
 
 ```bash
-cd ~/blog-repo            # 이 저장소
+cd /workspace/blog-repo   # 이 저장소
 python3 build.py && git push
 ```
 
