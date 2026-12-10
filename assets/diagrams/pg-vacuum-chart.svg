@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1260" role="img" aria-labelledby="t d" id="bloat-chart">
+<title id="t">PostgreSQL 16.2 autovacuum·bloat·XID 실측</title>
+<desc id="d">기본/튜닝 autovacuum 의 dead tuple·파일 크기, long transaction 이 xmin 을 고정했을 때, VACUUM 과 VACUUM FULL 의 크기·잠금을 실측한 차트.</desc>
+<style>text{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-0.01em}</style>
+<rect width="900" height="1260" fill="#ffffff"/>
+<text x="34.0" y="38.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >① 같은 부하, 다른 청소기 — dead tuple 은 계속 쌓인다</text>
+<text x="34.0" y="60.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >200,000행 × 12패스 전체 UPDATE · 2,000행 트랜잭션 · autovacuum_naptime 3초 (두 설정 공통)</text>
+<line x1="88" y1="364.0" x2="720" y2="364.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="368.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >0k</text>
+<line x1="88" y1="310.0" x2="720" y2="310.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="314.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >80k</text>
+<line x1="88" y1="256.0" x2="720" y2="256.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="260.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >160k</text>
+<line x1="88" y1="202.0" x2="720" y2="202.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="206.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >240k</text>
+<line x1="88" y1="148.0" x2="720" y2="148.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="152.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >320k</text>
+<line x1="88" y1="94.0" x2="720" y2="94.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="98.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >400k</text>
+<line x1="88" y1="364" x2="720" y2="364" stroke="#7b8898" stroke-width="1.2"/>
+<text x="88.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >0s</text>
+<text x="246.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >13s</text>
+<text x="404.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >26s</text>
+<text x="562.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >39s</text>
+<text x="720.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >52s</text>
+<path d="M90.4,364.0 L102.5,338.4 L115.8,284.4 L128.0,314.1 L140.1,308.6 L152.2,364.0 L164.3,273.6 L176.4,218.2 L189.7,270.4 L201.8,208.3 L213.9,192.1 L226.0,357.3 L238.1,280.4 L250.2,248.0 L263.6,363.9 L275.7,319.4 L287.8,284.3 L299.9,246.5 L312.0,355.5 L325.3,285.8 L337.4,237.2 L349.5,357.4 L361.6,310.2 L373.7,363.5 L387.0,272.2 L399.2,242.5 L411.3,344.1 L423.4,311.5 L435.5,257.5 L447.6,277.5 L460.9,277.5 L473.0,253.2 L485.1,230.3 L497.2,215.4 L509.3,250.8 L522.7,236.0 L534.8,226.5 L546.9,198.2 L559.0,175.2 L571.1,175.2 L583.2,270.7 L596.5,218.1 L608.6,185.7 L620.7,149.2 L632.8,304.6 L644.9,274.9 L658.3,234.4 L670.4,234.4 L682.5,278.0 L694.6,218.6" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M89.2,364.0 L102.5,320.8 L115.8,288.4 L128.0,256.0 L140.1,315.4 L152.2,262.8 L164.3,211.5 L177.6,310.9 L189.7,283.9 L201.8,283.9 L213.9,343.8 L226.0,311.4 L239.3,285.7 L251.4,357.3 L263.6,335.7 L275.7,312.7 L287.8,312.7 L301.1,364.0 L313.2,337.0 L325.3,364.0 L337.4,353.2 L349.5,334.3 L361.6,315.4 L374.9,345.2 L387.0,364.0 L399.2,345.1 L411.3,334.3 L423.4,305.9 L436.7,311.4 L448.8,279.0 L460.9,279.0 L473.0,336.9 L485.1,301.8 L497.2,357.3 L510.5,292.5 L522.7,243.9 L534.8,358.4 L546.9,308.5 L559.0,254.5 L572.3,357.5 L584.4,314.3 L596.5,277.8 L608.6,238.7 L621.9,338.5 L634.0,295.3 L646.1,327.7 L658.3,283.2 L670.4,233.2 L682.5,336.9 L695.8,336.9 L707.9,281.5 L720.0,358.8" fill="none" stroke="#0d8b7c" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="734" y="94" width="132" height="86" rx="8" fill="#fff" stroke="#dde4ef"/>
+<line x1="746" y1="114" x2="764" y2="114" stroke="#b45309" stroke-width="2.4"/>
+<text x="770.0" y="118.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >기본 0.2 / 200</text>
+<line x1="746" y1="144" x2="764" y2="144" stroke="#0d8b7c" stroke-width="2.4"/>
+<text x="770.0" y="148.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >튜닝 0.02 / 1000</text>
+<text x="734.0" y="214.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" >최대 dead</text>
+<text x="734.0" y="231.0" font-size="10.5" fill="#b45309" text-anchor="start" font-weight="700" >기본 254,703</text>
+<text x="734.0" y="247.0" font-size="10.5" fill="#0d8b7c" text-anchor="start" font-weight="700" >튜닝 209,930</text>
+<line x1="140.7" y1="94" x2="140.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="193.3" y1="94" x2="193.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="246.0" y1="94" x2="246.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="298.7" y1="94" x2="298.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="351.3" y1="94" x2="351.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="404.0" y1="94" x2="404.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="456.7" y1="94" x2="456.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="509.3" y1="94" x2="509.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="562.0" y1="94" x2="562.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="614.7" y1="94" x2="614.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="667.3" y1="94" x2="667.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="720.0" y1="94" x2="720.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<text x="88.0" y="398.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" >세로 점선 = 전체 UPDATE 1패스 경계</text>
+<text x="34.0" y="438.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >② 부하가 끝나도 파일은 안 줄어든다 — VACUUM FULL 로 잰 진짜 bloat</text>
+<text x="34.0" y="460.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >VACUUM 은 페이지를 '재사용 가능'으로 표시할 뿐 OS 에 돌려주지 않는다</text>
+<rect x="176.0" y="516.2" width="22" height="111.8" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="187.0" y="510.2" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >128</text>
+<rect x="202.0" y="530.9" width="22" height="97.1" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="213.0" y="524.9" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >111</text>
+<text x="200.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >heap (부하 종료)</text>
+<rect x="331.0" y="585.3" width="22" height="42.7" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="342.0" y="579.3" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >49</text>
+<rect x="357.0" y="585.3" width="22" height="42.7" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="368.0" y="579.3" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >49</text>
+<text x="355.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >VACUUM FULL 후</text>
+<rect x="486.0" y="610.8" width="22" height="17.2" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="497.0" y="604.8" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >20</text>
+<rect x="512.0" y="613.2" width="22" height="14.8" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="523.0" y="607.2" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >17</text>
+<text x="510.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >index (부하 종료)</text>
+<rect x="641.0" y="621.9" width="22" height="6.1" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="652.0" y="615.9" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >7</text>
+<rect x="667.0" y="621.9" width="22" height="6.1" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="678.0" y="615.9" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >7</text>
+<text x="665.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >index 재작성 후</text>
+<line x1="150" y1="628" x2="830" y2="628" stroke="#7b8898" stroke-width="1.2"/>
+<rect x="60" y="494" width="10" height="10" rx="2" fill="#b45309"/>
+<text x="74.0" y="503.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >기본</text>
+<rect x="106" y="494" width="10" height="10" rx="2" fill="#0d8b7c"/>
+<text x="120.0" y="503.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >튜닝</text>
+<text x="830.0" y="503.0" font-size="10.5" fill="#7b8898" text-anchor="end" font-weight="400" >파일 2.62배 / 2.27배 (기본 / 튜닝)</text>
+<text x="34.0" y="702.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >③ bloat 는 seq scan 의 I/O 로 청구된다</text>
+<text x="34.0" y="724.0" font-size="11" fill="#7b8898" text-anchor="start" font-weight="400" >같은 결과를 내는 seq scan 의 buffer 수 (EXPLAIN ANALYZE BUFFERS)</text>
+<rect x="100" y="771.2" width="64" height="114.8" rx="4" fill="#b45309" opacity="0.9"/>
+<text x="132.0" y="763.2" font-size="11" fill="#b45309" text-anchor="middle" font-weight="700" >16,355 buf</text>
+<text x="132.0" y="902.0" font-size="10.5" fill="#4a5768" text-anchor="middle" font-weight="400" >109.4 ms</text>
+<text x="132.0" y="918.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >기본</text>
+<rect x="220" y="786.3" width="64" height="99.7" rx="4" fill="#0d8b7c" opacity="0.9"/>
+<text x="252.0" y="778.3" font-size="11" fill="#0d8b7c" text-anchor="middle" font-weight="700" >14,209 buf</text>
+<text x="252.0" y="902.0" font-size="10.5" fill="#4a5768" text-anchor="middle" font-weight="400" >85.9 ms</text>
+<text x="252.0" y="918.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >튜닝</text>
+<line x1="80" y1="886" x2="405" y2="886" stroke="#7b8898" stroke-width="1.2"/>
+<text x="80.0" y="748.0" font-size="12" fill="#0d8b7c" text-anchor="start" font-weight="700" >−13.1% 페이지</text>
+<text x="469.0" y="702.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >④ 커밋 안 한 트랜잭션 하나가 청소를 멈춘다</text>
+<text x="469.0" y="724.0" font-size="11" fill="#7b8898" text-anchor="start" font-weight="400" >같은 4패스 UPDATE · REPEATABLE READ 유휴 트랜잭션 유무만 다름</text>
+<rect x="527" y="857.7" width="22" height="28.3" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="553" y="857.7" width="22" height="28.3" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="538.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >1패스</text>
+<rect x="611" y="852.8" width="22" height="33.2" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="637" y="826.3" width="22" height="59.7" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="622.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >2패스</text>
+<rect x="695" y="875.8" width="22" height="10.2" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="721" y="801.0" width="22" height="85.0" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="706.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >3패스</text>
+<rect x="779" y="853.1" width="22" height="32.9" rx="3" fill="#7b8898" opacity="0.9"/>
+<text x="790.0" y="847.1" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="700" >174k</text>
+<rect x="805" y="772.7" width="22" height="113.3" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="816.0" y="766.7" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >600k</text>
+<text x="790.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >4패스</text>
+<line x1="511" y1="886" x2="846" y2="886" stroke="#7b8898" stroke-width="1.2"/>
+<rect x="511" y="742" width="10" height="10" rx="2" fill="#7b8898"/>
+<text x="525.0" y="751.0" font-size="10" fill="#4a5768" text-anchor="start" font-weight="400" >차단 없음</text>
+<rect x="597" y="742" width="10" height="10" rx="2" fill="#b45309"/>
+<text x="611.0" y="751.0" font-size="10" fill="#4a5768" text-anchor="start" font-weight="400" >xmin 고정 (idle in txn)</text>
+<text x="34.0" y="966.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >⑤ VACUUM 은 읽기를 막지 않고, VACUUM FULL 은 전부 막는다</text>
+<text x="34.0" y="988.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >같은 333MB bloat 테이블 · 유휴 시 SELECT 5ms 기준</text>
+<rect x="46" y="1010" width="808" height="30" rx="6" fill="#eef4f9"/>
+<text x="54.0" y="1028.0" font-size="11.5" fill="#16202b" text-anchor="start" font-weight="700" ></text>
+<text x="330.0" y="1028.0" font-size="11.5" fill="#4a5768" text-anchor="start" font-weight="700" >VACUUM (VERBOSE, ANALYZE)</text>
+<text x="620.0" y="1028.0" font-size="11.5" fill="#4a5768" text-anchor="start" font-weight="700" >VACUUM FULL</text>
+<text x="54.0" y="1057.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >테이블 잠금</text>
+<text x="330.0" y="1057.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >SHARE UPDATE EXCLUSIVE</text>
+<text x="620.0" y="1057.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >ACCESS EXCLUSIVE</text>
+<text x="54.0" y="1086.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >명령 소요</text>
+<text x="330.0" y="1086.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >13.57s</text>
+<text x="620.0" y="1086.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.3s</text>
+<text x="54.0" y="1115.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="700" >파일 크기</text>
+<text x="330.0" y="1115.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="700" >333.2 → 333.8MB (그대로)</text>
+<text x="620.0" y="1115.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="700" >333.2 → 48.8MB</text>
+<text x="54.0" y="1144.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >SELECT 최대 대기</text>
+<text x="330.0" y="1144.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >55.5ms</text>
+<text x="620.0" y="1144.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1173.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >UPDATE 최대 대기</text>
+<text x="330.0" y="1173.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >400.5ms</text>
+<text x="620.0" y="1173.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1202.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >ALTER TABLE 대기</text>
+<text x="330.0" y="1202.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >13.1s (큐 대기)</text>
+<text x="620.0" y="1202.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1226.0" font-size="10.5" fill="#7b8898" text-anchor="start" font-weight="400" >XID: 이 랩에서 측정한 소모율 14,762 XID/s · 임계 도달 시 서버가 스스로 aggressive vacuum 을 띄운다 (exp_d)</text>
+</svg>

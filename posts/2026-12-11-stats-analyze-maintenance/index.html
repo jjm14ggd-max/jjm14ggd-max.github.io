@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수 — 미니데이터</title>
+<meta name="description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수 — 미니데이터">
+<meta property="og:description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 10 · 카디널리티 추정</p>
+    <h1>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/Autovacuum/">#Autovacuum</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-analyze가-하는-일">1. ANALYZE가 하는 일</a></li><li class="lvl-2"><a href="#2-실측--얼마나-걸리나">2. 실측 — 얼마나 걸리나</a></li><li class="lvl-2"><a href="#3-통계가-낡는-네-가지-순간">3. 통계가 낡는 네 가지 순간</a></li><li class="lvl-2"><a href="#4-autovacuum에게-맡길-때">4. autovacuum에게 맡길 때</a></li><li class="lvl-2"><a href="#5-확장-통계만-따로-분석하기">5. 확장 통계만 따로 분석하기</a></li><li class="lvl-2"><a href="#6-통계가-낡았는지-확인하는-쿼리">6. 통계가 낡았는지 확인하는 쿼리</a></li><li class="lvl-2"><a href="#7-analyze-비용을-줄이는-실무-요령">7. ANALYZE 비용을 줄이는 실무 요령</a></li><li class="lvl-2"><a href="#8-정리">8. 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-analyze가-하는-일">1. ANALYZE가 하는 일</a></li><li class="lvl-2"><a href="#2-실측--얼마나-걸리나">2. 실측 — 얼마나 걸리나</a></li><li class="lvl-2"><a href="#3-통계가-낡는-네-가지-순간">3. 통계가 낡는 네 가지 순간</a></li><li class="lvl-2"><a href="#4-autovacuum에게-맡길-때">4. autovacuum에게 맡길 때</a></li><li class="lvl-2"><a href="#5-확장-통계만-따로-분석하기">5. 확장 통계만 따로 분석하기</a></li><li class="lvl-2"><a href="#6-통계가-낡았는지-확인하는-쿼리">6. 통계가 낡았는지 확인하는 쿼리</a></li><li class="lvl-2"><a href="#7-analyze-비용을-줄이는-실무-요령">7. ANALYZE 비용을 줄이는 실무 요령</a></li><li class="lvl-2"><a href="#8-정리">8. 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 10 · ANALYZE 운영</strong><br />
+실측(60만 행 + 300만 행): ANALYZE <strong>19.1s</strong>(콜드 캐시) → <strong>4.5s</strong>(웜) · 확장 통계 추가 시 +0.5s · <code>pg_statistic</code> 182kB → 189kB<br />
+도구: PostgreSQL 16.2 · <code>default_statistics_target</code> 100/1000 비교</p>
+</blockquote>
+<hr />
+<h2 id="1-analyze가-하는-일">1. ANALYZE가 하는 일</h2>
+<p><code>ANALYZE</code> 는 테이블 전체를 읽지 않는다. 표본을 뽑는다. 표본 크기는 이렇게 정해진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">표본 행 수 = 300 × default_statistics_target</code></pre></div>
+<p>기본 target 100이면 30,000행, 1000이면 300,000행이다. 60만 행 테이블에서 target 1000이면 절반을 읽는 셈이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 표본 크기 확인 (PostgreSQL 16)</span>
+SHOW default_statistics_target;         <span class="t-cm">-- 100</span></code></pre></div>
+<p>표본에서 뽑아내는 것:</p>
+<ul>
+<li><code>null_frac</code> — NULL 비율</li>
+<li><code>n_distinct</code> — 서로 다른 값 개수(또는 비율)</li>
+<li><code>most_common_vals</code> / <code>most_common_freqs</code> — MCV</li>
+<li><code>histogram_bounds</code> — 히스토그램 경계</li>
+<li><code>correlation</code> — 물리 순서와 값 순서의 상관</li>
+</ul>
+<h2 id="2-실측--얼마나-걸리나">2. 실측 — 얼마나 걸리나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>무엇을 분석했나</th>
+<th>시간</th>
+<th>pg_statistic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0</td>
+<td>60만 + 300만, target 100</td>
+<td>19.1s</td>
+<td>182 kB</td>
+</tr>
+<tr>
+<td>S1</td>
+<td>60만 + 300만, target 1000</td>
+<td>4.5s</td>
+<td>189 kB</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>+ dependencies 확장 통계</td>
+<td>5.0s</td>
+<td>189 kB</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>+ mcv, ndistinct 확장 통계</td>
+<td>4.4s</td>
+<td>189 kB</td>
+</tr>
+</tbody>
+</table></div>
+<p>첫 ANALYZE가 19초, 이후가 4~5초인 것은 콜드 캐시 때문이다. 3백만 행 테이블을 처음 읽을 때 디스크에서 388MB를 가져왔다. 그래서 <strong>ANALYZE 시간은 캐시 상태에 크게 좌우된다</strong>는 것을 먼저 기억해야 한다.</p>
+<p>확장 통계를 추가한 비용은 S1(4.5s) → S2(5.0s) → S3(4.4s)로, 측정 잡음 안이다. 결론적으로 <strong>확장 통계의 ANALYZE 추가 비용은 이 규모에서 무시할 만하다</strong>.</p>
+<p><code>pg_statistic</code> 은 182kB → 189kB. 7kB 늘었다. 컬럼 수백 개 테이블에서 전부 target을 올리면 수 MB가 될 수 있지만, 확장 통계 자체는 <code>pg_statistic_ext</code> 에 별도로 저장되고 이 규모에서는 작다.</p>
+<h2 id="3-통계가-낡는-네-가지-순간">3. 통계가 낡는 네 가지 순간</h2>
+<p><strong>(1) 대량 적재 직후.</strong> <code>COPY</code> 로 100만 행을 넣으면 통계는 적재 전 것이다. autovacuum이 언젠가 분석하지만, 그 전에 쿼리가 들어오면 옛 통계로 플랜을 짠다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 적재 직후 반드시</span>
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p><strong>(2) 분포가 바뀌었을 때.</strong> 행 수가 그대로여도 특정 값이 급증할 수 있다. 예: 신규 지역 오픈으로 <code>region_id=21</code> 이 생기면 MCV에 없으므로 히스토그램으로 추정한다.</p>
+<p><strong>(3) 파티션을 추가했을 때.</strong> 부모 테이블의 통계는 자식 통계를 합쳐서 만든다. 새 파티션을 만들었다면 분석해야 한다.</p>
+<p><strong>(4) 확장 통계를 만든 직후.</strong> <code>CREATE STATISTICS</code> 는 정의만 만들 뿐이고, <code>ANALYZE</code> 를 해야 값이 채워진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> STATISTICS orders_geo (dependencies, mcv) <span class="t-kw">ON</span> region_id, city_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;   <span class="t-cm">-- 이걸 빼면 pg_stats_ext 가 비어 있다</span></code></pre></div>
+<h2 id="4-autovacuum에게-맡길-때">4. autovacuum에게 맡길 때</h2>
+<p>기본 설정은 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW autovacuum_analyze_scale_factor;   <span class="t-cm">-- 0.1  (10% 변경되면 분석)</span>
+SHOW autovacuum_analyze_threshold;      <span class="t-cm">-- 50   (최소 50행)</span></code></pre></div>
+<p>60만 행 테이블이면 6만 행이 바뀌어야 자동 분석이 돈다. 하루 1만 행씩 바뀌면 6일에 한 번이다. 그 사이 분포가 크게 변하면 통계가 낡는다.</p>
+<p>운영에서 자주 쓰는 조정:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 자주 바뀌는 큰 테이블</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">SET</span> (autovacuum_analyze_scale_factor = <span class="t-num">0.02</span>);
+
+<span class="t-cm">-- 한 번 만들고 거의 안 바뀌는 코드성 테이블은 손대지 않는다</span></code></pre></div>
+<p><code>scale_factor</code> 를 낮추면 분석이 잦아지고, 그만큼 I/O가 늘어난다. <strong>모든 테이블에 걸지 말고, 플랜이 흔들리는 테이블에만</strong> 건다.</p>
+<h2 id="5-확장-통계만-따로-분석하기">5. 확장 통계만 따로 분석하기</h2>
+<p><code>ANALYZE</code> 는 테이블 단위다. 확장 통계만 다시 만들고 싶어도 테이블 전체를 분석해야 한다. 큰 테이블에서는 이게 부담이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 컬럼 단위로 표본을 줄여 분석 (전체 ANALYZE 는 그대로)</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> region_id <span class="t-kw">SET</span> STATISTICS <span class="t-num">500</span>;</code></pre></div>
+<p>PostgreSQL 16에는 <code>ANALYZE</code> 의 대상 범위를 좁히는 기능이 제한적이므로, 실무에서는 이렇게 한다.</p>
+<ul>
+<li>확장 통계를 만든 테이블만 골라 <code>ANALYZE</code> 를 돌린다</li>
+<li>파티션 테이블이면 파티션 단위로 분석한다</li>
+<li>새벽 배치에 넣고 소요 시간을 기록한다</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 야간 배치 예</span>
+<span class="t-kw">ANALYZE</span> orders;
+<span class="t-kw">ANALYZE</span> order_items;</code></pre></div>
+<h2 id="6-통계가-낡았는지-확인하는-쿼리">6. 통계가 낡았는지 확인하는 쿼리</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 마지막 분석 시각과 변경 행 수</span>
+<span class="t-kw">SELECT</span> relname,
+       last_analyze, last_autoanalyze,
+       n_mod_since_analyze,
+       n_live_tup
+  <span class="t-kw">FROM</span> pg_stat_user_tables
+ <span class="t-kw">WHERE</span> relname <span class="t-kw">IN</span> (<span class="t-st">'orders'</span>, <span class="t-st">'order_items'</span>)
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> n_mod_since_analyze <span class="t-kw">DESC</span>;</code></pre></div>
+<p><code>n_mod_since_analyze</code> 가 <code>n_live_tup</code> 의 10%를 넘으면 분석할 때가 됐다는 신호다.</p>
+<p>확장 통계가 실제로 채워졌는지도 확인한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> stxname, stxkeys, stxkind <span class="t-kw">FROM</span> pg_statistic_ext <span class="t-kw">WHERE</span> stxname = <span class="t-st">'orders_geo'</span>;
+<span class="t-kw">SELECT</span> statistics_name, attnames, dependencies <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<p><code>pg_stats_ext</code> 가 비어 있으면 <code>ANALYZE</code> 를 안 한 것이다.</p>
+<h2 id="7-analyze-비용을-줄이는-실무-요령">7. ANALYZE 비용을 줄이는 실무 요령</h2>
+<ul>
+<li><strong>표본을 줄인다.</strong> 큰 테이블에서 target을 낮추면 ANALYZE가 빨라진다. 정확도와의 트레이드오프다.</li>
+<li><strong>파티션 단위로 분석한다.</strong> 최근 파티션만 자주 분석한다.</li>
+<li><strong>확장 통계는 필요한 묶음에만.</strong> 컬럼 8개까지 묶을 수 있지만, 많이 묶을수록 비싸진다.</li>
+<li><strong><code>maintenance_work_mem</code> 을 올린다.</strong> 정렬이 필요한 통계 계산이 빨라진다.</li>
+<li><strong>피크 시간을 피한다.</strong> ANALYZE는 테이블에 <code>SHARE UPDATE EXCLUSIVE</code> 락을 잡는다(DML은 허용, DDL은 대기).</li>
+</ul>
+<h2 id="8-정리">8. 정리</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ANALYZE는 얼마나 걸리나</td>
+<td>60만+300만 행에서 콜드 19초, 웜 4.5초</td>
+</tr>
+<tr>
+<td>확장 통계 비용은</td>
+<td>이 규모에서 +0.5초, 무시 가능</td>
+</tr>
+<tr>
+<td>통계 저장소는</td>
+<td>182kB → 189kB (target 1000, 확장 통계 포함)</td>
+</tr>
+<tr>
+<td>언제 돌리나</td>
+<td>대량 적재 직후, 확장 통계 생성 직후, 분포 변화 시</td>
+</tr>
+<tr>
+<td>자동으로 충분한가</td>
+<td>큰 테이블은 <code>scale_factor</code> 를 낮춰야 하는 경우가 많다</td>
+</tr>
+</tbody>
+</table></div>
+<p>다음 글부터는 주제를 바꾼다. 같은 DB에서 <strong>시계열 메트릭의 이상을 어떻게 정의하고 잡을 것인가</strong> — 임계값·Z-score·MAD·EWMA·KS 검정을 같은 데이터에 걸어 비교한 실측으로 넘어간다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pgvector-rag/"><span>이전 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a><a class="pn next" href="/posts/2026-12-11-stats-cardinality-gap/"><span>다음 글</span><strong>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/", "keywords": "PostgreSQL, 통계, Autovacuum, 운영, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

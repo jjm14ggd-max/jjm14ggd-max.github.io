@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터</title>
+<meta name="description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터">
+<meta property="og:description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 07 · 카디널리티 추정</p>
+    <h1>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-buffers가-세는-것">1. BUFFERS가 세는 것</a></li><li class="lvl-2"><a href="#2-두-플랜의-버퍼를-해부하면">2. 두 플랜의 버퍼를 해부하면</a></li><li class="lvl-2"><a href="#3-시간은-어디서-나오나">3. 시간은 어디서 나오나</a></li><li class="lvl-2"><a href="#4-그래서-무엇을-봐야-하나">4. 그래서 무엇을 봐야 하나</a></li><li class="lvl-2"><a href="#5-워밍업이-측정을-망친다">5. 워밍업이 측정을 망친다</a></li><li class="lvl-2"><a href="#6-buffers로-알-수-없는-것">6. BUFFERS로 알 수 없는 것</a></li><li class="lvl-2"><a href="#7-이-글의-결론">7. 이 글의 결론</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-buffers가-세는-것">1. BUFFERS가 세는 것</a></li><li class="lvl-2"><a href="#2-두-플랜의-버퍼를-해부하면">2. 두 플랜의 버퍼를 해부하면</a></li><li class="lvl-2"><a href="#3-시간은-어디서-나오나">3. 시간은 어디서 나오나</a></li><li class="lvl-2"><a href="#4-그래서-무엇을-봐야-하나">4. 그래서 무엇을 봐야 하나</a></li><li class="lvl-2"><a href="#5-워밍업이-측정을-망친다">5. 워밍업이 측정을 망친다</a></li><li class="lvl-2"><a href="#6-buffers로-알-수-없는-것">6. BUFFERS로 알 수 없는 것</a></li><li class="lvl-2"><a href="#7-이-글의-결론">7. 이 글의 결론</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 07 · EXPLAIN ANALYZE BUFFERS</strong><br />
+실측: Hash Join hit 39,920 / read 2,830 → 42,750장 · <strong>475.5ms</strong> / Nested Loop hit 98,333 / read 0 → <strong>97.7ms</strong><br />
+결과 행 수는 동일(57,871) · shared_buffers 768MB · jit off</p>
+</blockquote>
+<hr />
+<h2 id="1-buffers가-세는-것">1. BUFFERS가 세는 것</h2>
+<p><code>EXPLAIN (ANALYZE, BUFFERS)</code> 의 마지막 줄은 이렇게 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Buffer usage: shared hit=98333</code></pre></div>
+<ul>
+<li><strong>shared hit</strong> — shared_buffers 안에서 찾은 페이지 수</li>
+<li><strong>shared read</strong> — shared_buffers에 없어서 OS에서 읽어 온 페이지 수</li>
+<li><strong>shared dirtied / written</strong> — 변경된 페이지</li>
+<li><strong>temp read / written</strong> — 임시 파일(정렬·해시 배치)이 디스크로 내려간 페이지</li>
+</ul>
+<p>중요한 것은 이 숫자가 <strong>페이지 단위</strong>라는 점이다. 행이 아니다. 8KB 페이지 하나에 수십~수백 행이 들어간다. 그래서 "버퍼 10만 장"은 "행 10만 개"가 아니다.</p>
+<h2 id="2-두-플랜의-버퍼를-해부하면">2. 두 플랜의 버퍼를 해부하면</h2>
+<p><strong>Nested Loop — 98,333장</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Seq Scan on orders        hit 5,712        (58MB 테이블 전체 = 7,300여 장 중 캐시된 것)
+ Index Scan on order_items hit 92,621       (11,585회 × 약 8장: 인덱스 3~4장 + 힙 4~5장)</code></pre></div>
+<p><strong>Hash Join — 42,750장</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Seq Scan on orders        hit 5,712
+ Seq Scan on order_items   hit 34,160 + read 2,830    (388MB = 48,000여 장 중 일부)
+ Hash                      (메모리, 버퍼 카운트 없음)</code></pre></div>
+<p>여기서 두 가지가 보인다.</p>
+<ol>
+<li><strong>Nested Loop는 같은 페이지를 반복해서 만진다.</strong> 92,621장 중 상당수가 중복이다. 한 주문의 5개 항목이 이웃 페이지에 있으므로, 11,585번의 접근이 5만~9만 장의 접근으로 늘어난다.</li>
+<li><strong>Hash Join은 각 페이지를 한 번씩만 만진다.</strong> 300만 행을 순차로 훑으므로 페이지 재사용이 완벽하다. 그래서 장 수가 적다.</li>
+</ol>
+<p><strong>장 수가 적다 ≠ 일이 적다.</strong> 해시는 3MB의 데이터를 <strong>한 번에 다 처리</strong>한다. NL은 필요한 1.9%(57,871행)만 처리한다. 페이지 수는 많지만 처리하는 데이터 양이 1/50이다.</p>
+<h2 id="3-시간은-어디서-나오나">3. 시간은 어디서 나오나</h2>
+<p>같은 8KB 페이지를 만져도 비용이 다르다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>작업</th>
+<th>대략 비용</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shared_buffers hit</td>
+<td>~100ns</td>
+<td>메모리 접근</td>
+</tr>
+<tr>
+<td>OS page cache hit</td>
+<td>~1µs</td>
+<td>커널 경유</td>
+</tr>
+<tr>
+<td>디스크 read (SSD)</td>
+<td>~100µs</td>
+<td>I/O 대기</td>
+</tr>
+<tr>
+<td>디스크 read (스피닝)</td>
+<td>~8ms</td>
+<td>seek + 회전</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 환경(컨테이너, 네트워크 스토리지)에서는 디스크 read가 특히 느렸다. 그래서 <strong>read 1장이 hit 1,000장보다 비쌀 수 있다.</strong> Hash Join이 read 2,830장을 했고, 그게 475ms 중 상당 부분을 차지했다.</p>
+<p>반대로 Nested Loop는 read 0 — 전부 캐시에서 끝났다. 98,333장을 만졌지만 모두 메모리 접근이라 97.7ms였다.</p>
+<h2 id="4-그래서-무엇을-봐야-하나">4. 그래서 무엇을 봐야 하나</h2>
+<p><code>EXPLAIN ANALYZE</code> 를 볼 때 순서를 이렇게 잡는 것이 실용적이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1) actual rows vs rows (추정)      → 추정이 맞나
+2) loops                            → 반복 횟수가 예상과 같은가
+3) Rows Removed by Filter           → 필터가 얼마나 버리는가
+4) Buffer usage read vs hit         → 디스크를 읽었나
+5) Execution Time                   → 결론</code></pre></div>
+<p>특히 <strong><code>loops</code></strong> 를 놓치면 안 된다. 이 랩의 기본 플랜에서 <code>Index Scan ... loops=11585</code> 는 "이 노드가 11,585번 실행됐다"는 뜻이다. 노드 하나의 <code>actual rows=5</code> 만 보면 "5행"이라고 착각하지만, 실제로는 5 × 11,585 = 57,925행이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Index Scan using ... on order_items  (actual time=0.006..0.006 rows=5 loops=11585)</code></pre></div>
+<p><code>actual time</code> 도 loops 단위다. <code>0.006ms × 11,585 = 69.5ms</code> 가 이 노드의 총 시간이다. 이 곱셈을 안 하면 "인덱스 스캔이 0.006ms로 빠르네"라는 잘못된 결론이 나온다.</p>
+<h2 id="5-워밍업이-측정을-망친다">5. 워밍업이 측정을 망친다</h2>
+<p>이 실험에서 초기에 큰 혼란이 있었다. 같은 쿼리의 실행 시간이 실행마다 2~10배씩 달라졌다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1회차: 12,930ms   ← 콜드 캐시(디스크에서 388MB 읽음)
+2회차:    958ms   ← OS page cache 에 올라옴
+3회차:    120ms   ← shared_buffers 에 올라옴</code></pre></div>
+<p>세 번째부터가 실제 운영에서 대부분의 시간에 해당한다(운영 DB는 워밍되어 있다). 그래서 측정 프로토콜을 이렇게 고정했다.</p>
+<ul>
+<li>단계마다 <strong>워밍업 1회는 버린다</strong></li>
+<li>그 뒤 <strong>5회 중앙값</strong>을 쓴다</li>
+<li>캐시 상태를 바꾸지 않기 위해 단계 사이에 다른 작업을 하지 않는다</li>
+</ul>
+<p>이 프로토콜 없이 잰 숫자는 재현되지 않는다. README에 적어 둔 이유다.</p>
+<h2 id="6-buffers로-알-수-없는-것">6. BUFFERS로 알 수 없는 것</h2>
+<p>BUFFERS는 강력하지만 만능이 아니다.</p>
+<ul>
+<li><strong>CPU 시간</strong>은 안 나온다. 해시 함수 계산, 정렬 비교, 표현식 평가는 버퍼에 안 잡힌다.</li>
+<li><strong>OS page cache</strong> 는 <code>hit</code> 도 <code>read</code> 도 아니다. <code>read</code> 는 shared_buffers에 없어서 <strong>OS에서 가져온</strong> 것이고, 그게 디스크였는지는 모른다.</li>
+<li><strong>병렬 워커</strong>의 버퍼는 합산되지만 워커별 분해는 <code>EXPLAIN (ANALYZE, BUFFERS, VERBOSE)</code> 로도 제한적이다.</li>
+<li><strong>I/O 대기 시간</strong>은 노드별로 나오지 않는다. <code>pg_stat_statements</code> 의 <code>shared_blks_read</code>, <code>temp_blks_written</code> 과 함께 봐야 한다.</li>
+</ul>
+<p>그래서 실무에서는 두 층을 같이 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 실행 계획 수준</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON) &lt;쿼리&gt;;
+
+<span class="t-cm">-- 누적 수준</span>
+<span class="t-kw">SELECT</span> query, calls, mean_exec_time,
+       shared_blks_hit, shared_blks_read,
+       temp_blks_written, wal_bytes
+  <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<h2 id="7-이-글의-결론">7. 이 글의 결론</h2>
+<ul>
+<li><strong>버퍼 수는 "몇 장을 만졌는가"이고, 시간은 "그 장을 만지는 데 얼마가 들었는가"다.</strong> 둘은 비례하지 않는다.</li>
+<li>캐시에 있는 페이지를 10만 번 만지는 것보다 디스크에서 3,000장을 읽는 것이 더 비쌀 수 있다.</li>
+<li>그래서 플랜 비교는 <strong>hit/read를 나눠서</strong> 보고, 가능하면 <strong>강제 플랜 비교</strong>로 두 알고리즘의 실제 비용을 재야 한다.</li>
+<li><code>loops</code> 를 곱하지 않으면 노드별 시간을 오해한다.</li>
+</ul>
+<p>다음 글은 이 이야기의 마지막 조각이다. 비용 모델의 상수(<code>random_page_cost</code>, <code>effective_cache_size</code>)를 실제 I/O 특성에 맞추면 플랜이 어떻게 돌아오는지, 그리고 그 조정을 <strong>어떤 조건에서만</strong> 해야 하는지 실측으로 정리한다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-dependencies/"><span>이전 글</span><strong>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</strong></a><a class="pn next" href="/posts/2026-12-11-stats-explain-json-tooling/"><span>다음 글</span><strong>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, 모니터링, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기 — 미니데이터</title>
+<meta name="description" content="옵티마이저 오차를 재려면 &#x27;보기엔 단순한데 실제로는 종속인&#x27; 데이터가 필요하다. 20개 지역에 Zipf α=1.0, 지역당 10개 도시에 α=0.9, 도시당 5개 구에 α=0.8을 주고 계층 함수 종속을 강제해 60만 주문·300만 항목을 24초에 만들었다. order_id를 일부러 섞어 물리 순서를 깨뜨린 이유, 512MB 파일 제한에 맞춘 크기 조정, 재현 가능한 시드까지 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기 — 미니데이터">
+<meta property="og:description" content="옵티마이저 오차를 재려면 &#x27;보기엔 단순한데 실제로는 종속인&#x27; 데이터가 필요하다. 20개 지역에 Zipf α=1.0, 지역당 10개 도시에 α=0.9, 도시당 5개 구에 α=0.8을 주고 계층 함수 종속을 강제해 60만 주문·300만 항목을 24초에 만들었다. order_id를 일부러 섞어 물리 순서를 깨뜨린 이유, 512MB 파일 제한에 맞춘 크기 조정, 재현 가능한 시드까지 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-data-generator/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 02 · 카디널리티 추정</p>
+    <h1>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/">#데이터 모델링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/">#파이썬</a><a class="chip" href="/tags/%EC%8B%A4%EC%8A%B5%C2%B7%EA%B0%95%EC%9D%98/">#실습·강의</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-무엇을-재현하려는-데이터인가">1. 무엇을 재현하려는 데이터인가</a></li><li class="lvl-2"><a href="#2-zipf-분포를-고르는-법">2. Zipf 분포를 고르는 법</a></li><li class="lvl-2"><a href="#3-계층을-강제하는-방법">3. 계층을 강제하는 방법</a></li><li class="lvl-2"><a href="#4-300만-행은-파이썬-루프로-만들지-않는다">4. 300만 행은 파이썬 루프로 만들지 않는다</a></li><li class="lvl-2"><a href="#5-order_id를-섞는-이유">5. order_id를 섞는 이유</a></li><li class="lvl-2"><a href="#6-파일-크기-512mb-제한에-맞추기">6. 파일 크기 512MB 제한에 맞추기</a></li><li class="lvl-2"><a href="#7-재현">7. 재현</a></li><li class="lvl-2"><a href="#8-이-데이터로-무엇을-할-수-있나">8. 이 데이터로 무엇을 할 수 있나</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-무엇을-재현하려는-데이터인가">1. 무엇을 재현하려는 데이터인가</a></li><li class="lvl-2"><a href="#2-zipf-분포를-고르는-법">2. Zipf 분포를 고르는 법</a></li><li class="lvl-2"><a href="#3-계층을-강제하는-방법">3. 계층을 강제하는 방법</a></li><li class="lvl-2"><a href="#4-300만-행은-파이썬-루프로-만들지-않는다">4. 300만 행은 파이썬 루프로 만들지 않는다</a></li><li class="lvl-2"><a href="#5-order_id를-섞는-이유">5. order_id를 섞는 이유</a></li><li class="lvl-2"><a href="#6-파일-크기-512mb-제한에-맞추기">6. 파일 크기 512MB 제한에 맞추기</a></li><li class="lvl-2"><a href="#7-재현">7. 재현</a></li><li class="lvl-2"><a href="#8-이-데이터로-무엇을-할-수-있나">8. 이 데이터로 무엇을 할 수 있나</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 02 · 합성 데이터 설계</strong><br />
+결과: orders <strong>600,000행 58MB</strong> · order_items <strong>3,000,000행 388MB</strong> · 생성 <strong>24.0초</strong> · DB 전체 419MB<br />
+도구: Python 3.12 · psycopg 3.3 (COPY) · <code>generate_series</code> · 시드 20261211<br />
+코드: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab/blob/main/scripts/gen_cardinality_data.py">scripts/gen_cardinality_data.py</a></p>
+</blockquote>
+<hr />
+<h2 id="1-무엇을-재현하려는-데이터인가">1. 무엇을 재현하려는 데이터인가</h2>
+<p>앞 글에서 본 170배 오차는 <strong>함수 종속</strong>에서 나왔다. 그런 데이터를 만들려면 세 가지 조건이 필요하다.</p>
+<ol>
+<li><strong>각 컬럼의 주변 분포는 단순해야 한다.</strong> 그래야 "옵티마이저가 컬럼을 모른다"는 변명이 사라진다. 단일 컬럼 통계는 정확한데 조합에서만 틀려야 한다.</li>
+<li><strong>컬럼 사이는 완전히 종속이어야 한다.</strong> <code>city_id</code> 는 반드시 한 <code>region_id</code> 에 속한다.</li>
+<li><strong>편향이 있어야 한다.</strong> 균등 분포면 선택도가 값마다 같아서 MCV/히스토그램의 차이가 드러나지 않는다.</li>
+</ol>
+<p>여기에 실무 조건을 하나 더 붙였다. <strong>조인 키의 물리 순서를 깨뜨린다.</strong> 실제 운영에서 아이템 테이블의 행 순서가 주문 순서와 같다는 보장은 없다. 이 랜덤성이 Nested Loop의 랜덤 I/O 비용을 드러낸다.</p>
+<h2 id="2-zipf-분포를-고르는-법">2. Zipf 분포를 고르는 법</h2>
+<p>Zipf 분포는 순위 r의 확률을 <code>1/r^α</code> 로 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> zipf_weights(n: <span class="t-kw">int</span>, alpha: <span class="t-kw">float</span>) -&gt; <span class="t-kw">list</span>[<span class="t-kw">float</span>]:
+    raw = [<span class="t-num">1.0</span> / (rank ** alpha) <span class="t-kw">for</span> rank <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">1</span>, n + <span class="t-num">1</span>)]
+    total = sum(raw)
+    <span class="t-kw">return</span> [r / total <span class="t-kw">for</span> r <span class="t-kw">in</span> raw]</code></pre></div>
+<p>α를 키우면 상위 값에 더 몰린다. 세 층에 다른 α를 줬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>개수</th>
+<th>α</th>
+<th>1위 점유율</th>
+<th>의도</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>region</td>
+<td>20</td>
+<td>1.0</td>
+<td>27.8%</td>
+<td>단일 컬럼 MCV가 정확히 잡을 만큼 강한 편향</td>
+</tr>
+<tr>
+<td>city (지역 내)</td>
+<td>10</td>
+<td>0.9</td>
+<td>약 32%</td>
+<td>지역 안에서도 편향</td>
+</tr>
+<tr>
+<td>district (도시 내)</td>
+<td>5</td>
+<td>0.8</td>
+<td>약 35%</td>
+<td>도시 안에서도 편향</td>
+</tr>
+</tbody>
+</table></div>
+<p>실제로 나온 지역 분포는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1위 167,013 (27.8%)   2위 83,638 (13.9%)   3위 55,797 (9.3%)
+...
+20위 8,172 (1.36%)</code></pre></div>
+<p>1위와 20위가 20배 차이다. <code>WHERE region_id = 1</code> 은 전체의 27.8%, <code>= 20</code> 은 1.36%다. 같은 컬럼인데 조건 값에 따라 20배 차이가 나고, 이 차이가 뒤에서 <strong>과소추정(x634)</strong> 을 만든다.</p>
+<h2 id="3-계층을-강제하는-방법">3. 계층을 강제하는 방법</h2>
+<p>도시 ID는 지역 ID를 포함하게 만들었다(<code>city_id = region_id * 100 + 순번</code>). 구 ID도 마찬가지(<code>district_id = city_id * 10 + 순번</code>). 이렇게 하면 ID만 봐도 소속을 알 수 있고, 생성 코드도 단순해진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">r = pick(rng, region_w)                      <span class="t-cm"># 지역 추출</span>
+c = pick(rng, city_w[r])                     <span class="t-cm"># 그 지역 안에서 도시 추출</span>
+city_id = r * <span class="t-num">100</span> + c
+d = pick(rng, dist_w_by_city[city_id])       <span class="t-cm"># 그 도시 안에서 구 추출</span>
+district_id = city_id * <span class="t-num">10</span> + d</code></pre></div>
+<p>중요한 디테일 하나. <strong>구 편향은 도시마다 다르게</strong> 줬다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">dist_w_by_city[city_id] = cum(zipf_weights(<span class="t-num">5</span>, rng.uniform(<span class="t-num">0.5</span>, <span class="t-num">1.2</span>)))</code></pre></div>
+<p>모든 도시에 같은 Zipf를 쓰면 "구 = 도시 내 순번"이라는 단순 규칙이 통계에 그대로 드러난다. 도시마다 α를 흔들면 같은 규칙이 있어도 값 분포가 달라져서, MCV가 우연히 맞는 일을 줄인다.</p>
+<h2 id="4-300만-행은-파이썬-루프로-만들지-않는다">4. 300만 행은 파이썬 루프로 만들지 않는다</h2>
+<p>주문 60만 행은 파이썬 루프로 만들었다. 행마다 세 번의 추출과 상태 결정이 필요해서 SQL로 옮기면 오히려 복잡해진다. COPY로 밀어 넣으면 60만 행이 10초 안쪽이다.</p>
+<p>반면 항목 300만 행은 DB 안에서 만들었다. 파이썬 루프로 300만 번 도는 것보다 <code>generate_series</code> 가 훨씬 빠르다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> order_items (item_id, order_id, sku_id, qty, unit_price, payload)
+<span class="t-kw">SELECT</span> i,
+       <span class="t-num">1</span> + floor(random() * <span class="t-num">600000</span>)::bigint,             <span class="t-cm">-- order_id 를 섞는다</span>
+       <span class="t-num">1</span> + floor(random() * <span class="t-num">5000</span>)::int,
+       (ARRAY[<span class="t-num">1</span>,<span class="t-num">1</span>,<span class="t-num">1</span>,<span class="t-num">2</span>,<span class="t-num">3</span>])[<span class="t-num">1</span> + floor(random() * <span class="t-num">5</span>)::int],
+       round(exp(<span class="t-num">9.0</span> + <span class="t-num">0.7</span> * (random() + random() + random() - <span class="t-num">1.5</span>))::numeric, <span class="t-num">2</span>),
+       repeat(<span class="t-st">'x'</span>, <span class="t-num">40</span>)
+  <span class="t-kw">FROM</span> generate_series(<span class="t-num">1</span>, <span class="t-num">3000000</span>) <span class="t-kw">AS</span> g(i);</code></pre></div>
+<p><code>random()</code> 세 개를 더해 빼는 것은 정규분포 근사(중심극한정리)다. <code>random()</code> 하나만 쓰면 가격이 균등분포가 되어 실제와 너무 다르다.</p>
+<h2 id="5-order_id를-섞는-이유">5. order_id를 섞는 이유</h2>
+<p><code>order_id</code> 를 순서대로 넣으면 물리적으로 주문 순서와 같은 페이지에 모인다. 그러면 인덱스 스캔이 순차 I/O가 되어 Nested Loop가 공짜에 가까워진다. 그 상태에서 "Nested Loop가 느리다"고 결론 내리면 틀린 결론이다.</p>
+<p>섞으면 같은 조인이 <strong>랜덤 I/O</strong>가 된다. 실측에서 이 차이는 컸다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조인 방식</th>
+<th>buffer hit</th>
+<th>buffer read</th>
+<th>실행 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nested Loop (랜덤 인덱스)</td>
+<td>98,333</td>
+<td>0</td>
+<td>97.7ms</td>
+</tr>
+<tr>
+<td>Hash Join (순차 스캔)</td>
+<td>39,920</td>
+<td>2,830</td>
+<td>475.5ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>랜덤이어도 Nested Loop가 더 빨랐다는 사실은 뒤에서 다시 다룬다. 여기서 중요한 것은 <strong>물리 순서가 실험 결과를 바꾼다</strong>는 점이다. 재현성을 위해 이 조건을 코드에 박아 두고 README에 적었다.</p>
+<h2 id="6-파일-크기-512mb-제한에-맞추기">6. 파일 크기 512MB 제한에 맞추기</h2>
+<p>이 환경은 프로세스당 파일 크기 제한이 512MB였다(<code>ulimit -f</code>). PostgreSQL은 테이블을 1GB 세그먼트로 나누는데, 그 전에 파일이 512MB에서 멈춘다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">ERROR: could not extend file "base/16384/16411": File too large
+HINT:  Check free disk space.</code></pre></div>
+<p>디스크는 249GB 남아 있었으므로 용량 문제가 아니라 파일 단위 제한이다. 두 가지로 대응했다.</p>
+<ul>
+<li><code>payload</code> 를 80자에서 40자로 줄여 행 폭을 낮췃다.</li>
+<li>주문당 항목 수를 7에서 5로 낮춰 300만 행으로 맞췄다.</li>
+</ul>
+<p>결과적으로 order_items 388MB, orders 58MB, 인덱스 34MB — 모두 제한 안에 들어왔다. 데이터가 작아진 만큼 <code>shared_buffers</code> 768MB에 대부분이 캐시되어 측정이 안정됐다는 부수 효과도 있었다.</p>
+<h2 id="7-재현">7. 재현</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-kw">export</span> PGBIN=/usr/lib/postgresql/16/bin
+<span class="t-kw">export</span> PGDATA=/tmp/db-stats-lab/data PGHOST=/tmp/db-stats-lab PGPORT=15440
+<span class="t-kw">export</span> PGUSER=postgres PGDATABASE=stats_lab
+. scripts/pg.sh &amp;&amp; start_pg
+createdb stats_lab 2&gt;/dev/null || true
+
+python3 scripts/gen_cardinality_data.py --orders 600000 --items-per-order 5
+<span class="t-cm"># 생성 완료: {'orders': 600000, 'order_items': 3000000,</span>
+<span class="t-cm">#             'orders_size': '58 MB', 'items_size': '354 MB',</span>
+<span class="t-cm">#             'seconds': 24.0, 'seed': 20261211}</span></code></pre></div>
+<p>시드가 고정돼 있어 같은 명령은 같은 데이터를 만든다. 다만 항목 테이블은 <code>setseed()</code> 로 별도 고정했다. 두 난수원이 섞이면 재현이 깨지기 때문이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> setseed(<span class="t-num">0.20261211</span>);</code></pre></div>
+<h2 id="8-이-데이터로-무엇을-할-수-있나">8. 이 데이터로 무엇을 할 수 있나</h2>
+<p>만들어 놓고 나면 실험은 세 갈래로 갈린다.</p>
+<ul>
+<li><strong>통계 실험</strong> — 확장 통계를 켜고 끄며 q-error가 어떻게 변하는지 (03~05편)</li>
+<li><strong>플랜 실험</strong> — 같은 데이터에서 조인 알고리즘만 바꿔 시간·버퍼 비교 (06~08편)</li>
+<li><strong>자동화</strong> — EXPLAIN JSON을 파싱해 지표로 만드는 도구 (09편)</li>
+</ul>
+<p>한 가지 아쉬운 점은, 이 데이터가 <strong>완전 종속</strong>이라는 것이다. 실제 운영 데이터는 부분 상관이다. 고객의 지역과 결제수단처럼 약하게 상관된 컬럼은 함수 종속 통계로는 잡히지 않는다. 그 경계는 05편에서 다변량 MCV를 볼 때 다시 이야기한다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-cost-constants/"><span>이전 글</span><strong>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</strong></a><a class="pn next" href="/posts/2026-12-11-stats-dependencies/"><span>다음 글</span><strong>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "옵티마이저 오차를 재려면 '보기엔 단순한데 실제로는 종속인' 데이터가 필요하다. 20개 지역에 Zipf α=1.0, 지역당 10개 도시에 α=0.9, 도시당 5개 구에 α=0.8을 주고 계층 함수 종속을 강제해 60만 주문·300만 항목을 24초에 만들었다. order_id를 일부러 섞어 물리 순서를 깨뜨린 이유, 512MB 파일 제한에 맞춘 크기 조정, 재현 가능한 시드까지 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-data-generator/", "keywords": "PostgreSQL, 데이터 모델링, 통계, 파이썬, 실습·강의"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

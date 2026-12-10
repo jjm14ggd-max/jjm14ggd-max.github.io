@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -646,7 +646,7 @@ python3 scripts/summary.py results/2026-12-11/runs.csv</code></pre></div>
 <p><em>원자료와 코드: <a href="https://github.com/jjm14ggd-max/ha-failover-lab">github.com/jjm14ggd-max/ha-failover-lab</a> — <code>results/2026-12-11/</code>(runs.csv, 23개 실행 폴더), <code>scripts/</code>, <code>terraform/rds-aurora-minimal/</code></em></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-to-aws-dms-migration/"><span>이전 글</span><strong>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</strong></a><a class="pn next" href="/posts/2026-12-11-pgvector-rag/"><span>다음 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-to-aws-dms-migration/"><span>이전 글</span><strong>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</strong></a><a class="pn next" href="/posts/2026-12-11-pg-vacuum-xid-bloat/"><span>다음 글</span><strong>지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/", "keywords": "PostgreSQL, HA, 장애대응, RDS, 실습·강의"}</script>
 </article></main>
 <footer class="site-foot">

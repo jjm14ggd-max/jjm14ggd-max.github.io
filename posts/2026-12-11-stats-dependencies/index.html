@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리 — 미니데이터</title>
+<meta name="description" content="PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리 — 미니데이터">
+<meta property="og:description" content="PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-dependencies/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 04 · 카디널리티 추정</p>
+    <h1>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-확장-통계가-배우는-것">1. 확장 통계가 배우는 것</a></li><li class="lvl-2"><a href="#2-무엇을-배웠나">2. 무엇을 배웠나</a></li><li class="lvl-2"><a href="#3-결과--추정은-끝났다">3. 결과 — 추정은 끝났다</a></li><li class="lvl-2"><a href="#4-그런데-실행-시간이-42배가-됐다">4. 그런데 실행 시간이 4.2배가 됐다</a></li><li class="lvl-2"><a href="#5-강제-비교--알고리즘만-바꾸면">5. 강제 비교 — 알고리즘만 바꾸면</a></li><li class="lvl-2"><a href="#6-그럼-옵티마이저는-왜-해시를-골랐나">6. 그럼 옵티마이저는 왜 해시를 골랐나</a></li><li class="lvl-2"><a href="#7-이-실험의-결론">7. 이 실험의 결론</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-확장-통계가-배우는-것">1. 확장 통계가 배우는 것</a></li><li class="lvl-2"><a href="#2-무엇을-배웠나">2. 무엇을 배웠나</a></li><li class="lvl-2"><a href="#3-결과--추정은-끝났다">3. 결과 — 추정은 끝났다</a></li><li class="lvl-2"><a href="#4-그런데-실행-시간이-42배가-됐다">4. 그런데 실행 시간이 4.2배가 됐다</a></li><li class="lvl-2"><a href="#5-강제-비교--알고리즘만-바꾸면">5. 강제 비교 — 알고리즘만 바꾸면</a></li><li class="lvl-2"><a href="#6-그럼-옵티마이저는-왜-해시를-골랐나">6. 그럼 옵티마이저는 왜 해시를 골랐나</a></li><li class="lvl-2"><a href="#7-이-실험의-결론">7. 이 실험의 결론</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 04 · 확장 통계(dependencies)</strong><br />
+전후: q1 추정 <strong>68 → 11,340</strong> (실제 11,585) · q-error <strong>170.4 → 1.02</strong> · 플랜 Nested Loop → <strong>Hash Join</strong> · 실행 <strong>137.7ms → 573.5ms</strong><br />
+ANALYZE: 2.6s 추가 · <code>pg_statistic</code> 189kB 유지 (확장 통계는 별도 카탈로그)<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-확장-통계가-배우는-것">1. 확장 통계가 배우는 것</h2>
+<p><code>CREATE STATISTICS</code> 는 컬럼 하나가 아니라 <strong>컬럼 묶음</strong>에 대한 통계를 만든다. 종류가 세 가지다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>배우는 것</th>
+<th>쓰이는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dependencies</code></td>
+<td>컬럼 간 함수 종속 강도</td>
+<td><code>WHERE a=? AND b=?</code> 선택도</td>
+</tr>
+<tr>
+<td><code>ndistinct</code></td>
+<td>묶음의 서로 다른 값 조합 수</td>
+<td><code>GROUP BY a,b</code> 행 수 추정</td>
+</tr>
+<tr>
+<td><code>mcv</code></td>
+<td>묶음의 자주 나오는 조합</td>
+<td>조합 조건의 선택도</td>
+</tr>
+</tbody>
+</table></div>
+<p>먼저 <code>dependencies</code> 하나만 켰다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> STATISTICS orders_geo_dep (dependencies)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<h2 id="2-무엇을-배웠나">2. 무엇을 배웠나</h2>
+<p><code>pg_stats_ext</code> 를 열어 보면 종속 강도가 숫자로 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> statistics_name, attnames, n_distinct, dependencies
+  <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">statistics_name | attnames                          | dependencies
+----------------+-----------------------------------+-------------------------------------------
+orders_geo_dep  | {region_id,city_id,district_id}   | {"2 =&gt; 1": 1.000000, "3 =&gt; 1": 1.000000,
+                                                        "3 =&gt; 2": 1.000000, ...}</code></pre></div>
+<p><code>"3 =&gt; 1": 1.0</code> 은 "district_id를 알면 region_id가 완전히 결정된다"는 뜻이다. 1.0은 완전 함수 종속이다. 세 컬럼이 계층이므로 세 쌍 모두 1.0이 나왔다.</p>
+<p>옵티마이저는 이 값을 선택도 계산에 넣는다. 두 컬럼의 선택도를 곱하는 대신, 종속이 있으면 <strong>더 선택적인 쪽만</strong> 적용한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">기존:   n × s(region) × s(city) × s(district) = 68
+종속:   n × max(s(region), s(city), s(district)) ≈ n × s(city) = 11,340</code></pre></div>
+<p>실제 11,585와 2% 차이다. <strong>곱셈을 덧셈(최댓값)으로 바꾼 것</strong>이 전부인데 결과가 170배 달라졌다.</p>
+<h2 id="3-결과--추정은-끝났다">3. 결과 — 추정은 끝났다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>기본</th>
+<th>+dependencies</th>
+<th>개선</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68 / 11,585 (×170)</td>
+<td>11,340 / 11,585 (<strong>×1.02</strong>)</td>
+<td>167배</td>
+</tr>
+<tr>
+<td>q2 3중 count</td>
+<td>68 / 11,585 (×170)</td>
+<td>11,340 / 11,585 (×1.02)</td>
+<td>167배</td>
+</tr>
+<tr>
+<td>q3 2중 count</td>
+<td>3,690 / 26,071 (×7.1)</td>
+<td>25,810 / 26,071 (×1.01)</td>
+<td>7배</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 조인</td>
+<td>8 / 5,075 (×634)</td>
+<td>5,200 / 5,075 (×1.02)</td>
+<td>620배</td>
+</tr>
+</tbody>
+</table></div>
+<p>정확도만 보면 완벽하다. 6개 쿼리 중 4개가 1~2% 안으로 들어왔다. 여기서 실험을 멈추고 "확장 통계를 쓰세요"라고 결론 내리기 쉽다.</p>
+<h2 id="4-그런데-실행-시간이-42배가-됐다">4. 그런데 실행 시간이 4.2배가 됐다</h2>
+<p>같은 실행계획을 다시 뽑았다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">-- +dependencies
+ Hash Join  (cost=16212.30..40623.55 rows=56700 width=52)
+            (actual time=26.104..571.882 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (cost=0.00..16212.00 rows=11340 width=22)
+                           (actual time=0.010..26.011 rows=11585 loops=1)
+   -&gt;  Hash  (cost=... rows=3000000)
+         -&gt;  Seq Scan on order_items  (actual time=0.008..191.442 rows=3000000 loops=1)
+ Planning Time: 0.398 ms
+ Execution Time: 573.5 ms</code></pre></div>
+<p>플랜이 Nested Loop에서 Hash Join으로 바뀌었다. 추정이 "11,340행이면 해시를 만드는 게 싸다"고 판단한 것이다. 그런데 실제로는 <strong>137.7ms → 573.5ms</strong> 로 느려졌다.</p>
+<p>이상한 일인가? 아니다. 추정이 맞아도 비용 모델이 틀리면 이런 일이 생긴다. 확인해 보자.</p>
+<h2 id="5-강제-비교--알고리즘만-바꾸면">5. 강제 비교 — 알고리즘만 바꾸면</h2>
+<p>같은 통계, 같은 데이터, 같은 캐시 상태에서 조인 알고리즘만 강제로 고정했다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> enable_hashjoin = off; <span class="t-kw">SET</span> enable_mergejoin = off;   <span class="t-cm">-- Nested Loop 강제</span>
+<span class="t-kw">SELECT</span> ... ;
+<span class="t-kw">SET</span> enable_hashjoin = <span class="t-kw">on</span>; <span class="t-kw">SET</span> enable_mergejoin = <span class="t-kw">on</span>;
+<span class="t-kw">SET</span> enable_nestloop = off;                                <span class="t-cm">-- Hash Join 강제</span>
+<span class="t-kw">SELECT</span> ... ;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조인 방식</th>
+<th>buffer hit</th>
+<th>buffer read</th>
+<th>실행(ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nested Loop</strong></td>
+<td>98,333</td>
+<td>0</td>
+<td><strong>97.7</strong></td>
+</tr>
+<tr>
+<td><strong>Hash Join</strong></td>
+<td>39,920</td>
+<td>2,830</td>
+<td><strong>475.5</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 결과(57,871행)를 내는 두 방법의 차이가 <strong>4.9배</strong>다. Hash Join은 버퍼를 4분의 1도 안 쓰는데 4.9배 느리다. 이유는 단순하다.</p>
+<ul>
+<li>Hash Join은 <strong>300만 행을 순차로 다 읽는다.</strong> 3MB 버퍼에 들어가는 데이터를 매번 처음부터 훑는다.</li>
+<li>Nested Loop는 <strong>11,585번 인덱스를 찌른다.</strong> 각 찌르기가 5행씩만 가져오고, 필요한 5만 7천 행만 만진다.</li>
+</ul>
+<p>이 워크로드에서 "필요한 행"은 전체의 1.9%다. 1.9%를 얻기 위해 100%를 읽는 것이 해시 조인이다. <strong>선택도가 낮은 쿼리에서 해시 조인은 원래 손해다.</strong></p>
+<h2 id="6-그럼-옵티마이저는-왜-해시를-골랐나">6. 그럼 옵티마이저는 왜 해시를 골랐나</h2>
+<p>비용 모델을 보면 답이 나온다. PostgreSQL의 기본 상수는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">seq_page_cost     = 1.0     (순차 페이지 1장)
+random_page_cost  = 4.0     (랜덤 페이지 1장 = 순차 4장)</code></pre></div>
+<p>디스크 시대의 값이다. 이 가정에서 Nested Loop의 비용은 이렇게 계산된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 비용 ≈ outer 행 수 × (인덱스 스캔 비용 + inner 행 수 × random_page_cost)
+       ≈ 11,340 × (2.0 + 5 × 4.0)  ≈  249,000
+Hash 비용 ≈ orders 스캔 16,212 + items 스캔 36,000 + 해시 1회 ≈ 52,000</code></pre></div>
+<p>해시가 5배 싸다. 그런데 <strong>실제로는 인덱스 페이지가 shared_buffers에 있었다</strong>(buffer read = 0). 랜덤 읽기 비용이 4가 아니라 1에 가까웠다면 계산이 뒤집힌다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 비용 ≈ 11,340 × (2.0 + 5 × 1.0) ≈ 79,000   → 여전히 해시보다 비싸지만
+실제로는 outer 11,585 × 5행 = 57,871행만 만지므로 훨씬 싸다</code></pre></div>
+<p>비용 모델의 문제는 두 가지다.</p>
+<ol>
+<li><strong>랜덤 읽기 가격이 캐시를 모른다.</strong> <code>random_page_cost</code> 는 디스크 기준 고정값이다.</li>
+<li><strong>상관관계를 모른다.</strong> 인덱스 스캔이 가져오는 5행이 같은 페이지에 있을 확률(클러스터링)을 <code>correlation</code> 으로 일부 반영하지만, 조인 루프에서는 거의 무시된다.</li>
+</ol>
+<h2 id="7-이-실험의-결론">7. 이 실험의 결론</h2>
+<p>정리하면 세 문장이다.</p>
+<ul>
+<li><strong>확장 통계는 추정을 고친다.</strong> 170배 → 1.02. 이건 논쟁의 여지가 없다.</li>
+<li><strong>추정이 맞아도 플랜이 좋아지지는 않는다.</strong> 비용 모델이 틀리면 정확한 추정이 잘못된 선택을 정당화한다.</li>
+<li><strong>그래서 검증은 EXPLAIN ANALYZE BUFFERS로 해야 한다.</strong> 추정치만 보면 "고쳤다"고 착각한다.</li>
+</ul>
+<p>다음 글에서는 이 함정의 반대편을 본다. <code>dependencies</code> 는 <strong>일어날 수 없는 조합</strong>은 오히려 부풀린다. 정답이 0행인 쿼리에 8,032행이라는 추정이 붙는 것을 확인하고, 다변량 MCV가 왜 필요한지 본다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-data-generator/"><span>이전 글</span><strong>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</strong></a><a class="pn next" href="/posts/2026-12-11-stats-explain-buffers/"><span>다음 글</span><strong>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-dependencies/", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

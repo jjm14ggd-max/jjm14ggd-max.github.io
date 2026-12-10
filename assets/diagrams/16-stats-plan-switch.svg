@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" id="stats-plan" role="img" aria-labelledby="stats-plan-t stats-plan-d">
+<title id="stats-plan-t">추정을 고치자 플랜이 바뀌고, 플랜이 바뀌자 느려졌다</title>
+<desc id="stats-plan-d">기본 통계 137.7ms Nested Loop, 의존성 통계 573.5ms Hash Join, 비용 상수 보정 103.6ms. 같은 데이터에서 알고리즘만 강제하면 Nested Loop 97.7ms, Hash Join 475.5ms.</desc>
+<style>
+  #stats-plan text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-plan .tx{fill:var(--text,#16202b)} #stats-plan .ts{fill:var(--text-soft,#4a5768)} #stats-plan .tm{fill:var(--muted,#7b8898)}
+  #stats-plan .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-plan .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #stats-plan .bar-ok{fill:var(--accent,#0d8b7c)}
+  #stats-plan .bar-bad{fill:var(--warn,#b45309);opacity:.82}
+  #stats-plan .t10{font-size:10px} #stats-plan .t11{font-size:11px} #stats-plan .t13{font-size:13px;font-weight:650}
+  #stats-plan .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2}
+</style>
+<rect class="panel" x="16" y="14" width="728" height="272" rx="12"/>
+<text class="tx t13" x="36" y="42">통계를 고치면 항상 빨라질까 — 같은 쿼리, 다섯 단계</text>
+<text class="ts t11" x="36" y="62">orders 60만 ⋈ order_items 300만 · 5회 중앙값 · 병렬 끔 · q-error 는 orders 스캔 노드 기준</text>
+
+<line class="st" x1="150" y1="238" x2="716" y2="238"/>
+<g>
+  <line class="grid" x1="150" y1="110" x2="716" y2="110"/>
+  <line class="grid" x1="150" y1="152" x2="716" y2="152"/>
+  <line class="grid" x1="150" y1="194" x2="716" y2="194"/>
+  <text class="tm t10" x="142" y="114" text-anchor="end">600ms</text>
+  <text class="tm t10" x="142" y="156" text-anchor="end">400ms</text>
+  <text class="tm t10" x="142" y="198" text-anchor="end">200ms</text>
+</g>
+
+<!-- 막대: 값/600*128 -->
+<rect class="bar-ok" x="170" y="209" width="60" height="29" rx="3"/>
+<text class="ts t10" x="200" y="203" text-anchor="middle">137.7</text>
+<text class="tm t10" x="200" y="254" text-anchor="middle">S0 기본</text>
+<text class="tm t10" x="200" y="267" text-anchor="middle">q-error ×170</text>
+<text class="tm t10" x="200" y="279" text-anchor="middle">Nested Loop</text>
+
+<rect class="bar-ok" x="282" y="214" width="60" height="24" rx="3"/>
+<text class="ts t10" x="312" y="208" text-anchor="middle">112.8</text>
+<text class="tm t10" x="312" y="254" text-anchor="middle">S1 목표 1000</text>
+<text class="tm t10" x="312" y="267" text-anchor="middle">×168</text>
+<text class="tm t10" x="312" y="279" text-anchor="middle">Nested Loop</text>
+
+<rect class="bar-bad" x="394" y="116" width="60" height="122" rx="3"/>
+<text class="ts t10" x="424" y="110" text-anchor="middle">573.5</text>
+<text class="tm t10" x="424" y="254" text-anchor="middle">S2 +dependencies</text>
+<text class="tm t10" x="424" y="267" text-anchor="middle">×1.02</text>
+<text class="tm t10" x="424" y="279" text-anchor="middle">Hash Join</text>
+
+<rect class="bar-bad" x="506" y="140" width="60" height="98" rx="3"/>
+<text class="ts t10" x="536" y="134" text-anchor="middle">459.7</text>
+<text class="tm t10" x="536" y="254" text-anchor="middle">S3 +mcv</text>
+<text class="tm t10" x="536" y="267" text-anchor="middle">×1.00</text>
+<text class="tm t10" x="536" y="279" text-anchor="middle">Hash Join</text>
+
+<rect class="bar-ok" x="618" y="216" width="60" height="22" rx="3"/>
+<text class="ts t10" x="648" y="210" text-anchor="middle">103.6</text>
+<text class="tm t10" x="648" y="254" text-anchor="middle">S4 rpc 1.1</text>
+<text class="tm t10" x="648" y="267" text-anchor="middle">×1.00</text>
+<text class="tm t10" x="648" y="279" text-anchor="middle">Nested Loop</text>
+
+<rect class="bar-ok" x="36" y="96" width="10" height="10" rx="2"/>
+<text class="ts t10" x="52" y="105">빠름</text>
+<rect class="bar-bad" x="96" y="96" width="10" height="10" rx="2"/>
+<text class="ts t10" x="112" y="105">느림</text>
+<text class="tm t10" x="700" y="105" text-anchor="end">강제 비교: NL 97.7ms vs Hash 475.5ms</text>
+</svg>

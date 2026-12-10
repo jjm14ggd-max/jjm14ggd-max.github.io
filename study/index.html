@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스터디 아카이브 — SQLP · AWS DB · SQL 30제 — 미니데이터</title>
+<meta name="description" content="SQLP 시험 구조와 과락 계산, AWS SAA·DEA 도메인 비중과 RDS 판단표, SQL 코딩테스트 30제 구성과 실측 함정을 정리한 스터디 아카이브.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="스터디 아카이브 — SQLP · AWS DB · SQL 30제 — 미니데이터">
+<meta property="og:description" content="SQLP 시험 구조와 과락 계산, AWS SAA·DEA 도메인 비중과 RDS 판단표, SQL 코딩테스트 30제 구성과 실측 함정을 정리한 스터디 아카이브.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/study/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">스터디 아카이브 · SQLP · AWS DB · SQL 30제</p>
+    <h1>공부한 것을 한곳에 — SQLP · AWS DB · SQL 코딩테스트 30제</h1>
+    <div class="post-meta">
+      <span>핵심 요약 공개</span>
+      <span class="dot"></span>
+      <span>유료 PDF 전문 비공개</span>
+    </div>
+  </header>
+  <div class="post-body-wrap wrap">
+    <div class="post-body">
+      <h1 id="스터디-아카이브--sqlp--aws-db--sql-코딩테스트-30제">스터디 아카이브 — SQLP · AWS DB · SQL 코딩테스트 30제</h1>
+<p>DBA로 일하면서 자격증·클라우드·SQL 문제풀이를 공부한 기록을 한곳에 모았습니다. 여기에는 <strong>핵심만</strong> 올립니다. 유료로 판매하는 PDF(마스터북·모의고사·30제 풀이집)의 전문은 공개하지 않고, 무엇을 어떤 순서로 공부했는지와 시험 구조·판단 기준만 요약합니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>트랙</th>
+<th>무엇을 검증하나</th>
+<th>공개하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SQLP</strong></td>
+<td>온프레미스 DB를 깊게 아는가 — 모델링·SQL 고급·튜닝·아키텍처</td>
+<td>시험 구조, 과락·합격 계산, 3과목 세부항목, 6주 계획</td>
+</tr>
+<tr>
+<td><strong>AWS DB</strong></td>
+<td>그 지식을 클라우드 설계로 옮길 수 있는가 — SAA-C03 · DEA-C01</td>
+<td>도메인 비중, RDS/Aurora 판단표, DMS 절차, 파라미터 그룹</td>
+</tr>
+<tr>
+<td><strong>SQL 코딩테스트 30제</strong></td>
+<td>실무 SQL을 손으로 쓸 수 있는가 — 윈도우·리텐션·재귀·DBA</td>
+<td>4부 구성, 문제별 주제, 실측으로 확인한 함정</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="1-sqlp--왜-이-실행계획이-나왔고-어떻게-바꾸는가">1. SQLP — "왜 이 실행계획이 나왔고, 어떻게 바꾸는가"</h2>
+<p>SQLP는 SQLD의 상위 시험이 아니라 다른 시험입니다. SQLD가 "아는가"를 묻는다면 SQLP는 "이 실행계획이 왜 이렇게 나왔고, 어떻게 바꾸는가"를 묻습니다. 필기 72문항·100점, 3교시 180분이고 실기 2문항이 30점입니다.</p>
+<h3 id="시험-구조">시험 구조</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>과목</th>
+<th style="text-align: right;">문항</th>
+<th style="text-align: right;">배점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>필기</td>
+<td>데이터 모델링의 이해</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10점</td>
+</tr>
+<tr>
+<td>필기</td>
+<td>SQL 기본 및 활용</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">20점</td>
+</tr>
+<tr>
+<td>필기</td>
+<td>SQL 고급활용 및 튜닝</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">40점</td>
+</tr>
+<tr>
+<td>실기</td>
+<td>SQL 튜닝 또는 성능 트러블슈팅</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">30점</td>
+</tr>
+<tr>
+<td>계</td>
+<td></td>
+<td style="text-align: right;">72문항</td>
+<td style="text-align: right;">100점</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>합격은 <strong>총점 100점 기준 75점 이상</strong>이고, <strong>과목별 40% 미만이면 과락</strong>입니다. 1과목 4점, 2과목 8점, 3과목 16점이 과락선입니다.</li>
+<li>그래서 "3과목 15문항에서 6점 차이"가 실제로 합격을 가릅니다. 버릴 곳을 정하는 계산이 필요합니다.</li>
+</ul>
+<h3 id="3과목-세부항목-이-순서로-공부했습니다">3과목 세부항목 (이 순서로 공부했습니다)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>주요항목</th>
+<th>세부항목</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL 수행 구조</td>
+<td>데이터베이스 아키텍처, SQL 처리 과정, I/O 메커니즘</td>
+</tr>
+<tr>
+<td>SQL 분석 도구</td>
+<td>예상 실행계획, SQL 트레이스, 응답 시간 분석</td>
+</tr>
+<tr>
+<td>인덱스 튜닝</td>
+<td>인덱스 기본 원리, 테이블 액세스 최소화, 스캔 효율화, 인덱스 설계</td>
+</tr>
+<tr>
+<td>조인 튜닝</td>
+<td>NL·소트머지·해시 조인, 스칼라 서브쿼리, 고급 조인 기법</td>
+</tr>
+<tr>
+<td>SQL 옵티마이저</td>
+<td>옵티마이징 원리, SQL 공유·재사용, 쿼리 변환</td>
+</tr>
+<tr>
+<td>고급 SQL 튜닝</td>
+<td>소트 튜닝, DML 튜닝, Call 최소화, 파티셔닝, 배치 튜닝</td>
+</tr>
+<tr>
+<td>Lock과 동시성 제어</td>
+<td>Lock, 트랜잭션, 동시성 제어</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="공부-방식-6주-하루-90분">공부 방식 (6주, 하루 90분)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>주</th>
+<th>읽을 것</th>
+<th>그 주에 남겨야 하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1주</td>
+<td>실행계획</td>
+<td>실행계획 한 장을 주고 "어디서 얼마나 읽었나"를 말할 수 있게</td>
+</tr>
+<tr>
+<td>2주</td>
+<td>조인</td>
+<td>NL·소트머지·해시를 고르는 세 가지 기준을 백지에 쓰기</td>
+</tr>
+<tr>
+<td>3주</td>
+<td>부분범위처리</td>
+<td>정렬이 남아 있는지 없는지로 판단하는 습관</td>
+</tr>
+<tr>
+<td>4주</td>
+<td>아키텍처</td>
+<td>블록 I/O, 클러스터링 팩터, 통계·쿼리 변환의 연결</td>
+</tr>
+<tr>
+<td>5주</td>
+<td>Lock + 고난도 1~15번</td>
+<td>대기 이벤트만 보고 원인을 말하기</td>
+</tr>
+<tr>
+<td>6주</td>
+<td>16~25번 + 답안 템플릿</td>
+<td>템플릿 5개를 빈 종이에 순서까지 다시 쓰기</td>
+</tr>
+</tbody>
+</table></div>
+<p>실기는 "아는 것을 정해진 순서로 꺼내는 시험"입니다. 그래서 마지막 주에는 새 문제를 풀지 않고 답안 템플릿만 다시 썼습니다.</p>
+<hr />
+<h2 id="2-aws-db--온프레미스-경험을-클라우드-언어로-번역하기">2. AWS DB — 온프레미스 경험을 클라우드 언어로 번역하기</h2>
+<p>목표는 두 시험입니다. SAA-C03(솔루션스 아키텍트)과 DEA-C01(데이터 엔지니어). 둘 다 65문항·130분, 720점 합격, 과락 없음입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>SAA-C03</th>
+<th>DEA-C01</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>도메인 비중</td>
+<td>보안 30 · 복원성 26 · 고성능 24 · 비용 20</td>
+<td>수집·변환 34 · 저장 26 · 운영 22 · 보안·거버넌스 18</td>
+</tr>
+<tr>
+<td>성격</td>
+<td>"이 요구사항에 맞는 설계는?"</td>
+<td>"이 파이프라인을 어떻게 만들고 고치는가"</td>
+</tr>
+<tr>
+<td>DBA 강점</td>
+<td>RDS/Aurora/백업/복구가 그대로 점수</td>
+<td>DMS·Redshift·Glue가 SQL과 직결</td>
+</tr>
+<tr>
+<td>약점</td>
+<td>IAM·VPC·비용 최적화</td>
+<td>Kinesis·Step Functions·Lake Formation</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="가장-많이-틀리는-표-multi-az-vs-read-replica">가장 많이 틀리는 표: Multi-AZ vs Read Replica</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>Multi-AZ</th>
+<th>Read Replica</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>목적</td>
+<td><strong>가용성</strong>(장애조치)</td>
+<td><strong>읽기 확장</strong>(성능)</td>
+</tr>
+<tr>
+<td>복제</td>
+<td>동기(스토리지 레벨)</td>
+<td>비동기(엔진 복제)</td>
+</tr>
+<tr>
+<td>대기 인스턴스</td>
+<td>접속 불가</td>
+<td>접속 가능(읽기 전용)</td>
+</tr>
+<tr>
+<td>장애조치</td>
+<td>자동, DNS 엔드포인트 유지</td>
+<td>수동 승격(promote)</td>
+</tr>
+<tr>
+<td>다른 리전</td>
+<td>불가(같은 리전, 다른 AZ)</td>
+<td>가능(교차 리전)</td>
+</tr>
+<tr>
+<td>비용</td>
+<td>2배</td>
+<td>리플리카 수만큼</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Multi-AZ는 <strong>성능을 올려주지 않습니다.</strong> 대기 인스턴스는 트래픽을 받지 않습니다.</li>
+<li>Read Replica는 <strong>자동 장애조치를 하지 않습니다.</strong> 승격은 수동이고 그 사이 쓰기 손실이 있을 수 있습니다.</li>
+<li>실무 표준은 Multi-AZ + Read Replica를 같이 쓰는 구성입니다.</li>
+</ul>
+<h3 id="dba가-클라우드에서-계속-하는-일">DBA가 클라우드에서 계속 하는 일</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>RDS가 대신함</th>
+<th>DBA가 여전히 해야 함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>설치·패치</td>
+<td>엔진 설치, 마이너 패치</td>
+<td>메이저 업그레이드 계획, 블루/그린</td>
+</tr>
+<tr>
+<td>백업</td>
+<td>자동 백업, 스냅숏, PITR</td>
+<td>보존 기간, 복구 리허설, 교차 리전 복사</td>
+</tr>
+<tr>
+<td>고가용성</td>
+<td>Multi-AZ 장애조치</td>
+<td>장애조치 후 커넥션·앱 검증</td>
+</tr>
+<tr>
+<td>모니터링</td>
+<td>CloudWatch, Performance Insights</td>
+<td>지표 해석, 원인 분석, SQL 튜닝</td>
+</tr>
+<tr>
+<td>OS</td>
+<td>관리형(SSH 불가)</td>
+<td>파라미터 그룹으로만 튜닝</td>
+</tr>
+</tbody>
+</table></div>
+<p>면접에서 쓰는 한 문장: <em>"RDS는 OS·백업·패치를 관리형으로 넘기고, DBA는 스키마·쿼리·용량·복구 전략에 집중합니다."</em></p>
+<blockquote>
+<p>DEA-C01은 2026년 11월 v1.2로 개정되어 오픈 테이블 포맷·벡터 인덱스·데이터 처리에서의 LLM·SageMaker Catalog가 범위에 들어왔습니다. SAA-C03은 2026년 12월 기준 그대로 유효합니다.</p>
+</blockquote>
+<hr />
+<h2 id="3-sql-코딩테스트-30제--실무-sql을-손으로-쓰는-연습">3. SQL 코딩테스트 30제 — 실무 SQL을 손으로 쓰는 연습</h2>
+<p>면접·과제에서 나오는 SQL을 30문제로 정리하고, PostgreSQL 16.2에서 <strong>30문제 전부 실제로 실행해</strong> 정답과 실행 계획을 확인했습니다. 문제·해설·샘플 데이터가 담긴 풀이집은 유료 자료라 전문은 공개하지 않고, 구성과 주제, 실측으로 확인한 함정만 적습니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>부</th>
+<th>주제</th>
+<th style="text-align: right;">문제 수</th>
+<th>다루는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1부</td>
+<td>윈도우 함수</td>
+<td style="text-align: right;">8</td>
+<td>Top-N(DENSE_RANK vs ROW_NUMBER), 동점 처리, 상위 3명 비중, 누적합·이동평균, ROWS vs RANGE, MoM, NTILE·PERCENTILE_CONT</td>
+</tr>
+<tr>
+<td>2부</td>
+<td>세션·리텐션</td>
+<td style="text-align: right;">7</td>
+<td>30분 세션화, 세션 요약, D+1/D+7 리텐션, 주간 코호트, 최장 스트릭, 현재 스트릭, 순서 강제 퍼널</td>
+</tr>
+<tr>
+<td>3부</td>
+<td>재귀</td>
+<td style="text-align: right;">5</td>
+<td>조직도, 카테고리 경로·서브트리 집계, 결측 날짜 보간, 최단 경로, UNION vs UNION ALL 비용</td>
+</tr>
+<tr>
+<td>4부</td>
+<td>DBA</td>
+<td style="text-align: right;">10</td>
+<td>날짜 가공 인덱스 무효, 표현식 인덱스, NOT IN과 NULL, 키셋 페이지네이션, 최신 1건, SKIP LOCKED, 상관 서브쿼리 리팩토링, 커버링 인덱스, 배치 UPDATE, 파티션 프루닝</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="실행해서-확인한-함정-실측">실행해서 확인한 함정 (실측)</h3>
+<ul>
+<li><strong>ROWS vs RANGE</strong>: 같은 날짜 3건이 있는 구간에서 7일 이동평균이 <code>747,000</code> vs <code>2,262,000</code>으로 갈렸습니다. 기본값이 RANGE라는 것을 모르면 조용히 틀립니다.</li>
+<li><strong>키셋 페이지네이션</strong>: OFFSET 방식 25.7ms·96,822버퍼 → 키셋 0.054ms·22버퍼. 약 <strong>480배</strong> 차이.</li>
+<li><strong>SKIP LOCKED</strong>: 워커 2개로 큐를 처리할 때 SKIP LOCKED는 즉시 서로 다른 job을 집었고, 일반 <code>FOR UPDATE</code>는 1,510ms 기다린 뒤 <strong>같은 job을 두 번</strong> 처리했습니다.</li>
+<li><strong>커버링 인덱스</strong>: 5.0ms → 0.775ms, <code>Heap Fetches: 0</code>.</li>
+<li><strong>상관 서브쿼리 리팩토링</strong>: 109ms → 20.5ms.</li>
+<li><strong>배치 UPDATE</strong>: 1.03s → 0.31s.</li>
+<li><strong>파티션 프루닝</strong>: 6개 → 1개 파티션.</li>
+</ul>
+<p>시간 값은 캐시 상태에 따라 흔들리므로(같은 쿼리가 14~83ms) 판단 근거는 <strong>버퍼 수·스캔 행 수·Heap Fetches</strong>로 잡았습니다.</p>
+<hr />
+<h2 id="4-이-아카이브를-쓰는-법">4. 이 아카이브를 쓰는 법</h2>
+<ol>
+<li><strong>시험 구조를 먼저 외웁니다.</strong> SQLP는 과락선(4/8/16점)과 75점, AWS는 720점과 도메인 비중. 이 숫자를 모르면 공부 순서를 잘못 잡습니다.</li>
+<li><strong>표는 백지에 다시 씁니다.</strong> Multi-AZ vs Read Replica, NL·소트머지·해시 세 기준, ROWS vs RANGE. 읽는 것과 쓰는 것은 다릅니다.</li>
+<li><strong>SQL은 실행해서 확인합니다.</strong> 블로그의 연구노트처럼 실제 DB에서 돌려보고 버퍼 수로 판단하는 습관이 면접에서 그대로 말이 됩니다.</li>
+<li><strong>유료 자료는 요약만 공개합니다.</strong> 전문이 필요하면 별도로 문의해 주세요.</li>
+</ol>
+<h3 id="같이-보면-좋은-글">같이 보면 좋은 글</h3>
+<ul>
+<li><a href="/posts/2026-12-11-pg-vacuum-xid-bloat/">지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2 dead tuple·autovacuum·XID 실측</a></li>
+<li><a href="/posts/2026-12-11-pg-failover-rto/">60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 복제 RTO·유실 23회 실측</a></li>
+<li><a href="/posts/2026-12-11-dummy-db-tuning-lab/">인덱스를 4개 더 붙였더니 쓰기가 4.7배 느려졌다 — 인덱스의 쓰기 비용</a></li>
+<li><a href="/posts/2026-12-11-oracle-awr-ora01555/">AWR 대기 이벤트 Top 5로 배치 41분을 11분으로</a></li>
+</ul>
+    </div>
+  </div>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

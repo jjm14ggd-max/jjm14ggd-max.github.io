@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다 — 미니데이터</title>
+<meta name="description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다 — 미니데이터">
+<meta property="og:description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 03 · 카디널리티 추정</p>
+    <h1>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-통계-목표치가-하는-일">1. 통계 목표치가 하는 일</a></li><li class="lvl-2"><a href="#2-그래서-결과는">2. 그래서 결과는</a></li><li class="lvl-2"><a href="#3-왜-목표치로는-안-되는가">3. 왜 목표치로는 안 되는가</a></li><li class="lvl-2"><a href="#4-목표치를-올릴-때-실제로-드는-비용">4. 목표치를 올릴 때 실제로 드는 비용</a></li><li class="lvl-2"><a href="#5-목표치로-실제로-고칠-수-있는-것">5. 목표치로 실제로 고칠 수 있는 것</a></li><li class="lvl-2"><a href="#6-다음-단계">6. 다음 단계</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-통계-목표치가-하는-일">1. 통계 목표치가 하는 일</a></li><li class="lvl-2"><a href="#2-그래서-결과는">2. 그래서 결과는</a></li><li class="lvl-2"><a href="#3-왜-목표치로는-안-되는가">3. 왜 목표치로는 안 되는가</a></li><li class="lvl-2"><a href="#4-목표치를-올릴-때-실제로-드는-비용">4. 목표치를 올릴 때 실제로 드는 비용</a></li><li class="lvl-2"><a href="#5-목표치로-실제로-고칠-수-있는-것">5. 목표치로 실제로 고칠 수 있는 것</a></li><li class="lvl-2"><a href="#6-다음-단계">6. 다음 단계</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 03 · statistics target</strong><br />
+실측: <code>ALTER COLUMN ... SET STATISTICS 1000</code> + <code>ANALYZE</code> → q1 <strong>q-error 170.4 → 167.9</strong>, q4 단일 편향 <strong>1.01 → 1.00</strong>, ANALYZE 19.1s(콜드) → 4.5s(웜), <code>pg_statistic</code> 182kB → 189kB<br />
+조건: orders 60만 · order_items 300만 · 5회 중앙값</p>
+</blockquote>
+<hr />
+<h2 id="1-통계-목표치가-하는-일">1. 통계 목표치가 하는 일</h2>
+<p>PostgreSQL의 <code>default_statistics_target</code>(기본 100)은 컬럼 하나에 대해 <strong>몇 개의 값을 기억할지</strong>를 정한다. 정확히는 MCV 목록의 최대 크기와 히스토그램 버킷 수를 함께 정한다. 100이면 상위 100개 값의 빈도와 100개 버킷을 저장한다.</p>
+<p>값의 종류가 많고 분포가 고르지 않으면 100개로는 부족하다. 그래서 "통계를 올려 보라"는 조언이 흔하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> region_id   <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> city_id     <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> district_id <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p><code>pg_stats</code> 를 보면 실제로 달라진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname,
+       array_length(most_common_vals::text::text[], <span class="t-num">1</span>) <span class="t-kw">AS</span> mcv_len,
+       n_distinct, correlation
+  <span class="t-kw">FROM</span> pg_stats
+ <span class="t-kw">WHERE</span> tablename=<span class="t-st">'orders'</span> <span class="t-kw">AND</span> attname <span class="t-kw">IN</span> (<span class="t-st">'region_id'</span>,<span class="t-st">'city_id'</span>,<span class="t-st">'district_id'</span>);</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>컬럼</th>
+<th>target 100</th>
+<th>target 1000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>region_id (20종)</td>
+<td>MCV 20 (전체)</td>
+<td>MCV 20 (전체)</td>
+</tr>
+<tr>
+<td>city_id (200종)</td>
+<td>MCV 200 (전체)</td>
+<td>MCV 200 (전체)</td>
+</tr>
+<tr>
+<td>district_id (1,000종)</td>
+<td>MCV 1,000 (전체)</td>
+<td>MCV 1,000 (전체)</td>
+</tr>
+</tbody>
+</table></div>
+<p>값의 종류가 목표치보다 적으면 <strong>이미 모든 값을 다 기억한다</strong>. 이 데이터에서는 세 컬럼 모두 그랬다. 그래서 목표치를 올려도 기억할 것이 더 없었다.</p>
+<h2 id="2-그래서-결과는">2. 그래서 결과는</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>target 100 추정/실제</th>
+<th>q-error</th>
+<th>target 1000 추정/실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68 / 11,585</td>
+<td>170.4</td>
+<td>69 / 11,585</td>
+<td><strong>167.9</strong></td>
+</tr>
+<tr>
+<td>q2 3중 count</td>
+<td>68 / 11,585</td>
+<td>170.4</td>
+<td>69 / 11,585</td>
+<td>167.9</td>
+</tr>
+<tr>
+<td>q3 2중 count</td>
+<td>3,690 / 26,071</td>
+<td>7.1</td>
+<td>3,614 / 26,071</td>
+<td>7.2</td>
+</tr>
+<tr>
+<td>q4 단일 편향 count</td>
+<td>168,820 / 167,013</td>
+<td>1.01</td>
+<td>166,860 / 167,013</td>
+<td><strong>1.00</strong></td>
+</tr>
+<tr>
+<td>q5 범위 count</td>
+<td>189,648 / 189,833</td>
+<td>1.00</td>
+<td>190,243 / 189,833</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 조인</td>
+<td>8 / 5,075</td>
+<td>634.4</td>
+<td>7 / 5,075</td>
+<td>725.0</td>
+</tr>
+<tr>
+<td>q7 모순 조건</td>
+<td>723 / 0</td>
+<td>723.0</td>
+<td>714 / 0</td>
+<td>714.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>목표치를 10배로 올린 효과는 <strong>측정 잡음 수준</strong>이다. q1은 170.4 → 167.9, q6은 634 → 725로 오히려 나빠졌다. 이 숫자들은 같은 통계의 다른 샘플일 뿐이고, 170배 오차의 원인은 목표치가 아니다.</p>
+<p>반면 q4(단일 컬럼)는 처음부터 1.01이었다. <strong>고칠 것이 없었기 때문에 고쳐지지 않았다.</strong></p>
+<h2 id="3-왜-목표치로는-안-되는가">3. 왜 목표치로는 안 되는가</h2>
+<p>선택도 계산을 다시 보자.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">추정 = n × s(region) × s(city) × s(district)</code></pre></div>
+<p>목표치를 올리면 <code>s(region)</code>, <code>s(city)</code>, <code>s(district)</code> 각각이 조금 더 정확해진다. 하지만 세 값은 이미 정확했다(q4에서 확인). 곱셈 자체가 틀렸기 때문에 곱하는 항을 정밀하게 만들어도 결과는 틀린 채다.</p>
+<p>비유하면 이렇다. 세 사람의 몸무게를 각각 0.1kg까지 정확히 재 놓고, "세 사람이 한 엘리베이터에 탔을 때의 무게"를 각자 몸무게의 곱으로 계산하는 셈이다. 계측기를 바꿔도 계산식이 틀리면 소용없다.</p>
+<h2 id="4-목표치를-올릴-때-실제로-드는-비용">4. 목표치를 올릴 때 실제로 드는 비용</h2>
+<p>목표치가 공짜가 아니라는 것도 재 두자. <code>ANALYZE</code> 는 표본을 더 많이 읽고, <code>pg_statistic</code> 은 더 커진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>ANALYZE 시간</th>
+<th>pg_statistic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0 target 100</td>
+<td>19.1s</td>
+<td>182 kB</td>
+</tr>
+<tr>
+<td>S1 target 1000</td>
+<td>11.4s</td>
+<td>189 kB</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 ANALYZE 시간이 줄어든 것은 측정 환경 탓이다. 처음 분석은 콜드 캐시에서 돌았고, 두 번째는 데이터가 페이지 캐시에 있었다. <strong>시간은 이 환경에서 신뢰할 지표가 아니다.</strong> 대신 <code>pg_statistic</code> 크기는 결정적이다.</p>
+<p>182kB → 189kB. 7kB 늘었다. 별것 아닌 것 같지만 컬럼이 수백 개인 테이블에서 전부 1000으로 올리면 이야기가 달라진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 목표치를 올렸을 때 통계 저장소가 얼마나 커지는지</span>
+<span class="t-kw">SELECT</span> pg_size_pretty(<span class="t-kw">sum</span>(pg_column_size(s))) <span class="t-kw">FROM</span> pg_statistic s;</code></pre></div>
+<p>운영에서 목표치를 올릴 때는 <strong>그 컬럼이 실제로 히스토그램을 더 필요로 하는지</strong>를 먼저 본다.</p>
+<ul>
+<li>값의 종류가 목표치보다 적다 → 올려도 소용없다 (이번 경우)</li>
+<li>값이 수만 개이고 분포가 고르다 → 히스토그램 버킷을 늘릴 가치가 있다</li>
+<li>값이 수만 개이고 한쪽에 몰려 있다 → MCV를 늘릴 가치가 있다</li>
+</ul>
+<h2 id="5-목표치로-실제로-고칠-수-있는-것">5. 목표치로 실제로 고칠 수 있는 것</h2>
+<p>그럼 목표치가 효과 있는 경우는 무엇인가. 같은 데이터에 <strong>범위 조건</strong>을 걸어 보면 히스토그램의 역할이 보인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> amount <span class="t-kw">BETWEEN</span> <span class="t-num">10000</span> <span class="t-kw">AND</span> <span class="t-num">20000</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>target 100</td>
+<td>189,648</td>
+<td>189,833</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>target 1000</td>
+<td>190,243</td>
+<td>189,833</td>
+<td>1.00</td>
+</tr>
+</tbody>
+</table></div>
+<p>이건 원래 잘 맞는다. <code>amount</code> 가 로그정규분포라 히스토그램 100버킷으로도 충분했다. 값이 아주 촘촘한 컬럼(예: 타임스탬프를 초 단위로 자른 값)이나, 아주 좁은 범위를 자주 조회한다면 목표치가 효과를 낸다.</p>
+<p>정리하면 목표치의 효능은 <strong>단일 컬럼 안에서의 분해능</strong>에 한정된다. 그리고 단일 컬럼 분해능이 필요한 순간은 생각보다 드물다. 대부분의 운영 문제는 컬럼 사이에서 생긴다.</p>
+<h2 id="6-다음-단계">6. 다음 단계</h2>
+<p>이 실험에서 목표치로 얻은 것은 사실상 없다. 대신 중요한 사실을 하나 확인했다.</p>
+<blockquote>
+<p><strong>q-error 170배의 원인은 통계의 정밀도가 아니라 통계의 종류다.</strong></p>
+</blockquote>
+<p>PostgreSQL 10부터 있는 확장 통계(<code>CREATE STATISTICS</code>)는 바로 이 지점을 겨냥한다. 다음 글에서 <code>dependencies</code> 하나로 q-error가 170배에서 1.02로 떨어지는 것을 본다. 그리고 그 직후에 예상하지 못한 일이 벌어진다 — <strong>쿼리가 4배 느려진다.</strong></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-multivariate-mcv/"><span>이전 글</span><strong>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

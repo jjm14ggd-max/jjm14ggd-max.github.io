@@ -550,6 +550,7 @@ def import_inbox(posts):
 NAV = [
     ("/portfolio/", "포트폴리오"),
     ("/", "글"),
+    ("/study/", "스터디"),
     ("/tags/", "태그"),
     ("/feed.xml", "RSS"),
 ]
@@ -679,7 +680,7 @@ def render_index(posts):
     <h1>데이터베이스와 AI 시스템을<br>운영하며 남긴 기록</h1>
     <p class="lede">Oracle·PostgreSQL·MySQL 튜닝과 장애 대응, 벡터 검색과 Text-to-SQL까지.
     직접 재현하고 숫자로 확인한 것만 적습니다.</p>
-    <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 3종</a></p>
+    <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 {len(PF_PROJECTS)}종</a></p>
     <div class="hero-meta">
       <span>최근 업데이트 {human_date(latest)}</span>
       <span class="dot"></span>
@@ -939,6 +940,25 @@ PF_PROJECTS = [
         "repo": "https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab",
         "post": "15",
     },
+    {
+        "id": "pg-vacuum-xid-bloat-lab",
+        "name": "pg-vacuum-xid-bloat-lab",
+        "kicker": "실측 랩",
+        "lead": "bloat 는 VACUUM 으로 안 줄어든다 — 그걸 숫자로",
+        "body": (
+            "PostgreSQL 16.2 를 띄우고 20만 행 테이블에 12패스 UPDATE 를 돌려 dead tuple 과 "
+            "bloat 를 실제로 만들었습니다. 기본(0.2/200)과 튜닝(0.02/1000) autovacuum 을 같은 "
+            "부하로 비교하고, 커밋 안 한 트랜잭션 하나로 xmin horizon 을 고정해 60만 dead tuple 이 "
+            "하나도 안 지워지는 것을 재현했습니다. VACUUM 과 VACUUM FULL 의 잠금·소요·파일 크기를 "
+            "같은 테이블에서 재고, freeze_max_age 를 낮춰 XID wraparound 방어 vacuum 이 스스로 "
+            "뜨는 것까지 확인했습니다. 원자료 CSV·서버 로그·재현 스크립트가 함께 있습니다."
+        ),
+        "svg": "assets/diagrams/pj-pg-vacuum.svg",
+        "facts": [("2.62×", "bloat 배수 (기본)"), ("0건", "xmin 고정 시 제거"), ("−85.3%", "VACUUM FULL 후"), ("3.4초", "wraparound vacuum 발동")],
+        "tags": ["PostgreSQL 16.2", "autovacuum", "MVCC", "Bloat", "XID"],
+        "repo": "https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab",
+        "post": "14",
+    },
 ]
 
 PF_STACK = [
@@ -1134,6 +1154,35 @@ def render_portfolio(posts):
     return page("포트폴리오 — 미니데이터", desc, f"{SITE_URL}/portfolio/", content)
 
 
+def render_study():
+    md = (ROOT / "study.md").read_text(encoding="utf-8")
+    body, _toc = markdown_to_html(md)
+    content = f"""
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">스터디 아카이브 · SQLP · AWS DB · SQL 30제</p>
+    <h1>공부한 것을 한곳에 — SQLP · AWS DB · SQL 코딩테스트 30제</h1>
+    <div class="post-meta">
+      <span>핵심 요약 공개</span>
+      <span class="dot"></span>
+      <span>유료 PDF 전문 비공개</span>
+    </div>
+  </header>
+  <div class="post-body-wrap wrap">
+    <div class="post-body">
+      {body}
+    </div>
+  </div>
+</article>"""
+    return page(
+        f"스터디 아카이브 — SQLP · AWS DB · SQL 30제 — {SITE_TITLE}",
+        "SQLP 시험 구조와 과락 계산, AWS SAA·DEA 도메인 비중과 RDS 판단표, SQL 코딩테스트 30제 구성과 실측 함정을 정리한 스터디 아카이브.",
+        SITE_URL + "/study/",
+        content,
+    )
+
+
 def render_feed(posts):
     items = []
     for p in posts:
@@ -1169,6 +1218,7 @@ def render_sitemap(posts):
     urls = [
         (SITE_URL + "/", dt.date.today()),
         (SITE_URL + "/portfolio/", dt.date.today()),
+        (SITE_URL + "/study/", dt.date.today()),
         (SITE_URL + "/tags/", dt.date.today()),
     ]
     for p in posts:
@@ -1236,6 +1286,8 @@ def main():
     (ROOT / "index.html").write_text(render_index(posts), encoding="utf-8")
     (ROOT / "portfolio").mkdir(exist_ok=True)
     (ROOT / "portfolio" / "index.html").write_text(render_portfolio(posts), encoding="utf-8")
+    (ROOT / "study").mkdir(exist_ok=True)
+    (ROOT / "study" / "index.html").write_text(render_study(), encoding="utf-8")
     (ROOT / "tags").mkdir(exist_ok=True)
     (ROOT / "tags" / "index.html").write_text(render_tag_index(posts), encoding="utf-8")
     (ROOT / "404.html").write_text(render_404(), encoding="utf-8")

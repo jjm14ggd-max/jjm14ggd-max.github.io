@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" id="stats-gap" role="img" aria-labelledby="stats-gap-t stats-gap-d">
+<title id="stats-gap-t">독립 가정이 만드는 170배의 틈</title>
+<desc id="stats-gap-d">region·city·district 세 조건의 선택도를 곱하면 68행, 실제는 11,585행. 함수 종속 때문에 곱셈이 성립하지 않는다.</desc>
+<style>
+  #stats-gap text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-gap .tx{fill:var(--text,#16202b)} #stats-gap .ts{fill:var(--text-soft,#4a5768)} #stats-gap .tm{fill:var(--muted,#7b8898)}
+  #stats-gap .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-gap .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #stats-gap .acc{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #stats-gap .warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.4}
+  #stats-gap .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #stats-gap .st-acc{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #stats-gap .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.6}
+  #stats-gap .t10{font-size:10px} #stats-gap .t11{font-size:11px} #stats-gap .t12{font-size:12px}
+  #stats-gap .t13{font-size:13px;font-weight:650} #stats-gap .big{font-size:22px;font-weight:700}
+</style>
+<defs>
+  <marker id="sg-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent,#0d8b7c)"/></marker>
+  <marker id="sg-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--warn,#b45309)"/></marker>
+</defs>
+
+<rect class="panel" x="16" y="14" width="728" height="292" rx="12"/>
+<text class="tx t13" x="36" y="42">같은 WHERE 절, 두 개의 답</text>
+<text class="ts t11" x="36" y="62">region_id = 2 AND city_id = 201 AND district_id = 2011</text>
+
+<!-- 왼쪽: 독립 가정 -->
+<text class="tm t11" x="36" y="92">옵티마이저의 계산 (독립 가정)</text>
+<rect class="soft" x="36" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="54" y="128">s(region)  0.16  ×  s(city)  0.32  ×  s(district) 0.13</text>
+<text class="ts t11" x="54" y="150">= 0.00667  ×  600,000행</text>
+<text class="tm t10" x="54" y="172">각 컬럼의 주변 분포는 pg_stats 가 정확히 안다</text>
+<text class="tx big" x="54" y="204">68행</text>
+<text class="tm t10" x="180" y="204">— 그래서 Nested Loop 를 골랐다</text>
+
+<!-- 오른쪽: 실제 -->
+<text class="tm t11" x="394" y="92">실제 (함수 종속)</text>
+<rect class="warn" x="394" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="412" y="128">district 2011 은 city 201 안에만,</text>
+<text class="ts t11" x="412" y="146">city 201 은 region 2 안에만 존재한다</text>
+<text class="tm t10" x="412" y="172">세 조건은 곱해지는 독립 사건이 아니다</text>
+<text class="tx big" x="412" y="204">11,585행</text>
+<text class="tm t10" x="548" y="204">— 170배 차이</text>
+
+<line class="st" x1="366" y1="164" x2="394" y2="164" marker-end="url(#sg-acc)"/>
+
+<!-- 아래: 왜 곱이 틀리는가 -->
+<rect class="soft" x="36" y="238" width="688" height="52" rx="10"/>
+<text class="ts t11" x="54" y="258">함수 종속이 있으면 P(city | region) = 1 이 아니라 P(city) / P(region) 이다.</text>
+<text class="ts t11" x="54" y="276">곱셈은 “지역과 도시가 서로 무관하게 뽑힌다”고 가정하지만, 데이터는 그렇게 생기지 않았다.</text>
+</svg>

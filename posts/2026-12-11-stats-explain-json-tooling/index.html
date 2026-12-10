@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터</title>
+<meta name="description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터">
+<meta property="og:description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 09 · 카디널리티 추정</p>
+    <h1>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>3분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/">#파이썬</a><a class="chip" href="/tags/%EC%9E%90%EB%8F%99%ED%99%94/">#자동화</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-json인가">1. 왜 JSON인가</a></li><li class="lvl-2"><a href="#2-노드를-걸어-다니는-10줄">2. 노드를 걸어 다니는 10줄</a></li><li class="lvl-2"><a href="#3-지표로-바꾸는-20줄">3. 지표로 바꾸는 20줄</a></li><li class="lvl-2"><a href="#4-q-error-계산">4. q-error 계산</a></li><li class="lvl-2"><a href="#5-단계쿼리반복을-돌리는-루프">5. 단계·쿼리·반복을 돌리는 루프</a></li><li class="lvl-2"><a href="#6-결과를-요약-통계로">6. 결과를 요약 통계로</a></li><li class="lvl-2"><a href="#7-강제-플랜-비교도-자동으로">7. 강제 플랜 비교도 자동으로</a></li><li class="lvl-2"><a href="#8-이-도구를-운영에-붙인다면">8. 이 도구를 운영에 붙인다면</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-json인가">1. 왜 JSON인가</a></li><li class="lvl-2"><a href="#2-노드를-걸어-다니는-10줄">2. 노드를 걸어 다니는 10줄</a></li><li class="lvl-2"><a href="#3-지표로-바꾸는-20줄">3. 지표로 바꾸는 20줄</a></li><li class="lvl-2"><a href="#4-q-error-계산">4. q-error 계산</a></li><li class="lvl-2"><a href="#5-단계쿼리반복을-돌리는-루프">5. 단계·쿼리·반복을 돌리는 루프</a></li><li class="lvl-2"><a href="#6-결과를-요약-통계로">6. 결과를 요약 통계로</a></li><li class="lvl-2"><a href="#7-강제-플랜-비교도-자동으로">7. 강제 플랜 비교도 자동으로</a></li><li class="lvl-2"><a href="#8-이-도구를-운영에-붙인다면">8. 이 도구를 운영에 붙인다면</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 09 · 실행계획 자동 채점</strong><br />
+결과물: 5단계 × 7쿼리 × 5회 측정 → <code>runs.csv</code>(175행) · <code>summary.csv</code> · <code>forced_plans.csv</code> · <code>plans/*.json</code>(35개)<br />
+도구: Python 3.12 · psycopg 3.3 · 외부 파서 없음</p>
+</blockquote>
+<hr />
+<h2 id="1-왜-json인가">1. 왜 JSON인가</h2>
+<p><code>EXPLAIN</code> 텍스트를 정규식으로 긁는 방법은 깨지기 쉽다. 노드 이름·들여쓰기·커스텀 스캔이 조금만 달라져도 파싱이 무너진다. <code>FORMAT JSON</code> 은 계획을 구조화된 dict로 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON)
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> region_id = <span class="t-num">1</span>;</code></pre></div>
+<p>psycopg로 받으면 <code>list[dict]</code> 한 겹 안에 계획이 들어 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">cur.execute(<span class="t-st">"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "</span> + sql)
+plan = cur.fetchone()[<span class="t-num">0</span>][<span class="t-num">0</span>]      <span class="t-cm"># dict</span>
+plan[<span class="t-st">"Plan"</span>][<span class="t-st">"Node Type"</span>]        <span class="t-cm"># 'Aggregate'</span>
+plan[<span class="t-st">"Execution Time"</span>]           <span class="t-cm"># 28.08</span></code></pre></div>
+<h2 id="2-노드를-걸어-다니는-10줄">2. 노드를 걸어 다니는 10줄</h2>
+<p>계획은 트리다. <code>Plans</code> 키에 자식이 리스트로 들어 있다. 재귀로 훑으면 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> walk(node: <span class="t-kw">dict</span>, out: <span class="t-kw">list</span>[<span class="t-kw">dict</span>]) -&gt; <span class="t-kw">None</span>:
+    out.append(node)
+    <span class="t-kw">for</span> child <span class="t-kw">in</span> node.get(<span class="t-st">"Plans"</span>, []) <span class="t-kw">or</span> []:
+        walk(child, out)</code></pre></div>
+<p>이걸로 모든 노드를 평평한 리스트로 만들 수 있다. 그러면 "orders 테이블을 읽는 노드"를 찾을 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">root = plan[<span class="t-st">"Plan"</span>]
+nodes = []
+walk(root, nodes)
+
+order_scan = next(
+    (n <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n.get(<span class="t-st">"Relation Name"</span>) == <span class="t-st">"orders"</span>),
+    root,
+)</code></pre></div>
+<p><code>Relation Name</code> 은 스캔 노드에만 있다. Seq Scan, Index Scan, Bitmap Heap Scan 모두 해당된다. 조인 노드나 Aggregate는 <code>None</code> 이므로 건너뛴다.</p>
+<h2 id="3-지표로-바꾸는-20줄">3. 지표로 바꾸는 20줄</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> summarize_plan(plan_json: <span class="t-kw">dict</span>) -&gt; <span class="t-kw">dict</span>:
+    root = plan_json[<span class="t-st">"Plan"</span>]
+    nodes: <span class="t-kw">list</span>[<span class="t-kw">dict</span>] = []
+    walk(root, nodes)
+    scan = next((n <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n.get(<span class="t-st">"Relation Name"</span>) == <span class="t-st">"orders"</span>), root)
+
+    joins = sorted({
+        n[<span class="t-st">"Node Type"</span>] <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes
+        <span class="t-kw">if</span> n[<span class="t-st">"Node Type"</span>].endswith(<span class="t-st">"Join"</span>) <span class="t-kw">or</span> n[<span class="t-st">"Node Type"</span>] == <span class="t-st">"Nested Loop"</span>
+    })
+    <span class="t-kw">return</span> {
+        <span class="t-st">"plan_rows"</span>:      <span class="t-kw">int</span>(scan.get(<span class="t-st">"Plan Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"actual_rows"</span>:    <span class="t-kw">int</span>(scan.get(<span class="t-st">"Actual Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"root_rows"</span>:      <span class="t-kw">int</span>(root.get(<span class="t-st">"Plan Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"root_actual"</span>:    <span class="t-kw">int</span>(root.get(<span class="t-st">"Actual Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"join_types"</span>:     <span class="t-st">"+"</span>.join(joins) <span class="t-kw">or</span> <span class="t-st">"none"</span>,
+        <span class="t-st">"planning_ms"</span>:    round(plan_json.get(<span class="t-st">"Planning Time"</span>, <span class="t-num">0.0</span>), <span class="t-num">3</span>),
+        <span class="t-st">"exec_ms"</span>:        round(plan_json.get(<span class="t-st">"Execution Time"</span>, <span class="t-num">0.0</span>), <span class="t-num">3</span>),
+        <span class="t-st">"buffers_hit"</span>:    <span class="t-kw">int</span>(root.get(<span class="t-st">"Shared Hit Blocks"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"buffers_read"</span>:   <span class="t-kw">int</span>(root.get(<span class="t-st">"Shared Read Blocks"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"temp_written"</span>:   <span class="t-kw">int</span>(root.get(<span class="t-st">"Temp Written Blocks"</span>, <span class="t-num">0</span>) <span class="t-kw">or</span> <span class="t-num">0</span>),
+    }</code></pre></div>
+<p>여기서 조심할 점 두 가지.</p>
+<p><strong>(1) <code>Nested Loop</code> 는 <code>"Join"</code> 이라는 글자를 포함하지 않는다.</strong> <code>"Join" in node_type</code> 으로 거르면 Nested Loop를 놓친다. 이 랩에서 실제로 그 버그를 냈고, <code>plan_shape</code> 가 전부 <code>none</code> 으로 나왔다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm"># 잘못된 필터</span>
+[... <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> <span class="t-st">"Join"</span> <span class="t-kw">in</span> n.get(<span class="t-st">"Node Type"</span>, <span class="t-st">""</span>)]
+<span class="t-cm"># Nested Loop 가 빠진다</span>
+
+<span class="t-cm"># 올바른 필터</span>
+[... <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n[<span class="t-st">"Node Type"</span>].endswith(<span class="t-st">"Join"</span>)
+                     <span class="t-kw">or</span> n[<span class="t-st">"Node Type"</span>] == <span class="t-st">"Nested Loop"</span>]</code></pre></div>
+<p><strong>(2) 버퍼는 루트에만 합산된다.</strong> 노드별 <code>Shared Hit Blocks</code> 는 자기 몫이다. 전체를 보려면 루트 값을 읽어야 한다. 노드별로 보면 "어디서 많이 읽었나"를 알 수 있지만, 합계는 루트가 정확하다.</p>
+<h2 id="4-q-error-계산">4. q-error 계산</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> qerror(est: <span class="t-kw">float</span>, actual: <span class="t-kw">float</span>) -&gt; <span class="t-kw">float</span>:
+    est, actual = max(<span class="t-kw">float</span>(est), <span class="t-num">1.0</span>), max(<span class="t-kw">float</span>(actual), <span class="t-num">1.0</span>)
+    <span class="t-kw">return</span> round(max(est / actual, actual / est), <span class="t-num">2</span>)</code></pre></div>
+<p>0행을 1로 올리는 이유는 두 가지다. 0으로 나눌 수 없고, "실제 0행에 700행 추정"과 "실제 700행에 0행 추정"을 같은 크기로 세고 싶기 때문이다. 다만 이 처리는 <strong>실제 0행인 경우 q-error가 추정값 자체가 된다</strong>는 부작용이 있다. 모순 조건 쿼리(q7)에서 723, 8,032 같은 숫자가 나온 이유다.</p>
+<p>정확한 비율을 보고 싶으면 원래 값을 따로 남긴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">rec[<span class="t-st">"est_rows"</span>] = <span class="t-num">680</span>
+rec[<span class="t-st">"actual_rows"</span>] = <span class="t-num">0</span>
+rec[<span class="t-st">"q_error"</span>] = <span class="t-num">680.0</span>          <span class="t-cm"># 참고용</span>
+rec[<span class="t-st">"zero_row_case"</span>] = actual == <span class="t-num">0</span></code></pre></div>
+<h2 id="5-단계쿼리반복을-돌리는-루프">5. 단계·쿼리·반복을 돌리는 루프</h2>
+<p>측정 스크립트의 뼈대는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">for</span> stage, desc <span class="t-kw">in</span> STAGES:
+    apply_stage(cur, stage)          <span class="t-cm"># 통계 변경 + ANALYZE</span>
+    <span class="t-kw">for</span> qid, q <span class="t-kw">in</span> QUERIES.items():
+        explain(cur, q[<span class="t-st">"sql"</span>])       <span class="t-cm"># 워밍업 1회 (기록 안 함)</span>
+        <span class="t-kw">for</span> run <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">1</span>, RUNS + <span class="t-num">1</span>):
+            plan = explain(cur, q[<span class="t-st">"sql"</span>])
+            rows.append({<span class="t-st">"stage"</span>: stage, <span class="t-st">"query"</span>: qid, <span class="t-st">"run"</span>: run, **summarize_plan(plan)})
+            <span class="t-kw">if</span> run == <span class="t-num">1</span>:
+                save_plan_json(plan, stage, qid)</code></pre></div>
+<p>세 가지 설계 결정이 들어 있다.</p>
+<ul>
+<li><strong>워밍업 1회를 버린다.</strong> 첫 실행은 콜드 캐시라 시간이 10배까지 튄다.</li>
+<li><strong>플랜 JSON은 1회차만 저장한다.</strong> 같은 단계·쿼리에서 플랜은 안 바뀌므로 35개면 충분하다.</li>
+<li><strong>세션 설정을 고정한다.</strong> 병렬 쿼리와 JIT을 끄지 않으면 실행마다 플랜이 달라진다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">cur.execute(<span class="t-st">"SET max_parallel_workers_per_gather = 0"</span>)
+cur.execute(<span class="t-st">"SET jit = off"</span>)
+cur.execute(<span class="t-st">"SET statement_timeout = '120s'"</span>)</code></pre></div>
+<h2 id="6-결과를-요약-통계로">6. 결과를 요약 통계로</h2>
+<p>원자료 175행을 그대로 보면 판단이 어렵다. 단계·쿼리별 중앙값으로 접는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">import</span> statistics
+
+summary = []
+<span class="t-kw">for</span> stage, desc <span class="t-kw">in</span> STAGES:
+    <span class="t-kw">for</span> qid <span class="t-kw">in</span> QUERIES:
+        sub = [r <span class="t-kw">for</span> r <span class="t-kw">in</span> rows <span class="t-kw">if</span> r[<span class="t-st">"stage"</span>] == stage <span class="t-kw">and</span> r[<span class="t-st">"query"</span>] == qid]
+        med = <span class="t-kw">lambda</span> k: statistics.median(r[k] <span class="t-kw">for</span> r <span class="t-kw">in</span> sub)
+        summary.append({
+            <span class="t-st">"stage"</span>: stage, <span class="t-st">"query"</span>: qid,
+            <span class="t-st">"est_rows"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"est_rows"</span>)),
+            <span class="t-st">"actual_rows"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"actual_rows"</span>)),
+            <span class="t-st">"q_error"</span>: round(med(<span class="t-st">"q_error"</span>), <span class="t-num">2</span>),
+            <span class="t-st">"exec_ms"</span>: round(med(<span class="t-st">"exec_ms"</span>), <span class="t-num">2</span>),
+            <span class="t-st">"buffers_hit"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"buffers_hit"</span>)),
+        })</code></pre></div>
+<p>중앙값을 쓰는 이유는 이 환경의 I/O 변동이 크기 때문이다. 평균은 한 번의 콜드 실행에 끌려간다.</p>
+<h2 id="7-강제-플랜-비교도-자동으로">7. 강제 플랜 비교도 자동으로</h2>
+<p><code>enable_*</code> 를 껐다 켜는 것도 같은 루프에 넣을 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">for</span> mode, settings <span class="t-kw">in</span> (
+    (<span class="t-st">"nestloop_forced"</span>, [<span class="t-st">"SET enable_hashjoin = off"</span>, <span class="t-st">"SET enable_mergejoin = off"</span>]),
+    (<span class="t-st">"hash_forced"</span>,     [<span class="t-st">"SET enable_nestloop = off"</span>]),
+):
+    <span class="t-kw">for</span> stmt <span class="t-kw">in</span> settings:
+        cur.execute(stmt)
+    explain(cur, sql)                      <span class="t-cm"># 워밍업</span>
+    runs = [summarize_plan(explain(cur, sql)) <span class="t-kw">for</span> _ <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">2</span>)]
+    <span class="t-kw">for</span> stmt <span class="t-kw">in</span> (<span class="t-st">"SET enable_hashjoin = on"</span>, <span class="t-st">"SET enable_mergejoin = on"</span>,
+                 <span class="t-st">"SET enable_nestloop = on"</span>):
+        cur.execute(stmt)
+    forced.append({<span class="t-st">"query"</span>: qid, <span class="t-st">"mode"</span>: mode, <span class="t-st">"exec_ms"</span>: statistics.median(r[<span class="t-st">"exec_ms"</span>] <span class="t-kw">for</span> r <span class="t-kw">in</span> runs)})</code></pre></div>
+<p>이렇게 만든 <code>forced_plans.csv</code> 가 이 랩의 핵심 증거다. "옵티마이저가 고른 플랜"과 "실제로 더 빠른 플랜"을 같은 조건에서 비교한 표다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>query</th>
+<th>mode</th>
+<th>plan</th>
+<th>exec_ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1</td>
+<td>nestloop_forced</td>
+<td>Nested Loop</td>
+<td>97.66</td>
+</tr>
+<tr>
+<td>q1</td>
+<td>hash_forced</td>
+<td>Hash Join</td>
+<td>475.53</td>
+</tr>
+<tr>
+<td>q6</td>
+<td>nestloop_forced</td>
+<td>Nested Loop</td>
+<td>73.47</td>
+</tr>
+<tr>
+<td>q6</td>
+<td>hash_forced</td>
+<td>Hash Join</td>
+<td>497.63</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-이-도구를-운영에-붙인다면">8. 이 도구를 운영에 붙인다면</h2>
+<p>그대로는 위험하다. <code>EXPLAIN ANALYZE</code> 는 <strong>쿼리를 실제로 실행</strong>한다. 운영에서 무거운 쿼리에 걸면 그 자체가 장애다.</p>
+<p>운영에 붙일 때의 안전장치:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> statement_timeout = <span class="t-st">'5s'</span>;        <span class="t-cm">-- 반드시</span>
+<span class="t-kw">SET</span> transaction_read_only = <span class="t-kw">on</span>;      <span class="t-cm">-- 쓰기 쿼리 차단</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;쿼리&gt;;   <span class="t-cm">-- ANALYZE 없이 계획만 볼 땐 빼기</span></code></pre></div>
+<p>읽기 전용 복제본에서 돌리는 것이 가장 안전하다. 또는 <code>EXPLAIN</code>(ANALYZE 없이)만으로 추정치를 수집하고, 실제 행 수는 <code>pg_stat_statements</code> 의 <code>rows</code> 로 대체할 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> query, calls, <span class="t-kw">rows</span> / calls <span class="t-kw">AS</span> avg_rows, mean_exec_time
+  <span class="t-kw">FROM</span> pg_stat_statements <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>이 랩의 스크립트는 <code>results/2026-12-11/cardinality/</code> 에 원자료를 그대로 남긴다. 남의 환경에서 같은 숫자가 안 나와도 <strong>비율과 방향은 재현된다</strong>는 것이 이 저장소의 주장이다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-explain-buffers/"><span>이전 글</span><strong>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</strong></a><a class="pn next" href="/posts/2026-12-11-stats-join-cost-model/"><span>다음 글</span><strong>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 'orders를 읽는 노드'를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/", "keywords": "PostgreSQL, 실행계획, 파이썬, 자동화, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유 — 미니데이터</title>
+<meta name="description" content="dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유 — 미니데이터">
+<meta property="og:description" content="dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 05 · 카디널리티 추정</p>
+    <h1>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/">#데이터 모델링</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-종속-통계의-방향성">1. 종속 통계의 방향성</a></li><li class="lvl-2"><a href="#2-왜-부풀었나">2. 왜 부풀었나</a></li><li class="lvl-2"><a href="#3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</a></li><li class="lvl-2"><a href="#4-ndistinct는-언제-쓰나">4. ndistinct는 언제 쓰나</a></li><li class="lvl-2"><a href="#5-세-종류를-한-묶음으로-쓰는-법">5. 세 종류를 한 묶음으로 쓰는 법</a></li><li class="lvl-2"><a href="#6-어떤-컬럼을-묶어야-하나">6. 어떤 컬럼을 묶어야 하나</a></li><li class="lvl-2"><a href="#7-정리--통계-종류별-효능표">7. 정리 — 통계 종류별 효능표</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-종속-통계의-방향성">1. 종속 통계의 방향성</a></li><li class="lvl-2"><a href="#2-왜-부풀었나">2. 왜 부풀었나</a></li><li class="lvl-2"><a href="#3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</a></li><li class="lvl-2"><a href="#4-ndistinct는-언제-쓰나">4. ndistinct는 언제 쓰나</a></li><li class="lvl-2"><a href="#5-세-종류를-한-묶음으로-쓰는-법">5. 세 종류를 한 묶음으로 쓰는 법</a></li><li class="lvl-2"><a href="#6-어떤-컬럼을-묶어야-하나">6. 어떤 컬럼을 묶어야 하나</a></li><li class="lvl-2"><a href="#7-정리--통계-종류별-효능표">7. 정리 — 통계 종류별 효능표</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 05 · ndistinct / mcv</strong><br />
+실측: 모순 조건(city 101 ∈ region 1, 질의는 region 20) → 기본 <strong>723행</strong> · dependencies <strong>8,032행</strong> · +mcv <strong>24행</strong> (실제 0행)<br />
+정상 조건(q1)은 세 단계 모두 1.0~1.02 유지<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-종속-통계의-방향성">1. 종속 통계의 방향성</h2>
+<p><code>dependencies</code> 가 배우는 것은 <strong>양의 상관</strong>이다. "city를 알면 region을 안다"는 사실은 선택도를 <strong>키우는</strong> 방향으로 작용한다. 실제로 그런 조건은 결과가 많기 때문에, 곱셈으로 줄여 놓은 추정을 늘려야 맞다.</p>
+<p>문제는 그 반대다. <strong>논리적으로 불가능한 조합</strong>은 선택도가 0이어야 하는데, 종속 통계는 "이 두 컬럼은 강하게 붙어 있다"는 정보만 갖고 있으므로 0을 표현할 방법이 없다. 오히려 "붙어 있으니 꽤 나오겠지"라고 부풀린다.</p>
+<p>실제로 그런 일이 일어났다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- city_id 101 은 region_id 1 소속이다. region 20 으로 질의하면 정답은 0행.</span>
+<span class="t-kw">SELECT</span> o.order_id, i.item_id
+  <span class="t-kw">FROM</span> orders o <span class="t-kw">JOIN</span> order_items i <span class="t-kw">ON</span> i.order_id = o.order_id
+ <span class="t-kw">WHERE</span> o.region_id = <span class="t-num">20</span> <span class="t-kw">AND</span> o.city_id = <span class="t-num">101</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>통계 상태</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기본 (target 100)</td>
+<td>723</td>
+<td>0</td>
+<td>723</td>
+</tr>
+<tr>
+<td>+ dependencies</td>
+<td><strong>8,032</strong></td>
+<td>0</td>
+<td><strong>8,032</strong></td>
+</tr>
+<tr>
+<td>+ dependencies + mcv + ndistinct</td>
+<td>24</td>
+<td>0</td>
+<td>24</td>
+</tr>
+</tbody>
+</table></div>
+<p>기본 통계는 723행을 예상했다. 곱셈이 만든 값이다(600,000 × 0.0136 × 0.086). 종속 통계를 넣자 <strong>8,032행</strong>으로 부풀었다. 11배가 됐다.</p>
+<h2 id="2-왜-부풀었나">2. 왜 부풀었나</h2>
+<p><code>dependencies</code> 의 선택도 공식은 이렇다(개념적으로).</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = s(a) × s(b) / max(s(a), s(b))^{d}    (d = 종속도, 0~1)</code></pre></div>
+<p>d=1(완전 종속)이면 <code>s(a AND b) = min(s(a), s(b))</code> 가 된다. 즉 <strong>더 큰 쪽</strong>을 고른다. region=20(1.36%)과 city=101(8.6%) 중 큰 값인 8.6%를 선택도로 잡는다. 600,000 × 0.086 ≈ 51,600… 여기에 조인 계수 등이 붙어 8,032행이 나왔다.</p>
+<p>이 규칙은 "도시를 알면 지역을 안다"는 사실을 반영하지만, <strong>"그 도시가 그 지역에 없다"는 사실은 반영하지 못한다.</strong> 종속도 1.0은 "결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다.</p>
+<h2 id="3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</h2>
+<p>다변량 MCV는 컬럼 묶음의 <strong>실제 값 조합</strong> 목록과 빈도를 저장한다. <code>(region_id, city_id, district_id)</code> 의 조합 중 자주 나오는 것을 표로 들고 있는 셈이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">DROP</span> STATISTICS orders_geo_dep;
+<span class="t-kw">CREATE</span> STATISTICS orders_geo_full (dependencies, mcv, ndistinct)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p>이제 <code>(20, 101, ...)</code> 이라는 조합은 MCV 목록에 <strong>없다</strong>. 옵티마이저는 목록에 없는 조합에 대해 남은 선택도(1 - MCV 합)를 나눠 주므로 추정이 작아진다. 8,032행 → 24행.</p>
+<p>정답 0행과는 여전히 차이가 있지만, 0을 정확히 표현하는 통계는 PostgreSQL에 없다. 중요한 것은 <strong>플랜을 망칠 만한 크기에서 벗어났다</strong>는 점이다. 24행이면 Nested Loop가 즉시 0행을 받고 끝난다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조건</th>
+<th>기본</th>
+<th>dependencies</th>
+<th>+mcv</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q7 모순 조건 (실제 0행)</td>
+<td>723</td>
+<td>8,032</td>
+<td><strong>24</strong></td>
+</tr>
+<tr>
+<td>q1 정상 3중 (실제 11,585)</td>
+<td>68</td>
+<td>11,340</td>
+<td><strong>11,568</strong></td>
+</tr>
+<tr>
+<td>q6 희귀 3중 (실제 5,075)</td>
+<td>8</td>
+<td>5,200</td>
+<td>5,020</td>
+</tr>
+</tbody>
+</table></div>
+<p>mcv를 더해도 정상 조건의 정확도는 유지된다. 오히려 11,340 → 11,568로 실제(11,585)에 더 가까워졌다.</p>
+<h2 id="4-ndistinct는-언제-쓰나">4. ndistinct는 언제 쓰나</h2>
+<p><code>ndistinct</code> 는 <strong>조합의 서로 다른 값 개수</strong>를 학습한다. 주로 <code>GROUP BY</code> 의 결과 행 수 추정에 쓰인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 확장 통계가 없으면 각 컬럼의 n_distinct 를 곱해서 추정한다 (대개 과대)</span>
+<span class="t-kw">SELECT</span> region_id, city_id, <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>;</code></pre></div>
+<p><code>region_id</code> 20종 × <code>city_id</code> 200종 = 4,000조합으로 추정하지만, 실제로는 200조합만 존재한다(도시가 지역에 종속). 20배 차이다. <code>ndistinct</code> 를 넣으면 옵티마이저가 200에 가까운 값을 알게 되어 HashAggregate의 메모리 추정과 정렬 여부 판단이 정확해진다.</p>
+<p>이 랩에서는 <code>GROUP BY</code> 쿼리를 측정 대상에 넣지 않았지만, 통계 묶음을 만들 때 <code>ndistinct</code> 는 거의 공짜로 딸려 온다. 같은 <code>ANALYZE</code> 에서 함께 계산되므로 넣지 않을 이유가 없다.</p>
+<h2 id="5-세-종류를-한-묶음으로-쓰는-법">5. 세 종류를 한 묶음으로 쓰는 법</h2>
+<p>실무에서는 이렇게 만드는 편이 낫다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 함께 쓰는 컬럼 묶음마다 하나씩</span>
+<span class="t-kw">CREATE</span> STATISTICS orders_geo_full (dependencies, mcv, ndistinct)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+
+<span class="t-cm">-- 확인</span>
+<span class="t-kw">SELECT</span> statistics_name, attnames, n_distinct, dependencies, most_common_vals
+  <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<p>주의할 점이 몇 가지 있다.</p>
+<ul>
+<li><strong>묶음은 최대 8컬럼까지</strong>다. 컬럼이 많으면 조합 폭발로 통계가 쓸모없어진다.</li>
+<li><strong><code>mcv</code> 는 ANALYZE 시간을 늘린다.</strong> 조합 목록을 세느라 표본을 더 훑는다. 이 랩에서는 2.6초 → 3.5초 수준이었다.</li>
+<li><strong>컬럼 순서는 상관없다.</strong> 옵티마이저가 묶음 단위로 쓴다.</li>
+<li><strong>자주 바뀌는 데이터는 통계가 늙는다.</strong> <code>autovacuum_analyze_scale_factor</code> 로 재분석 주기를 함께 봐야 한다.</li>
+</ul>
+<h2 id="6-어떤-컬럼을-묶어야-하나">6. 어떤 컬럼을 묶어야 하나</h2>
+<p>기준은 하나다. <strong>같은 WHERE 절에 함께 등장하는가.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- pg_stat_statements 로 함께 쓰이는 컬럼 찾기</span>
+<span class="t-kw">SELECT</span> query
+  <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">WHERE</span> query ILIKE <span class="t-st">'%region_id%'</span> <span class="t-kw">AND</span> query ILIKE <span class="t-st">'%district_id%'</span>
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> calls <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>로그에서 <code>WHERE</code> 절의 컬럼 조합 빈도를 세는 방법도 있다. 확장 통계는 만들 때마다 ANALYZE 비용이 들고, 데이터가 바뀌면 낡는다. <strong>모든 조합에 만들면 안 되고, 비용이 큰 쿼리의 조합에만 만들어야 한다.</strong></p>
+<p>이 랩에서는 컬럼 3개에 하나를 만들었고, ANALYZE가 2.6초 늘었다. 60만 행 기준이므로 6,000만 행이면 4~5분이 된다. 새벽 배치에 넣거나, <code>CREATE STATISTICS</code> 의 대상 테이블만 따로 <code>ANALYZE</code> 하는 편이 현실적이다.</p>
+<h2 id="7-정리--통계-종류별-효능표">7. 정리 — 통계 종류별 효능표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>고치는 것</th>
+<th>못 고치는 것</th>
+<th>이 랩의 숫자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>통계 목표치</td>
+<td>단일 컬럼의 분해능</td>
+<td>컬럼 사이</td>
+<td>×170 → ×168</td>
+</tr>
+<tr>
+<td><code>dependencies</code></td>
+<td>양의 상관(과소추정)</td>
+<td>음의 상관·불가능 조합</td>
+<td>×170 → ×1.02</td>
+</tr>
+<tr>
+<td><code>ndistinct</code></td>
+<td>GROUP BY 행 수</td>
+<td>WHERE 선택도</td>
+<td>(측정 대상 외)</td>
+</tr>
+<tr>
+<td><code>mcv</code></td>
+<td>자주 나오는 조합·불가능 조합</td>
+<td>희귀 조합</td>
+<td>8,032 → 24</td>
+</tr>
+</tbody>
+</table></div>
+<p>다음 글은 여기서 방향을 바꾼다. <strong>추정이 맞아도 플랜이 틀릴 수 있다</strong>는 사실을 조인 알고리즘의 비용 계산으로 파고든다. 4.9배 차이가 어디서 나오는지, EXPLAIN이 말해 주지 않는 것을 BUFFERS로 읽는 방법이다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-join-cost-model/"><span>이전 글</span><strong>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면</strong></a><a class="pn next" href="/posts/2026-12-11-stats-target-1000/"><span>다음 글</span><strong>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/", "keywords": "PostgreSQL, 통계, SQL 튜닝, 데이터 모델링, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

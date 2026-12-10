@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" id="stats-det" role="img" aria-labelledby="stats-det-t stats-det-d">
+<title id="stats-det-t">이상의 종류마다 다른 탐지기가 이긴다</title>
+<desc id="stats-det-d">스파이크, 레벨 시프트, 드리프트, 트래픽 붕괴 네 가지 이상에 대해 다섯 탐지기의 이벤트 재현율과 첫 감지 지연. 드리프트는 KS 검정이 29분으로 가장 빠르고, 하강 이상은 고정 임계값이 0건이다.</desc>
+<style>
+  #stats-det text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-det .tx{fill:var(--text,#16202b)} #stats-det .ts{fill:var(--text-soft,#4a5768)} #stats-det .tm{fill:var(--muted,#7b8898)}
+  #stats-det .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-det .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1}
+  #stats-det .ok{fill:var(--accent-soft,rgba(13,139,124,.14))}
+  #stats-det .mid{fill:rgba(180,83,9,.13)}
+  #stats-det .bad{fill:rgba(120,120,120,.10)}
+  #stats-det .t10{font-size:10px} #stats-det .t11{font-size:11px} #stats-det .t13{font-size:13px;font-weight:650}
+  #stats-det .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1}
+</style>
+<rect class="panel" x="16" y="14" width="728" height="292" rx="12"/>
+<text class="tx t13" x="36" y="42">이상의 종류 × 탐지기 — 진한 칸이 “그 장애를 잡았다”</text>
+<text class="ts t11" x="36" y="62">괄호는 첫 감지까지 걸린 시간(중앙값). 30일 43,200분, 주입한 이상 36건.</text>
+
+<!-- 열 머리 -->
+<text class="tm t10" x="250" y="90" text-anchor="middle">스파이크</text>
+<text class="tm t10" x="368" y="90" text-anchor="middle">레벨 시프트</text>
+<text class="tm t10" x="486" y="90" text-anchor="middle">드리프트</text>
+<text class="tm t10" x="604" y="90" text-anchor="middle">트래픽 붕괴</text>
+<text class="tm t10" x="694" y="90" text-anchor="middle">점 F1</text>
+
+<!-- 행 -->
+<text class="ts t11" x="36" y="118">고정 임계값</text>
+<text class="ts t11" x="36" y="158">이동 Z-score</text>
+<text class="ts t11" x="36" y="198">강건 MAD</text>
+<text class="ts t11" x="36" y="238">EWMA</text>
+<text class="ts t11" x="36" y="278">KS 검정</text>
+
+<!-- 고정 임계값 -->
+<rect class="ok"  x="206" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="117" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="117" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="117" text-anchor="middle">1.00 (43분)</text>
+<rect class="bad" x="560" y="102" width="88" height="22" rx="4"/><text class="tm t10" x="604" y="117" text-anchor="middle">0.00</text>
+<text class="ts t10" x="694" y="117" text-anchor="middle">0.794</text>
+
+<!-- 이동 Z -->
+<rect class="ok"  x="206" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="157" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="157" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="157" text-anchor="middle">1.00 (52분)</text>
+<rect class="mid" x="560" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="157" text-anchor="middle">0.75</text>
+<text class="ts t10" x="694" y="157" text-anchor="middle">0.160</text>
+
+<!-- MAD -->
+<rect class="ok"  x="206" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="197" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="197" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="197" text-anchor="middle">0.80 (81분)</text>
+<rect class="ok"  x="560" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="197" text-anchor="middle">1.00</text>
+<text class="ts t10" x="694" y="197" text-anchor="middle">0.321</text>
+
+<!-- EWMA -->
+<rect class="ok"  x="206" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="237" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="324" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="237" text-anchor="middle">0.75 (8분)</text>
+<rect class="mid" x="442" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="237" text-anchor="middle">1.00 (166분)</text>
+<rect class="mid" x="560" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="237" text-anchor="middle">0.75</text>
+<text class="ts t10" x="694" y="237" text-anchor="middle">0.673</text>
+
+<!-- KS -->
+<rect class="mid" x="206" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="277" text-anchor="middle">0.47</text>
+<rect class="ok"  x="324" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="277" text-anchor="middle">0.88 (0분)</text>
+<rect class="ok"  x="442" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="277" text-anchor="middle">1.00 (29분)</text>
+<rect class="ok"  x="560" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="277" text-anchor="middle">1.00</text>
+<text class="ts t10" x="694" y="277" text-anchor="middle">0.222</text>
+</svg>

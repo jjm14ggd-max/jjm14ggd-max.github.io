@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error — 미니데이터</title>
+<meta name="description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error — 미니데이터">
+<meta property="og:description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 01 · 카디널리티 추정</p>
+    <h1>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>6분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-옵티마이저가-하는-일은-곱셈이다">1. 옵티마이저가 하는 일은 곱셈이다</a></li><li class="lvl-2"><a href="#2-실험대">2. 실험대</a></li><li class="lvl-2"><a href="#3-q-error-라는-자">3. q-error 라는 자</a></li><li class="lvl-2"><a href="#4-첫-측정--68행-vs-11585행">4. 첫 측정 — 68행 vs 11,585행</a></li><li class="lvl-2"><a href="#5-쿼리별로-재-보면">5. 쿼리별로 재 보면</a></li><li class="lvl-2"><a href="#6-이-오차가-실제로-무엇을-망치는가">6. 이 오차가 실제로 무엇을 망치는가</a></li><li class="lvl-2"><a href="#7-체크리스트--지금-내-db에서-확인할-것">7. 체크리스트 — 지금 내 DB에서 확인할 것</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-옵티마이저가-하는-일은-곱셈이다">1. 옵티마이저가 하는 일은 곱셈이다</a></li><li class="lvl-2"><a href="#2-실험대">2. 실험대</a></li><li class="lvl-2"><a href="#3-q-error-라는-자">3. q-error 라는 자</a></li><li class="lvl-2"><a href="#4-첫-측정--68행-vs-11585행">4. 첫 측정 — 68행 vs 11,585행</a></li><li class="lvl-2"><a href="#5-쿼리별로-재-보면">5. 쿼리별로 재 보면</a></li><li class="lvl-2"><a href="#6-이-오차가-실제로-무엇을-망치는가">6. 이 오차가 실제로 무엇을 망치는가</a></li><li class="lvl-2"><a href="#7-체크리스트--지금-내-db에서-확인할-것">7. 체크리스트 — 지금 내 DB에서 확인할 것</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 01 · PostgreSQL 16.2 · 카디널리티 추정 / q-error</strong><br />
+환경: PostgreSQL 16.2 · shared_buffers 768MB · work_mem 16MB · shared_buffers 기준 캐시 적중 · 병렬 쿼리 끔(jit off) · 5회 중앙값<br />
+데이터: orders <strong>600,000행</strong>(58MB) · order_items <strong>3,000,000행</strong>(388MB, 주문당 5건) — Zipf 편향 + region→city→district 함수 종속<br />
+읽은 것: <code>EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)</code>, <code>pg_stats</code>, 옵티마이저의 선택도 추정 규칙<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">github.com/jjm14ggd-max/db-stats-anomaly-lab</a> (MIT)<br />
+결론부터: <strong>세 조건의 선택도를 곱하면 68행, 실제는 11,585행. 이 170배가 이후 모든 이야기의 출발점이다.</strong></p>
+</blockquote>
+<hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" id="stats-gap" role="img" aria-labelledby="stats-gap-t stats-gap-d">
+<title id="stats-gap-t">독립 가정이 만드는 170배의 틈</title>
+<desc id="stats-gap-d">region·city·district 세 조건의 선택도를 곱하면 68행, 실제는 11,585행. 함수 종속 때문에 곱셈이 성립하지 않는다.</desc>
+<style>
+  #stats-gap text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-gap .tx{fill:var(--text,#16202b)} #stats-gap .ts{fill:var(--text-soft,#4a5768)} #stats-gap .tm{fill:var(--muted,#7b8898)}
+  #stats-gap .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-gap .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #stats-gap .acc{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #stats-gap .warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.4}
+  #stats-gap .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #stats-gap .st-acc{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #stats-gap .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.6}
+  #stats-gap .t10{font-size:10px} #stats-gap .t11{font-size:11px} #stats-gap .t12{font-size:12px}
+  #stats-gap .t13{font-size:13px;font-weight:650} #stats-gap .big{font-size:22px;font-weight:700}
+</style>
+<defs>
+  <marker id="sg-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent,#0d8b7c)"/></marker>
+  <marker id="sg-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--warn,#b45309)"/></marker>
+</defs>
+
+<rect class="panel" x="16" y="14" width="728" height="292" rx="12"/>
+<text class="tx t13" x="36" y="42">같은 WHERE 절, 두 개의 답</text>
+<text class="ts t11" x="36" y="62">region_id = 2 AND city_id = 201 AND district_id = 2011</text>
+
+<!-- 왼쪽: 독립 가정 -->
+<text class="tm t11" x="36" y="92">옵티마이저의 계산 (독립 가정)</text>
+<rect class="soft" x="36" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="54" y="128">s(region)  0.16  ×  s(city)  0.32  ×  s(district) 0.13</text>
+<text class="ts t11" x="54" y="150">= 0.00667  ×  600,000행</text>
+<text class="tm t10" x="54" y="172">각 컬럼의 주변 분포는 pg_stats 가 정확히 안다</text>
+<text class="tx big" x="54" y="204">68행</text>
+<text class="tm t10" x="180" y="204">— 그래서 Nested Loop 를 골랐다</text>
+
+<!-- 오른쪽: 실제 -->
+<text class="tm t11" x="394" y="92">실제 (함수 종속)</text>
+<rect class="warn" x="394" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="412" y="128">district 2011 은 city 201 안에만,</text>
+<text class="ts t11" x="412" y="146">city 201 은 region 2 안에만 존재한다</text>
+<text class="tm t10" x="412" y="172">세 조건은 곱해지는 독립 사건이 아니다</text>
+<text class="tx big" x="412" y="204">11,585행</text>
+<text class="tm t10" x="548" y="204">— 170배 차이</text>
+
+<line class="st" x1="366" y1="164" x2="394" y2="164" marker-end="url(#sg-acc)"/>
+
+<!-- 아래: 왜 곱이 틀리는가 -->
+<rect class="soft" x="36" y="238" width="688" height="52" rx="10"/>
+<text class="ts t11" x="54" y="258">함수 종속이 있으면 P(city | region) = 1 이 아니라 P(city) / P(region) 이다.</text>
+<text class="ts t11" x="54" y="276">곱셈은 “지역과 도시가 서로 무관하게 뽑힌다”고 가정하지만, 데이터는 그렇게 생기지 않았다.</text>
+</svg></div><figcaption>그림 1. 같은 WHERE 절에 대한 두 개의 답. 왼쪽은 옵티마이저가 pg_stats의 주변 분포를 곱해서 얻은 값이고, 오른쪽은 실제 데이터다.</figcaption></figure>
+<h2 id="1-옵티마이저가-하는-일은-곱셈이다">1. 옵티마이저가 하는 일은 곱셈이다</h2>
+<p><code>WHERE a = 1 AND b = 2</code> 의 결과 행 수를 옵티마이저는 이렇게 계산한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">예상 행 수 = 테이블 행 수 × 선택도(a) × 선택도(b)</code></pre></div>
+<p>선택도는 <code>pg_statistic</code> 에 저장된 통계로 구한다. 값이 자주 나오면 MCV(most common values) 목록에서 빈도를 읽고, 그 사이 값이면 히스토그램으로 보간한다. 여기까지는 정확하다. 문제는 <strong>AND로 묶인 조건끼리 곱한다</strong>는 가정이다. 이 곱셈이 맞으려면 두 컬럼이 서로 독립이어야 한다.</p>
+<p>운영 데이터에서 두 컬럼이 독립인 경우는 드물다. 도시는 지역에 속하고, 구는 도시에 속하고, 상품 분류는 브랜드에 따라 다르다. 그런데 옵티마이저는 확장 통계(<code>CREATE STATISTICS</code>)가 없으면 이 사실을 모른다.</p>
+<h2 id="2-실험대">2. 실험대</h2>
+<p>컬럼 세 개를 계층으로 만들었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>컬럼</th>
+<th>도메인</th>
+<th>분포</th>
+<th>관계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>region_id</code></td>
+<td>20개</td>
+<td>Zipf α=1.0 (1위가 27.8%)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>city_id</code></td>
+<td>200개 (지역당 10)</td>
+<td>지역 내 Zipf α=0.9</td>
+<td>반드시 한 지역에 속함</td>
+</tr>
+<tr>
+<td><code>district_id</code></td>
+<td>1,000개 (도시당 5)</td>
+<td>도시 내 Zipf α=0.8</td>
+<td>반드시 한 도시에 속함</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>city_id → region_id</code>, <code>district_id → city_id</code> 는 함수 종속이다. 데이터 생성은 §2의 생성기(다음 글)로 24초 걸렸고, 결과는 이렇게 생겼다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> region_id, <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span> <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">5</span>;
+ region_id | <span class="t-kw">count</span>
+<span class="t-cm">-----------+--------</span>
+         <span class="t-num">1</span> | <span class="t-num">167013</span>
+         <span class="t-num">2</span> |  <span class="t-num">83638</span>
+         <span class="t-num">3</span> |  <span class="t-num">55797</span>
+         <span class="t-num">4</span> |  <span class="t-num">41094</span>
+         <span class="t-num">5</span> |  <span class="t-num">33407</span></code></pre></div>
+<p>1번 지역이 전체의 27.8%다. 전형적인 Zipf 형태이고, 이런 편향은 <code>pg_stats</code> 의 MCV가 잘 잡는다. 실제로 <code>region_id = 1</code> 단독 조건의 추정은 168,820행 / 실제 167,013행, <strong>q-error 1.01</strong> 이다. 단일 컬럼은 문제가 없다.</p>
+<p>문제는 세 컬럼을 함께 걸 때다.</p>
+<h2 id="3-q-error-라는-자">3. q-error 라는 자</h2>
+<p>추정 오차를 한 숫자로 만들 때는 q-error를 쓴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> qerror(est: <span class="t-kw">float</span>, actual: <span class="t-kw">float</span>) -&gt; <span class="t-kw">float</span>:
+    est, actual = max(est, <span class="t-num">1.0</span>), max(actual, <span class="t-num">1.0</span>)
+    <span class="t-kw">return</span> max(est / actual, actual / est)   <span class="t-cm"># 항상 1 이상, 대칭</span></code></pre></div>
+<ul>
+<li>1.0 이면 완벽, 2.0 이면 두 배 틀림, 170 이면 170배 틀림.</li>
+<li>과소추정과 과대추정을 같은 크기로 센다. 플랜에 미치는 영향은 방향에 따라 다르지만, "얼마나 모르는가"는 대칭으로 두는 편이 비교하기 쉽다.</li>
+<li>실제 0행일 때 0으로 나누지 않도록 분모를 1로 올린다. 이 처리는 뒤에 나올 "모순 조건"에서 중요해진다.</li>
+</ul>
+<h2 id="4-첫-측정--68행-vs-11585행">4. 첫 측정 — 68행 vs 11,585행</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS)
+<span class="t-kw">SELECT</span> o.order_id, o.amount, i.item_id, i.sku_id, i.unit_price
+  <span class="t-kw">FROM</span> orders o
+  <span class="t-kw">JOIN</span> order_items i <span class="t-kw">ON</span> i.order_id = o.order_id
+ <span class="t-kw">WHERE</span> o.region_id = <span class="t-num">2</span> <span class="t-kw">AND</span> o.city_id = <span class="t-num">201</span> <span class="t-kw">AND</span> o.district_id = <span class="t-num">2011</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Nested Loop  (cost=0.28..16528.46 rows=340 width=52)
+              (actual time=0.045..135.912 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (cost=0.00..16212.00 rows=68 width=22)
+                           (actual time=0.011..26.104 rows=11585 loops=1)
+         Filter: ((region_id = 2) AND (city_id = 201) AND (district_id = 2011))
+         Rows Removed by Filter: 588415
+   -&gt;  Index Scan using order_items_order_id_idx on order_items
+         (cost=0.28..4.59 rows=6 width=26) (actual time=0.006..0.006 rows=5 loops=11585)
+ Planning Time: 0.412 ms
+ Execution Time: 137.7 ms
+ Buffer usage: shared hit=98333</code></pre></div>
+<p>읽을 것은 세 줄이다.</p>
+<ol>
+<li><strong><code>rows=68</code> / <code>actual ... rows=11585</code></strong> — orders 스캔 노드의 추정과 실제. q-error 170.4.</li>
+<li><strong><code>loops=11585</code></strong> — 안쪽 인덱스 스캔이 11,585번 돌았다. 옵티마이저는 68번 돌 것이라고 생각했다.</li>
+<li><strong><code>rows=340</code></strong> — 조인 결과 추정. 실제는 57,871행. 여기서도 170배.</li>
+</ol>
+<p>이 170배는 어디서 왔나. 세 컬럼의 주변 선택도를 곱하면:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">0.16 (region=2) × 0.32 (city=201) × 0.13 (district=2011) ≈ 0.0067
+600,000 × 0.0067 ≈ 68행</code></pre></div>
+<p>실제로는 <code>city_id=201</code> 이 이미 <code>region_id=2</code> 를 함의하므로, 두 조건을 곱하는 순간 같은 사실을 세 번 세게 된다. 함수 종속이 있는 계층 컬럼에서는 <strong>조건을 늘릴수록 추정이 기하급수적으로 작아진다</strong>.</p>
+<h2 id="5-쿼리별로-재-보면">5. 쿼리별로 재 보면</h2>
+<p>같은 데이터에 일곱 개 쿼리를 걸었다. 모두 "기본 통계(target 100), 확장 통계 없음" 상태다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+<th>플랜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68</td>
+<td>11,585</td>
+<td><strong>170.4</strong></td>
+<td>Nested Loop</td>
+</tr>
+<tr>
+<td>q2 3중 상관 count</td>
+<td>68</td>
+<td>11,585</td>
+<td>170.4</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q3 2중 상관 count</td>
+<td>3,690</td>
+<td>26,071</td>
+<td>7.1</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q4 단일 편향 count</td>
+<td>168,820</td>
+<td>167,013</td>
+<td>1.01</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q5 범위 조건 count</td>
+<td>189,648</td>
+<td>189,833</td>
+<td>1.00</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 상관 조인</td>
+<td>8</td>
+<td>5,075</td>
+<td><strong>634.4</strong></td>
+<td>Nested Loop</td>
+</tr>
+<tr>
+<td>q7 모순 조건 조인</td>
+<td>723</td>
+<td><strong>0</strong></td>
+<td>723.0</td>
+<td>Nested Loop</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 가지가 바로 보인다.</p>
+<ul>
+<li><strong>조건이 늘수록 틀린다.</strong> 2중은 ×7, 3중은 ×170. 계층 깊이만큼 오차가 커진다.</li>
+<li><strong>희귀 값에서 더 틀린다.</strong> q6은 ×634. 지역 4의 점유율이 낮아 곱셈의 손실이 커진다.</li>
+<li><strong>0행은 특별하다.</strong> q7은 <code>city_id=101</code>(지역 1 소속)을 <code>region_id=20</code> 으로 질의했다. 정답은 0행인데 옵티마이저는 723행을 예상한다. 곱셈은 "불가능"을 표현할 방법이 없다.</li>
+</ul>
+<h2 id="6-이-오차가-실제로-무엇을-망치는가">6. 이 오차가 실제로 무엇을 망치는가</h2>
+<p>추정이 틀리면 플랜이 틀린다. 위 실행계획에서 옵티마이저는 안쪽 인덱스를 <strong>68번</strong> 도는 Nested Loop를 골랐다. 이 워크로드에서는 결과적으로 그 선택이 나쁘지 않았다(다음 글들에서 자세히 다룬다). 그러나 판단의 근거가 틀렸다는 사실은 남는다.</p>
+<p>운영에서 이 오차가 비싸지는 순간은 정해져 있다.</p>
+<ul>
+<li>조인 결과가 <strong>수십만 행</strong>으로 불어날 때 — Nested Loop가 맞는지 Hash Join이 맞는지가 갈린다.</li>
+<li>조인이 <strong>여러 개</strong> 이어질 때 — 작은 쪽을 안쪽에 두는 조인 순서가 뒤집힌다.</li>
+<li><strong>LIMIT</strong> 이 붙을 때 — "20행만 필요하니 조금만 스캔하면 된다"는 판단이 틀린다.</li>
+</ul>
+<p>다음 글에서는 이 오차를 어떻게 재현 가능하게 만드는지(데이터 생성기), 그리고 통계를 고쳐서 q-error를 1.02까지 떨어뜨리는 과정을 본다. 그런데 미리 말해 두면, <strong>추정을 고쳐도 항상 빨라지지는 않았다.</strong> 그 지점이 이 시리즈의 절반이다.</p>
+<h2 id="7-체크리스트--지금-내-db에서-확인할-것">7. 체크리스트 — 지금 내 DB에서 확인할 것</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 확장 통계가 아예 없는지</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> ext_stats <span class="t-kw">FROM</span> pg_statistic_ext;
+
+<span class="t-cm">-- 2) 자주 함께 쓰는 컬럼 쌍 찾기 (pg_stat_statements 기준)</span>
+<span class="t-kw">SELECT</span> query <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">WHERE</span> query ILIKE <span class="t-st">'%region%'</span> <span class="t-kw">AND</span> query ILIKE <span class="t-st">'%city%'</span>
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;
+
+<span class="t-cm">-- 3) 추정-실제 오차 훑기 (실행은 EXPLAIN ANALYZE 로)</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;문제 쿼리&gt;;</code></pre></div>
+<p><code>pg_stats</code> 를 직접 보면 MCV와 히스토그램이 어디까지 잡고 있는지 알 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname, null_frac, n_distinct, array_length(most_common_vals::text[], <span class="t-num">1</span>) <span class="t-kw">AS</span> mcv_len, correlation
+  <span class="t-kw">FROM</span> pg_stats <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span> <span class="t-kw">AND</span> attname <span class="t-kw">IN</span> (<span class="t-st">'region_id'</span>,<span class="t-st">'city_id'</span>,<span class="t-st">'district_id'</span>);</code></pre></div>
+<p>세 행만 봐도 감이 온다. 각각의 MCV는 충실하고 <code>correlation</code> 도 높다. <strong>컬럼 하나하나를 잘 아는 것과, 컬럼 사이를 아는 것은 다른 일이다.</strong></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>이전 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a><a class="pn next" href="/posts/2026-12-11-stats-cost-constants/"><span>다음 글</span><strong>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, 통계, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

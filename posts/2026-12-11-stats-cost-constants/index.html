@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나 — 미니데이터</title>
+<meta name="description" content="확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나 — 미니데이터">
+<meta property="og:description" content="확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 08 · 카디널리티 추정</p>
+    <h1>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-상수-하나가-플랜을-뒤집는다">1. 상수 하나가 플랜을 뒤집는다</a></li><li class="lvl-2"><a href="#2-random_page_cost가-뜻하는-것">2. random_page_cost가 뜻하는 것</a></li><li class="lvl-2"><a href="#3-이-환경의-실제-값">3. 이 환경의 실제 값</a></li><li class="lvl-2"><a href="#4-바꾸면-무엇이-달라지나">4. 바꾸면 무엇이 달라지나</a></li><li class="lvl-2"><a href="#5-effective_cache_size도-같이-본다">5. effective_cache_size도 같이 본다</a></li><li class="lvl-2"><a href="#6-상수를-바꾸는-것이-위험한-이유">6. 상수를 바꾸는 것이 위험한 이유</a></li><li class="lvl-2"><a href="#7-상수-대신-다른-해법">7. 상수 대신 다른 해법</a></li><li class="lvl-2"><a href="#8-순서-정리--실무-체크리스트">8. 순서 정리 — 실무 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-상수-하나가-플랜을-뒤집는다">1. 상수 하나가 플랜을 뒤집는다</a></li><li class="lvl-2"><a href="#2-random_page_cost가-뜻하는-것">2. random_page_cost가 뜻하는 것</a></li><li class="lvl-2"><a href="#3-이-환경의-실제-값">3. 이 환경의 실제 값</a></li><li class="lvl-2"><a href="#4-바꾸면-무엇이-달라지나">4. 바꾸면 무엇이 달라지나</a></li><li class="lvl-2"><a href="#5-effective_cache_size도-같이-본다">5. effective_cache_size도 같이 본다</a></li><li class="lvl-2"><a href="#6-상수를-바꾸는-것이-위험한-이유">6. 상수를 바꾸는 것이 위험한 이유</a></li><li class="lvl-2"><a href="#7-상수-대신-다른-해법">7. 상수 대신 다른 해법</a></li><li class="lvl-2"><a href="#8-순서-정리--실무-체크리스트">8. 순서 정리 — 실무 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 08 · 비용 상수</strong><br />
+실측: 통계 동일(확장 통계 적용) · <code>random_page_cost</code> 4.0 → Hash Join 573.5ms · 1.1 → Nested Loop <strong>103.6ms</strong><br />
+기본 통계에서의 Nested Loop 137.7ms보다도 빠르다(추정이 정확해져 계획 수립이 안정됨)<br />
+코드: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-상수-하나가-플랜을-뒤집는다">1. 상수 하나가 플랜을 뒤집는다</h2>
+<p>앞 글까지의 상황을 요약하면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>추정</th>
+<th>플랜</th>
+<th>실행</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0 기본 통계</td>
+<td>68</td>
+<td>Nested Loop</td>
+<td>137.7ms</td>
+</tr>
+<tr>
+<td>S2 + dependencies</td>
+<td>11,340</td>
+<td>Hash Join</td>
+<td>573.5ms</td>
+</tr>
+<tr>
+<td><strong>S4 + random_page_cost 1.1</strong></td>
+<td>11,568</td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>103.6ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>S4는 통계를 더 건드리지 않았다. 세션에서 상수 하나만 바꿨다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;</code></pre></div>
+<p>그러자 옵티마이저가 "이제 Nested Loop가 싸다"고 판단하고 돌아왔다. 추정은 그대로 11,568행인데, <strong>비용 계산의 단가가 바뀌었기 때문</strong>이다.</p>
+<h2 id="2-random_page_cost가-뜻하는-것">2. random_page_cost가 뜻하는 것</h2>
+<p>이 상수는 "랜덤 페이지 1장을 읽는 비용 ÷ 순차 페이지 1장을 읽는 비용"이다. <code>seq_page_cost=1.0</code> 이므로 4.0은 "랜덤이 순차의 4배"라는 뜻이다.</p>
+<p>고전적 근거는 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>저장매체</th>
+<th>seek</th>
+<th>순차 전송</th>
+<th>비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7200rpm HDD</td>
+<td>~8ms</td>
+<td>~150MB/s (8KB=0.05ms)</td>
+<td><strong>~150배</strong></td>
+</tr>
+<tr>
+<td>SATA SSD</td>
+<td>~0.1ms</td>
+<td>~500MB/s</td>
+<td>~6배</td>
+</tr>
+<tr>
+<td>NVMe SSD</td>
+<td>~0.02ms</td>
+<td>~3GB/s</td>
+<td>~1.5배</td>
+</tr>
+<tr>
+<td><strong>shared_buffers 적중</strong></td>
+<td>0</td>
+<td>0</td>
+<td><strong>1.0</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>디스크 기준으로는 4.0도 오히려 관대하다. 그런데 <strong>캐시 적중</strong>이면 랜덤과 순차의 차이가 거의 없다. PostgreSQL의 기본값 4.0은 "대부분 디스크에서 읽는다"는 가정이고, 요즘처럼 메모리가 큰 환경에서는 과대평가다.</p>
+<h2 id="3-이-환경의-실제-값">3. 이 환경의 실제 값</h2>
+<p>이 실험에서 인덱스 스캔은 <strong>read 0, hit 98,333</strong> 이었다. 디스크를 한 번도 안 읽었다. 그래서 랜덤 접근의 실질 비용은 1.0에 가깝다.</p>
+<p>1.1로 잡은 이유는 관례다. PostgreSQL 커뮤니티에서 SSD·캐시 환경에 흔히 권하는 값이 1.1~2.0이고, 1.1은 "랜덤이 순차보다 아주 약간 비싸다"는 뜻이다. 1.0으로 두면 옵티마이저가 랜덤 접근을 완전히 공짜로 보아 지나치게 공격적인 인덱스 플랜을 고를 수 있다.</p>
+<h2 id="4-바꾸면-무엇이-달라지나">4. 바꾸면 무엇이 달라지나</h2>
+<p>같은 데이터에서 상수만 바꿔 가며 같은 쿼리를 재 봤다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>random_page_cost</th>
+<th>q1 플랜</th>
+<th>실행</th>
+<th>q6 플랜</th>
+<th>실행</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4.0</td>
+<td>Hash Join</td>
+<td>573.5ms</td>
+<td>Hash Join</td>
+<td>456.9ms</td>
+</tr>
+<tr>
+<td><strong>1.1</strong></td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>103.6ms</strong></td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>69.0ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>q6(희귀 조건)은 6.6배 차이다. 상수 하나로 이 정도가 갈린다.</p>
+<h2 id="5-effective_cache_size도-같이-본다">5. effective_cache_size도 같이 본다</h2>
+<p><code>random_page_cost</code> 만큼 중요한 상수가 <code>effective_cache_size</code> 다. 이 값은 "OS page cache까지 합쳐 얼마나 캐시가 있는가"를 옵티마이저에게 알려 준다. 직접적으로 메모리를 쓰지는 않고, <strong>인덱스 스캔이 캐시에서 몇 % 맞을지</strong>를 추정하는 데 쓰인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW effective_cache_size;   <span class="t-cm">-- 기본 4GB</span></code></pre></div>
+<p>기본값 4GB는 요즘 서버에서 대체로 타당하다. 문제는 <strong>작은 컨테이너</strong>다. DB 컨테이너에 메모리 2GB를 주고 <code>effective_cache_size</code> 를 4GB로 두면, 옵티마이저는 "캐시가 넉넉하다"고 믿고 큰 인덱스 스캔을 고른다.</p>
+<p>이 랩에서는 이 값을 건드리지 않았다. <code>random_page_cost</code> 하나로도 플랜이 원하는 방향으로 돌아왔고, 두 상수를 동시에 바꾸면 원인을 분리할 수 없기 때문이다. <strong>한 번에 하나만 바꾸는 것이 진단의 기본</strong>이다.</p>
+<h2 id="6-상수를-바꾸는-것이-위험한-이유">6. 상수를 바꾸는 것이 위험한 이유</h2>
+<p><code>random_page_cost</code> 를 낮추면 <strong>모든 쿼리</strong>의 플랜이 바뀐다. 좋아지는 것도 있고 나빠지는 것도 있다.</p>
+<ul>
+<li>좋아지는 것: 선택도 낮은 인덱스 스캔, 소량 조회, Nested Loop</li>
+<li>나빠지는 것: 넓은 범위 스캔(인덱스로 읽으면 랜덤이 많아짐), 대량 정렬, 배치 집계</li>
+</ul>
+<p>그래서 실무에서는 이렇게 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 세션에서만 시험한다</span>
+<span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;문제 쿼리&gt;;
+RESET random_page_cost;
+
+<span class="t-cm">-- 2) 영향 범위를 본다: pg_stat_statements 상위 쿼리 20개에 대해</span>
+<span class="t-cm">--    바꾸기 전/후 플랜을 비교한다</span>
+
+<span class="t-cm">-- 3) 전역 변경은 새벽에, 되돌릴 값을 남기고</span>
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<p>되돌리는 방법도 준비해야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> SYSTEM RESET random_page_cost;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<h2 id="7-상수-대신-다른-해법">7. 상수 대신 다른 해법</h2>
+<p>상수를 건드리지 않고 같은 효과를 내는 방법도 있다.</p>
+<p><strong>(1) 인덱스를 더 좋게 만든다.</strong> 이 랩에서 조인 키 인덱스에 필요한 컬럼까지 넣으면(커버링) 힙 접근이 줄어든다. 다만 실측해 보니 이 데이터에서는 커버링 인덱스가 플랜을 바꾸지 못했다(인덱스만 커지고 이득 없음). <strong>모든 튜닝이 효과 있는 것은 아니다.</strong></p>
+<p><strong>(2) 쿼리를 바꾼다.</strong> 조인 순서를 고정하거나(<code>JOIN ... ON</code> 순서), 서브쿼리로 분리해 중간 결과를 작게 만든다.</p>
+<p><strong>(3) 통계를 더 정확히 만든다.</strong> 추정이 맞으면 상수가 조금 틀려도 플랜이 덜 흔들린다. S4에서 103.6ms가 S0의 137.7ms보다 빨랐던 이유가 이것이다.</p>
+<p><strong>(4) 플랜을 고정한다.</strong> <code>pg_hint_plan</code> 확장이나 <code>plan_cache_mode</code> 로 특정 플랜을 유지할 수 있다. 다만 데이터가 변하면 고정된 플랜이 독이 된다.</p>
+<h2 id="8-순서-정리--실무-체크리스트">8. 순서 정리 — 실무 체크리스트</h2>
+<p>플랜이 이상할 때 이 순서로 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1. 추정이 맞는가?         → EXPLAIN ANALYZE 의 rows vs actual rows
+2. 확장 통계가 필요한가?   → 자주 함께 쓰는 컬럼에 CREATE STATISTICS
+3. 두 플랜의 실제 비용은?  → enable_hashjoin/enable_nestloop 강제 비교
+4. 상수가 현실과 맞나?     → buffer read/hit 비율, 저장매체 종류
+5. 상수를 바꾸면 부작용은? → 상위 쿼리 20개 플랜 비교, 세션에서 먼저
+6. 되돌릴 준비가 됐나?     → ALTER SYSTEM RESET, 변경 이력 기록</code></pre></div>
+<p>이 랩의 가장 중요한 교훈은 4번이다. <strong>추정을 고치는 것(S2)과 플랜을 좋게 만드는 것(S4)은 다른 일이고, 후자는 비용 모델을 현실에 맞출 때 일어난다.</strong></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-cardinality-gap/"><span>이전 글</span><strong>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</strong></a><a class="pn next" href="/posts/2026-12-11-stats-data-generator/"><span>다음 글</span><strong>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, DBA, 모니터링"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

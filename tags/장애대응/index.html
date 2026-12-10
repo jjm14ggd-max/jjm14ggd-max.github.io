@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#장애대응 — 미니데이터</title>
-<meta name="description" content="장애대응 태그의 글 3편">
+<meta name="description" content="장애대응 태그의 글 4편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#장애대응 — 미니데이터">
-<meta property="og:description" content="장애대응 태그의 글 3편">
+<meta property="og:description" content="장애대응 태그의 글 4편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -39,10 +39,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#장애대응</h1>
-  <p class="lede">3편의 글</p>
+  <p class="lede">4편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|HA|장애대응|RDS|실습·강의">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|autovacuum|Bloat|락|장애대응|실습·강의">
+  <a class="card-hit" href="/posts/2026-12-11-pg-vacuum-xid-bloat/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>13분</span>
+      <span class="series">연구노트 14 · PostgreSQL VACUUM 실측</span>
+    </div>
+    <h2>지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다</h2>
+    <p class="card-desc">DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#autovacuum</span><span class="tag">#Bloat</span><span class="tag">#락</span><span class="tag">#장애대응</span><span class="tag">#실습·강의</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|HA|장애대응|RDS|실습·강의">
   <a class="card-hit" href="/posts/2026-12-11-pg-failover-rto/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

@@ -8,6 +8,1754 @@
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
   <lastBuildDate>Fri, 11 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
+    <title>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 03 · statistics target</strong><br />
+실측: <code>ALTER COLUMN ... SET STATISTICS 1000</code> + <code>ANALYZE</code> → q1 <strong>q-error 170.4 → 167.9</strong>, q4 단일 편향 <strong>1.01 → 1.00</strong>, ANALYZE 19.1s(콜드) → 4.5s(웜), <code>pg_statistic</code> 182kB → 189kB<br />
+조건: orders 60만 · order_items 300만 · 5회 중앙값</p>
+</blockquote>
+<hr />
+<h2 id="1-통계-목표치가-하는-일">1. 통계 목표치가 하는 일</h2>
+<p>PostgreSQL의 <code>default_statistics_target</code>(기본 100)은 컬럼 하나에 대해 <strong>몇 개의 값을 기억할지</strong>를 정한다. 정확히는 MCV 목록의 최대 크기와 히스토그램 버킷 수를 함께 정한다. 100이면 상위 100개 값의 빈도와 100개 버킷을 저장한다.</p>
+<p>값의 종류가 많고 분포가 고르지 않으면 100개로는 부족하다. 그래서 "통계를 올려 보라"는 조언이 흔하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> region_id   <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> city_id     <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> district_id <span class="t-kw">SET</span> STATISTICS <span class="t-num">1000</span>;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p><code>pg_stats</code> 를 보면 실제로 달라진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname,
+       array_length(most_common_vals::text::text[], <span class="t-num">1</span>) <span class="t-kw">AS</span> mcv_len,
+       n_distinct, correlation
+  <span class="t-kw">FROM</span> pg_stats
+ <span class="t-kw">WHERE</span> tablename=<span class="t-st">'orders'</span> <span class="t-kw">AND</span> attname <span class="t-kw">IN</span> (<span class="t-st">'region_id'</span>,<span class="t-st">'city_id'</span>,<span class="t-st">'district_id'</span>);</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>컬럼</th>
+<th>target 100</th>
+<th>target 1000</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>region_id (20종)</td>
+<td>MCV 20 (전체)</td>
+<td>MCV 20 (전체)</td>
+</tr>
+<tr>
+<td>city_id (200종)</td>
+<td>MCV 200 (전체)</td>
+<td>MCV 200 (전체)</td>
+</tr>
+<tr>
+<td>district_id (1,000종)</td>
+<td>MCV 1,000 (전체)</td>
+<td>MCV 1,000 (전체)</td>
+</tr>
+</tbody>
+</table></div>
+<p>값의 종류가 목표치보다 적으면 <strong>이미 모든 값을 다 기억한다</strong>. 이 데이터에서는 세 컬럼 모두 그랬다. 그래서 목표치를 올려도 기억할 것이 더 없었다.</p>
+<h2 id="2-그래서-결과는">2. 그래서 결과는</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>target 100 추정/실제</th>
+<th>q-error</th>
+<th>target 1000 추정/실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68 / 11,585</td>
+<td>170.4</td>
+<td>69 / 11,585</td>
+<td><strong>167.9</strong></td>
+</tr>
+<tr>
+<td>q2 3중 count</td>
+<td>68 / 11,585</td>
+<td>170.4</td>
+<td>69 / 11,585</td>
+<td>167.9</td>
+</tr>
+<tr>
+<td>q3 2중 count</td>
+<td>3,690 / 26,071</td>
+<td>7.1</td>
+<td>3,614 / 26,071</td>
+<td>7.2</td>
+</tr>
+<tr>
+<td>q4 단일 편향 count</td>
+<td>168,820 / 167,013</td>
+<td>1.01</td>
+<td>166,860 / 167,013</td>
+<td><strong>1.00</strong></td>
+</tr>
+<tr>
+<td>q5 범위 count</td>
+<td>189,648 / 189,833</td>
+<td>1.00</td>
+<td>190,243 / 189,833</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 조인</td>
+<td>8 / 5,075</td>
+<td>634.4</td>
+<td>7 / 5,075</td>
+<td>725.0</td>
+</tr>
+<tr>
+<td>q7 모순 조건</td>
+<td>723 / 0</td>
+<td>723.0</td>
+<td>714 / 0</td>
+<td>714.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>목표치를 10배로 올린 효과는 <strong>측정 잡음 수준</strong>이다. q1은 170.4 → 167.9, q6은 634 → 725로 오히려 나빠졌다. 이 숫자들은 같은 통계의 다른 샘플일 뿐이고, 170배 오차의 원인은 목표치가 아니다.</p>
+<p>반면 q4(단일 컬럼)는 처음부터 1.01이었다. <strong>고칠 것이 없었기 때문에 고쳐지지 않았다.</strong></p>
+<h2 id="3-왜-목표치로는-안-되는가">3. 왜 목표치로는 안 되는가</h2>
+<p>선택도 계산을 다시 보자.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">추정 = n × s(region) × s(city) × s(district)</code></pre></div>
+<p>목표치를 올리면 <code>s(region)</code>, <code>s(city)</code>, <code>s(district)</code> 각각이 조금 더 정확해진다. 하지만 세 값은 이미 정확했다(q4에서 확인). 곱셈 자체가 틀렸기 때문에 곱하는 항을 정밀하게 만들어도 결과는 틀린 채다.</p>
+<p>비유하면 이렇다. 세 사람의 몸무게를 각각 0.1kg까지 정확히 재 놓고, "세 사람이 한 엘리베이터에 탔을 때의 무게"를 각자 몸무게의 곱으로 계산하는 셈이다. 계측기를 바꿔도 계산식이 틀리면 소용없다.</p>
+<h2 id="4-목표치를-올릴-때-실제로-드는-비용">4. 목표치를 올릴 때 실제로 드는 비용</h2>
+<p>목표치가 공짜가 아니라는 것도 재 두자. <code>ANALYZE</code> 는 표본을 더 많이 읽고, <code>pg_statistic</code> 은 더 커진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>ANALYZE 시간</th>
+<th>pg_statistic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0 target 100</td>
+<td>19.1s</td>
+<td>182 kB</td>
+</tr>
+<tr>
+<td>S1 target 1000</td>
+<td>11.4s</td>
+<td>189 kB</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 ANALYZE 시간이 줄어든 것은 측정 환경 탓이다. 처음 분석은 콜드 캐시에서 돌았고, 두 번째는 데이터가 페이지 캐시에 있었다. <strong>시간은 이 환경에서 신뢰할 지표가 아니다.</strong> 대신 <code>pg_statistic</code> 크기는 결정적이다.</p>
+<p>182kB → 189kB. 7kB 늘었다. 별것 아닌 것 같지만 컬럼이 수백 개인 테이블에서 전부 1000으로 올리면 이야기가 달라진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 목표치를 올렸을 때 통계 저장소가 얼마나 커지는지</span>
+<span class="t-kw">SELECT</span> pg_size_pretty(<span class="t-kw">sum</span>(pg_column_size(s))) <span class="t-kw">FROM</span> pg_statistic s;</code></pre></div>
+<p>운영에서 목표치를 올릴 때는 <strong>그 컬럼이 실제로 히스토그램을 더 필요로 하는지</strong>를 먼저 본다.</p>
+<ul>
+<li>값의 종류가 목표치보다 적다 → 올려도 소용없다 (이번 경우)</li>
+<li>값이 수만 개이고 분포가 고르다 → 히스토그램 버킷을 늘릴 가치가 있다</li>
+<li>값이 수만 개이고 한쪽에 몰려 있다 → MCV를 늘릴 가치가 있다</li>
+</ul>
+<h2 id="5-목표치로-실제로-고칠-수-있는-것">5. 목표치로 실제로 고칠 수 있는 것</h2>
+<p>그럼 목표치가 효과 있는 경우는 무엇인가. 같은 데이터에 <strong>범위 조건</strong>을 걸어 보면 히스토그램의 역할이 보인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> amount <span class="t-kw">BETWEEN</span> <span class="t-num">10000</span> <span class="t-kw">AND</span> <span class="t-num">20000</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>target 100</td>
+<td>189,648</td>
+<td>189,833</td>
+<td>1.00</td>
+</tr>
+<tr>
+<td>target 1000</td>
+<td>190,243</td>
+<td>189,833</td>
+<td>1.00</td>
+</tr>
+</tbody>
+</table></div>
+<p>이건 원래 잘 맞는다. <code>amount</code> 가 로그정규분포라 히스토그램 100버킷으로도 충분했다. 값이 아주 촘촘한 컬럼(예: 타임스탬프를 초 단위로 자른 값)이나, 아주 좁은 범위를 자주 조회한다면 목표치가 효과를 낸다.</p>
+<p>정리하면 목표치의 효능은 <strong>단일 컬럼 안에서의 분해능</strong>에 한정된다. 그리고 단일 컬럼 분해능이 필요한 순간은 생각보다 드물다. 대부분의 운영 문제는 컬럼 사이에서 생긴다.</p>
+<h2 id="6-다음-단계">6. 다음 단계</h2>
+<p>이 실험에서 목표치로 얻은 것은 사실상 없다. 대신 중요한 사실을 하나 확인했다.</p>
+<blockquote>
+<p><strong>q-error 170배의 원인은 통계의 정밀도가 아니라 통계의 종류다.</strong></p>
+</blockquote>
+<p>PostgreSQL 10부터 있는 확장 통계(<code>CREATE STATISTICS</code>)는 바로 이 지점을 겨냥한다. 다음 글에서 <code>dependencies</code> 하나로 q-error가 170배에서 1.02로 떨어지는 것을 본다. 그리고 그 직후에 예상하지 못한 일이 벌어진다 — <strong>쿼리가 4배 느려진다.</strong></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 05 · ndistinct / mcv</strong><br />
+실측: 모순 조건(city 101 ∈ region 1, 질의는 region 20) → 기본 <strong>723행</strong> · dependencies <strong>8,032행</strong> · +mcv <strong>24행</strong> (실제 0행)<br />
+정상 조건(q1)은 세 단계 모두 1.0~1.02 유지<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-종속-통계의-방향성">1. 종속 통계의 방향성</h2>
+<p><code>dependencies</code> 가 배우는 것은 <strong>양의 상관</strong>이다. "city를 알면 region을 안다"는 사실은 선택도를 <strong>키우는</strong> 방향으로 작용한다. 실제로 그런 조건은 결과가 많기 때문에, 곱셈으로 줄여 놓은 추정을 늘려야 맞다.</p>
+<p>문제는 그 반대다. <strong>논리적으로 불가능한 조합</strong>은 선택도가 0이어야 하는데, 종속 통계는 "이 두 컬럼은 강하게 붙어 있다"는 정보만 갖고 있으므로 0을 표현할 방법이 없다. 오히려 "붙어 있으니 꽤 나오겠지"라고 부풀린다.</p>
+<p>실제로 그런 일이 일어났다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- city_id 101 은 region_id 1 소속이다. region 20 으로 질의하면 정답은 0행.</span>
+<span class="t-kw">SELECT</span> o.order_id, i.item_id
+  <span class="t-kw">FROM</span> orders o <span class="t-kw">JOIN</span> order_items i <span class="t-kw">ON</span> i.order_id = o.order_id
+ <span class="t-kw">WHERE</span> o.region_id = <span class="t-num">20</span> <span class="t-kw">AND</span> o.city_id = <span class="t-num">101</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>통계 상태</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기본 (target 100)</td>
+<td>723</td>
+<td>0</td>
+<td>723</td>
+</tr>
+<tr>
+<td>+ dependencies</td>
+<td><strong>8,032</strong></td>
+<td>0</td>
+<td><strong>8,032</strong></td>
+</tr>
+<tr>
+<td>+ dependencies + mcv + ndistinct</td>
+<td>24</td>
+<td>0</td>
+<td>24</td>
+</tr>
+</tbody>
+</table></div>
+<p>기본 통계는 723행을 예상했다. 곱셈이 만든 값이다(600,000 × 0.0136 × 0.086). 종속 통계를 넣자 <strong>8,032행</strong>으로 부풀었다. 11배가 됐다.</p>
+<h2 id="2-왜-부풀었나">2. 왜 부풀었나</h2>
+<p><code>dependencies</code> 의 선택도 공식은 이렇다(개념적으로).</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = s(a) × s(b) / max(s(a), s(b))^{d}    (d = 종속도, 0~1)</code></pre></div>
+<p>d=1(완전 종속)이면 <code>s(a AND b) = min(s(a), s(b))</code> 가 된다. 즉 <strong>더 큰 쪽</strong>을 고른다. region=20(1.36%)과 city=101(8.6%) 중 큰 값인 8.6%를 선택도로 잡는다. 600,000 × 0.086 ≈ 51,600… 여기에 조인 계수 등이 붙어 8,032행이 나왔다.</p>
+<p>이 규칙은 "도시를 알면 지역을 안다"는 사실을 반영하지만, <strong>"그 도시가 그 지역에 없다"는 사실은 반영하지 못한다.</strong> 종속도 1.0은 "결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다.</p>
+<h2 id="3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</h2>
+<p>다변량 MCV는 컬럼 묶음의 <strong>실제 값 조합</strong> 목록과 빈도를 저장한다. <code>(region_id, city_id, district_id)</code> 의 조합 중 자주 나오는 것을 표로 들고 있는 셈이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">DROP</span> STATISTICS orders_geo_dep;
+<span class="t-kw">CREATE</span> STATISTICS orders_geo_full (dependencies, mcv, ndistinct)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p>이제 <code>(20, 101, ...)</code> 이라는 조합은 MCV 목록에 <strong>없다</strong>. 옵티마이저는 목록에 없는 조합에 대해 남은 선택도(1 - MCV 합)를 나눠 주므로 추정이 작아진다. 8,032행 → 24행.</p>
+<p>정답 0행과는 여전히 차이가 있지만, 0을 정확히 표현하는 통계는 PostgreSQL에 없다. 중요한 것은 <strong>플랜을 망칠 만한 크기에서 벗어났다</strong>는 점이다. 24행이면 Nested Loop가 즉시 0행을 받고 끝난다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조건</th>
+<th>기본</th>
+<th>dependencies</th>
+<th>+mcv</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q7 모순 조건 (실제 0행)</td>
+<td>723</td>
+<td>8,032</td>
+<td><strong>24</strong></td>
+</tr>
+<tr>
+<td>q1 정상 3중 (실제 11,585)</td>
+<td>68</td>
+<td>11,340</td>
+<td><strong>11,568</strong></td>
+</tr>
+<tr>
+<td>q6 희귀 3중 (실제 5,075)</td>
+<td>8</td>
+<td>5,200</td>
+<td>5,020</td>
+</tr>
+</tbody>
+</table></div>
+<p>mcv를 더해도 정상 조건의 정확도는 유지된다. 오히려 11,340 → 11,568로 실제(11,585)에 더 가까워졌다.</p>
+<h2 id="4-ndistinct는-언제-쓰나">4. ndistinct는 언제 쓰나</h2>
+<p><code>ndistinct</code> 는 <strong>조합의 서로 다른 값 개수</strong>를 학습한다. 주로 <code>GROUP BY</code> 의 결과 행 수 추정에 쓰인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 확장 통계가 없으면 각 컬럼의 n_distinct 를 곱해서 추정한다 (대개 과대)</span>
+<span class="t-kw">SELECT</span> region_id, city_id, <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>;</code></pre></div>
+<p><code>region_id</code> 20종 × <code>city_id</code> 200종 = 4,000조합으로 추정하지만, 실제로는 200조합만 존재한다(도시가 지역에 종속). 20배 차이다. <code>ndistinct</code> 를 넣으면 옵티마이저가 200에 가까운 값을 알게 되어 HashAggregate의 메모리 추정과 정렬 여부 판단이 정확해진다.</p>
+<p>이 랩에서는 <code>GROUP BY</code> 쿼리를 측정 대상에 넣지 않았지만, 통계 묶음을 만들 때 <code>ndistinct</code> 는 거의 공짜로 딸려 온다. 같은 <code>ANALYZE</code> 에서 함께 계산되므로 넣지 않을 이유가 없다.</p>
+<h2 id="5-세-종류를-한-묶음으로-쓰는-법">5. 세 종류를 한 묶음으로 쓰는 법</h2>
+<p>실무에서는 이렇게 만드는 편이 낫다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 함께 쓰는 컬럼 묶음마다 하나씩</span>
+<span class="t-kw">CREATE</span> STATISTICS orders_geo_full (dependencies, mcv, ndistinct)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+
+<span class="t-cm">-- 확인</span>
+<span class="t-kw">SELECT</span> statistics_name, attnames, n_distinct, dependencies, most_common_vals
+  <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<p>주의할 점이 몇 가지 있다.</p>
+<ul>
+<li><strong>묶음은 최대 8컬럼까지</strong>다. 컬럼이 많으면 조합 폭발로 통계가 쓸모없어진다.</li>
+<li><strong><code>mcv</code> 는 ANALYZE 시간을 늘린다.</strong> 조합 목록을 세느라 표본을 더 훑는다. 이 랩에서는 2.6초 → 3.5초 수준이었다.</li>
+<li><strong>컬럼 순서는 상관없다.</strong> 옵티마이저가 묶음 단위로 쓴다.</li>
+<li><strong>자주 바뀌는 데이터는 통계가 늙는다.</strong> <code>autovacuum_analyze_scale_factor</code> 로 재분석 주기를 함께 봐야 한다.</li>
+</ul>
+<h2 id="6-어떤-컬럼을-묶어야-하나">6. 어떤 컬럼을 묶어야 하나</h2>
+<p>기준은 하나다. <strong>같은 WHERE 절에 함께 등장하는가.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- pg_stat_statements 로 함께 쓰이는 컬럼 찾기</span>
+<span class="t-kw">SELECT</span> query
+  <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">WHERE</span> query ILIKE <span class="t-st">'%region_id%'</span> <span class="t-kw">AND</span> query ILIKE <span class="t-st">'%district_id%'</span>
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> calls <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>로그에서 <code>WHERE</code> 절의 컬럼 조합 빈도를 세는 방법도 있다. 확장 통계는 만들 때마다 ANALYZE 비용이 들고, 데이터가 바뀌면 낡는다. <strong>모든 조합에 만들면 안 되고, 비용이 큰 쿼리의 조합에만 만들어야 한다.</strong></p>
+<p>이 랩에서는 컬럼 3개에 하나를 만들었고, ANALYZE가 2.6초 늘었다. 60만 행 기준이므로 6,000만 행이면 4~5분이 된다. 새벽 배치에 넣거나, <code>CREATE STATISTICS</code> 의 대상 테이블만 따로 <code>ANALYZE</code> 하는 편이 현실적이다.</p>
+<h2 id="7-정리--통계-종류별-효능표">7. 정리 — 통계 종류별 효능표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>고치는 것</th>
+<th>못 고치는 것</th>
+<th>이 랩의 숫자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>통계 목표치</td>
+<td>단일 컬럼의 분해능</td>
+<td>컬럼 사이</td>
+<td>×170 → ×168</td>
+</tr>
+<tr>
+<td><code>dependencies</code></td>
+<td>양의 상관(과소추정)</td>
+<td>음의 상관·불가능 조합</td>
+<td>×170 → ×1.02</td>
+</tr>
+<tr>
+<td><code>ndistinct</code></td>
+<td>GROUP BY 행 수</td>
+<td>WHERE 선택도</td>
+<td>(측정 대상 외)</td>
+</tr>
+<tr>
+<td><code>mcv</code></td>
+<td>자주 나오는 조합·불가능 조합</td>
+<td>희귀 조합</td>
+<td>8,032 → 24</td>
+</tr>
+</tbody>
+</table></div>
+<p>다음 글은 여기서 방향을 바꾼다. <strong>추정이 맞아도 플랜이 틀릴 수 있다</strong>는 사실을 조인 알고리즘의 비용 계산으로 파고든다. 4.9배 차이가 어디서 나오는지, EXPLAIN이 말해 주지 않는 것을 BUFFERS로 읽는 방법이다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-join-cost-model/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-join-cost-model/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>같은 결과 57,871행을 내는 두 플랜이 4.9배 차이 난다. Nested Loop 97.7ms, Hash Join 475.5ms. 버퍼는 해시가 4분의 1인데 시간은 5배다. PostgreSQL이 조인 비용을 계산하는 식을 손으로 풀어 보고, seq_page_cost·random_page_cost·correlation이 어디서 어긋나는지, 어떤 조건에서 어느 쪽이 유리한지 실측으로 정리한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 06 · 조인 알고리즘 비용</strong><br />
+실측(같은 통계·같은 캐시): Nested Loop <strong>97.7ms</strong>(hit 98,333 / read 0) · Hash Join <strong>475.5ms</strong>(hit 39,920 / read 2,830)<br />
+결과 행 수는 둘 다 57,871행 · shared_buffers 768MB · order_items 388MB 중 1.9%만 만진다<br />
+코드: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab/blob/main/scripts/run_cardinality_experiment.py">scripts/run_cardinality_experiment.py</a></p>
+</blockquote>
+<hr />
+<h2 id="1-두-플랜의-실제-모습">1. 두 플랜의 실제 모습</h2>
+<p>같은 쿼리, 같은 데이터, 같은 통계. <code>enable_nestloop</code> / <code>enable_hashjoin</code> 만 바꿔 강제했다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">-- Nested Loop 강제
+ Nested Loop  (actual time=0.045..96.882 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (actual rows=11585 loops=1)
+         Filter: (region_id=2 AND city_id=201 AND district_id=2011)
+         Rows Removed by Filter: 588415
+   -&gt;  Index Scan using order_items_order_id_idx on order_items
+         (actual rows=5 loops=11585)
+ Buffer usage: shared hit=98333
+
+-- Hash Join 강제
+ Hash Join  (actual time=26.104..571.882 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (actual rows=11585 loops=1)
+   -&gt;  Hash  (actual rows=3000000 loops=1)
+         -&gt;  Seq Scan on order_items  (actual rows=3000000 loops=1)
+ Buffer usage: shared hit=39920 read=2830</code></pre></div>
+<p>한눈에 보이는 차이는 <strong>안쪽에서 만진 행 수</strong>다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>orders</th>
+<th>order_items</th>
+<th>합계 행</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nested Loop</td>
+<td>11,585</td>
+<td>5 × 11,585 = <strong>57,925</strong></td>
+<td>69,510</td>
+</tr>
+<tr>
+<td>Hash Join</td>
+<td>11,585</td>
+<td><strong>3,000,000</strong></td>
+<td>3,011,585</td>
+</tr>
+</tbody>
+</table></div>
+<p>해시 조인은 필요 없는 294만 행을 읽는다. 그래도 버퍼 수는 적다(순차 읽기라 페이지 재사용이 좋다). <strong>행 수와 페이지 수와 시간은 서로 다른 지표</strong>다.</p>
+<h2 id="2-postgresql의-조인-비용식">2. PostgreSQL의 조인 비용식</h2>
+<p>매뉴얼과 소스에 있는 식을 요약하면 이렇다.</p>
+<p><strong>Nested Loop</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">cost = outer_cost
+     + outer_rows × (inner_start_cost + inner_rows_per_loop × inner_cost_per_row)
+     + cpu_tuple_cost × outer_rows × inner_rows_per_loop</code></pre></div>
+<p><strong>Hash Join</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">cost = outer_cost + inner_cost
+     + cpu_operator_cost × inner_rows            (해시 테이블 만들기)
+     + cpu_operator_cost × outer_rows × buckets    (탐색)</code></pre></div>
+<p>여기에 페이지 비용이 붙는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">seq_page_cost    = 1.0   (순차 페이지)
+random_page_cost = 4.0   (랜덤 페이지)
+cpu_tuple_cost   = 0.01</code></pre></div>
+<p>우리 숫자를 넣어 보자.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">-- Nested Loop (통계가 맞을 때: outer 11,340)
+inner_start_cost ≈ 2.0 (인덱스 첫 탐색)
+inner_cost_per_row ≈ 5 × 4.0 = 20 (행 5개를 랜덤 페이지에서)
+cost ≈ 16,212 + 11,340 × (2.0 + 20) ≈ 265,000
+
+-- Hash Join
+cost ≈ 16,212 + 36,000 + (0.0025 × 3,000,000) + (0.0025 × 11,340 × 버킷)
+     ≈ 55,000</code></pre></div>
+<p>해시가 5배 싸다. <strong>옵티마이저는 틀리지 않았다. 주어진 상수 아래에서는 해시가 맞다.</strong></p>
+<h2 id="3-상수가-틀렸다는-증거">3. 상수가 틀렸다는 증거</h2>
+<p>문제는 <code>random_page_cost = 4.0</code> 이다. 이 값은 "랜덤 페이지 1장 = 순차 4장"이라는 뜻이고, 1990년대 디스크(seek time 8ms, 순차 전송 2MB/s)에서 나온 비율이다.</p>
+<p>이 실험에서 실제로 일어난 일은 이랬다.</p>
+<ul>
+<li>order_items 388MB 중 <code>shared_buffers</code> 768MB에 대부분이 들어갔다.</li>
+<li>인덱스 스캔은 <strong>buffer read 0, hit 98,333</strong> — 디스크를 한 번도 안 읽었다.</li>
+<li>즉 랜덤 페이지 읽기의 실제 비용은 4가 아니라 <strong>1에 가깝다</strong>(메모리 접근).</li>
+</ul>
+<p><code>random_page_cost</code> 를 1.1로 낮추면 계산이 이렇게 바뀐다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">inner_cost_per_row ≈ 5 × 1.1 = 5.5
+NL cost ≈ 16,212 + 11,340 × (2.0 + 5.5) ≈ 101,000   → Hash(55,000) 보다 여전히 비싸지만</code></pre></div>
+<p>여전히 해시가 싸다고 나온다. 그런데 실제로는 Nested Loop가 4.9배 빨랐다. 왜 계산이 안 맞나.</p>
+<h2 id="4-비용식이-놓치는-세-가지">4. 비용식이 놓치는 세 가지</h2>
+<p><strong>(1) 인덱스 스캔의 실제 페이지 수.</strong> 비용식은 <code>inner_rows_per_loop × random_page_cost</code> 로 계산한다. 행 5개면 페이지 5장을 읽는다고 본다. 실제로는 5행이 같은 페이지에 있을 수 있고(클러스터링), 인덱스 페이지까지 합쳐도 8~9장 수준이다. 비용식은 이 상관을 거의 반영하지 않는다.</p>
+<p><strong>(2) 해시 테이블의 진짜 비용.</strong> 300만 행 해시는 메모리만 쓰지 않는다. 해시 함수 계산, 버킷 할당, 그리고 <code>work_mem</code> 을 넘으면 배치(batch)로 디스크에 내려간다. 이 랩은 <code>work_mem=16MB</code> 인데 300만 행 해시는 그보다 크다 — 실제로는 여러 배치로 나뉘어 디스크를 왕복했을 것이다. <code>EXPLAIN</code> 은 <code>Batches</code> 를 보여 주지만 비용식은 이를 과소평가한다.</p>
+<p><strong>(3) 캐시 지역성.</strong> Nested Loop는 11,585번의 작은 접근이지만, 그 접근이 <strong>같은 페이지를 반복해서 만진다</strong>(한 주문의 5개 항목이 이웃 페이지에 있을 확률). 해시는 3MB를 한 번에 훑는다. 캐시 계층(shared_buffers → OS page cache → 디스크)에서 이 차이는 크다.</p>
+<h2 id="5-그럼-언제-해시가-이기나">5. 그럼 언제 해시가 이기나</h2>
+<p>같은 데이터에서 조건을 바꿔 보면 경계가 보인다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>유리한 쪽</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>선택도 낮음 (1.9%, 11,585행)</td>
+<td><strong>Nested Loop</strong></td>
+<td>필요한 행만 만진다</td>
+</tr>
+<tr>
+<td>선택도 높음 (30% 이상)</td>
+<td>Hash Join</td>
+<td>outer가 커지면 루프 비용이 선형 증가</td>
+</tr>
+<tr>
+<td>조인 키에 인덱스 없음</td>
+<td>Hash Join</td>
+<td>Nested Loop는 매번 풀스캔</td>
+</tr>
+<tr>
+<td>inner가 작음 (수천 행)</td>
+<td>Hash Join</td>
+<td>해시가 메모리에 들어간다</td>
+</tr>
+<tr>
+<td>inner가 크고 선택도 낮음</td>
+<td>Nested Loop</td>
+<td>필요한 부분만 찌른다</td>
+</tr>
+</tbody>
+</table></div>
+<p>숫자로 감을 잡으려면 이렇게 계산하면 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 예상 비용 ≈ outer_rows × inner_rows_per_loop × random_page_cost
+Hash 예상 비용 ≈ inner_total_rows
+
+NL이 유리한 조건: outer_rows × inner_rows_per_loop &lt; inner_total_rows / random_page_cost</code></pre></div>
+<p>우리 경우: 11,585 × 5 = 57,925 &lt; 3,000,000 / 4 = 750,000. <strong>20배 여유로 NL이 유리하다.</strong></p>
+<h2 id="6-추정이-틀리면-이-판단이-어떻게-망가지나">6. 추정이 틀리면 이 판단이 어떻게 망가지나</h2>
+<p>기본 통계에서 outer 추정은 68행이었다. 이 값으로 계산하면 이렇게 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 예상 ≈ 68 × 5 = 340행</code></pre></div>
+<p>실제는 57,871행이다. <strong>170배 과소평가</strong>. 그런데 여기서 아이러니가 있다. 이 경우 옵티마이저는 <strong>우연히 맞는 답</strong>(Nested Loop)을 골랐다. 추정이 틀렸는데 결과는 좋았다.</p>
+<p>반대의 경우도 있다. 희귀 조건(q6)에서 추정 8행 → Hash Join을 골랐고, 실제는 5,075행이었다. 이때는 <strong>추정도 틀리고 플랜도 틀렸다</strong>(457ms vs 70ms).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>추정</th>
+<th>실제</th>
+<th>고른 플랜</th>
+<th>실제로 유리한 플랜</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중</td>
+<td>68</td>
+<td>11,585</td>
+<td>NL</td>
+<td>NL</td>
+<td>운 좋게 맞음</td>
+</tr>
+<tr>
+<td>q6 희귀</td>
+<td>8</td>
+<td>5,075</td>
+<td>NL(기본)</td>
+<td>NL</td>
+<td>맞음</td>
+</tr>
+<tr>
+<td>q6 +dependencies</td>
+<td>5,200</td>
+<td>5,075</td>
+<td>Hash</td>
+<td>NL</td>
+<td><strong>7배 느림</strong></td>
+</tr>
+<tr>
+<td>q1 +dependencies</td>
+<td>11,340</td>
+<td>11,585</td>
+<td>Hash</td>
+<td>NL</td>
+<td><strong>4.2배 느림</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 배울 것은 "추정을 고치면 좋아진다"가 아니다. <strong>추정과 플랜 선택을 분리해서 봐야 한다</strong>는 것이다.</p>
+<h2 id="7-실무에서-이걸-어떻게-쓰나">7. 실무에서 이걸 어떻게 쓰나</h2>
+<p>플랜이 이상할 때 순서대로 확인한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 추정이 맞는가</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;쿼리&gt;;
+
+<span class="t-cm">-- 2) 두 플랜의 실제 비용을 재 본다 (세션에서만!)</span>
+<span class="t-kw">SET</span> enable_hashjoin = off;  <span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>) &lt;쿼리&gt;;
+<span class="t-kw">SET</span> enable_hashjoin = <span class="t-kw">on</span>;   <span class="t-kw">SET</span> enable_nestloop = off;  <span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>) &lt;쿼리&gt;;
+RESET <span class="t-kw">ALL</span>;
+
+<span class="t-cm">-- 3) 상수를 조정해 본다 (세션에서만)</span>
+<span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;
+<span class="t-kw">EXPLAIN</span> &lt;쿼리&gt;;
+RESET random_page_cost;</code></pre></div>
+<p><code>enable_*</code> 는 <strong>진단용</strong>이지 운영 설정이 아니다. 전역으로 끄면 다른 쿼리가 망가진다. 세션에서 재 보고 원복하는 것이 원칙이다.</p>
+<p>다음 글에서는 <code>EXPLAIN</code> 의 BUFFERS가 실제로 무엇을 세는지, 왜 "버퍼를 적게 쓰는 플랜이 더 느린" 일이 생기는지 파고든다. 이 랩의 가장 실용적인 발견이 거기 있다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 'orders를 읽는 노드'를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 09 · 실행계획 자동 채점</strong><br />
+결과물: 5단계 × 7쿼리 × 5회 측정 → <code>runs.csv</code>(175행) · <code>summary.csv</code> · <code>forced_plans.csv</code> · <code>plans/*.json</code>(35개)<br />
+도구: Python 3.12 · psycopg 3.3 · 외부 파서 없음</p>
+</blockquote>
+<hr />
+<h2 id="1-왜-json인가">1. 왜 JSON인가</h2>
+<p><code>EXPLAIN</code> 텍스트를 정규식으로 긁는 방법은 깨지기 쉽다. 노드 이름·들여쓰기·커스텀 스캔이 조금만 달라져도 파싱이 무너진다. <code>FORMAT JSON</code> 은 계획을 구조화된 dict로 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON)
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> region_id = <span class="t-num">1</span>;</code></pre></div>
+<p>psycopg로 받으면 <code>list[dict]</code> 한 겹 안에 계획이 들어 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">cur.execute(<span class="t-st">"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "</span> + sql)
+plan = cur.fetchone()[<span class="t-num">0</span>][<span class="t-num">0</span>]      <span class="t-cm"># dict</span>
+plan[<span class="t-st">"Plan"</span>][<span class="t-st">"Node Type"</span>]        <span class="t-cm"># 'Aggregate'</span>
+plan[<span class="t-st">"Execution Time"</span>]           <span class="t-cm"># 28.08</span></code></pre></div>
+<h2 id="2-노드를-걸어-다니는-10줄">2. 노드를 걸어 다니는 10줄</h2>
+<p>계획은 트리다. <code>Plans</code> 키에 자식이 리스트로 들어 있다. 재귀로 훑으면 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> walk(node: <span class="t-kw">dict</span>, out: <span class="t-kw">list</span>[<span class="t-kw">dict</span>]) -&gt; <span class="t-kw">None</span>:
+    out.append(node)
+    <span class="t-kw">for</span> child <span class="t-kw">in</span> node.get(<span class="t-st">"Plans"</span>, []) <span class="t-kw">or</span> []:
+        walk(child, out)</code></pre></div>
+<p>이걸로 모든 노드를 평평한 리스트로 만들 수 있다. 그러면 "orders 테이블을 읽는 노드"를 찾을 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">root = plan[<span class="t-st">"Plan"</span>]
+nodes = []
+walk(root, nodes)
+
+order_scan = next(
+    (n <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n.get(<span class="t-st">"Relation Name"</span>) == <span class="t-st">"orders"</span>),
+    root,
+)</code></pre></div>
+<p><code>Relation Name</code> 은 스캔 노드에만 있다. Seq Scan, Index Scan, Bitmap Heap Scan 모두 해당된다. 조인 노드나 Aggregate는 <code>None</code> 이므로 건너뛴다.</p>
+<h2 id="3-지표로-바꾸는-20줄">3. 지표로 바꾸는 20줄</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> summarize_plan(plan_json: <span class="t-kw">dict</span>) -&gt; <span class="t-kw">dict</span>:
+    root = plan_json[<span class="t-st">"Plan"</span>]
+    nodes: <span class="t-kw">list</span>[<span class="t-kw">dict</span>] = []
+    walk(root, nodes)
+    scan = next((n <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n.get(<span class="t-st">"Relation Name"</span>) == <span class="t-st">"orders"</span>), root)
+
+    joins = sorted({
+        n[<span class="t-st">"Node Type"</span>] <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes
+        <span class="t-kw">if</span> n[<span class="t-st">"Node Type"</span>].endswith(<span class="t-st">"Join"</span>) <span class="t-kw">or</span> n[<span class="t-st">"Node Type"</span>] == <span class="t-st">"Nested Loop"</span>
+    })
+    <span class="t-kw">return</span> {
+        <span class="t-st">"plan_rows"</span>:      <span class="t-kw">int</span>(scan.get(<span class="t-st">"Plan Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"actual_rows"</span>:    <span class="t-kw">int</span>(scan.get(<span class="t-st">"Actual Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"root_rows"</span>:      <span class="t-kw">int</span>(root.get(<span class="t-st">"Plan Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"root_actual"</span>:    <span class="t-kw">int</span>(root.get(<span class="t-st">"Actual Rows"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"join_types"</span>:     <span class="t-st">"+"</span>.join(joins) <span class="t-kw">or</span> <span class="t-st">"none"</span>,
+        <span class="t-st">"planning_ms"</span>:    round(plan_json.get(<span class="t-st">"Planning Time"</span>, <span class="t-num">0.0</span>), <span class="t-num">3</span>),
+        <span class="t-st">"exec_ms"</span>:        round(plan_json.get(<span class="t-st">"Execution Time"</span>, <span class="t-num">0.0</span>), <span class="t-num">3</span>),
+        <span class="t-st">"buffers_hit"</span>:    <span class="t-kw">int</span>(root.get(<span class="t-st">"Shared Hit Blocks"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"buffers_read"</span>:   <span class="t-kw">int</span>(root.get(<span class="t-st">"Shared Read Blocks"</span>, <span class="t-num">0</span>)),
+        <span class="t-st">"temp_written"</span>:   <span class="t-kw">int</span>(root.get(<span class="t-st">"Temp Written Blocks"</span>, <span class="t-num">0</span>) <span class="t-kw">or</span> <span class="t-num">0</span>),
+    }</code></pre></div>
+<p>여기서 조심할 점 두 가지.</p>
+<p><strong>(1) <code>Nested Loop</code> 는 <code>"Join"</code> 이라는 글자를 포함하지 않는다.</strong> <code>"Join" in node_type</code> 으로 거르면 Nested Loop를 놓친다. 이 랩에서 실제로 그 버그를 냈고, <code>plan_shape</code> 가 전부 <code>none</code> 으로 나왔다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm"># 잘못된 필터</span>
+[... <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> <span class="t-st">"Join"</span> <span class="t-kw">in</span> n.get(<span class="t-st">"Node Type"</span>, <span class="t-st">""</span>)]
+<span class="t-cm"># Nested Loop 가 빠진다</span>
+
+<span class="t-cm"># 올바른 필터</span>
+[... <span class="t-kw">for</span> n <span class="t-kw">in</span> nodes <span class="t-kw">if</span> n[<span class="t-st">"Node Type"</span>].endswith(<span class="t-st">"Join"</span>)
+                     <span class="t-kw">or</span> n[<span class="t-st">"Node Type"</span>] == <span class="t-st">"Nested Loop"</span>]</code></pre></div>
+<p><strong>(2) 버퍼는 루트에만 합산된다.</strong> 노드별 <code>Shared Hit Blocks</code> 는 자기 몫이다. 전체를 보려면 루트 값을 읽어야 한다. 노드별로 보면 "어디서 많이 읽었나"를 알 수 있지만, 합계는 루트가 정확하다.</p>
+<h2 id="4-q-error-계산">4. q-error 계산</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> qerror(est: <span class="t-kw">float</span>, actual: <span class="t-kw">float</span>) -&gt; <span class="t-kw">float</span>:
+    est, actual = max(<span class="t-kw">float</span>(est), <span class="t-num">1.0</span>), max(<span class="t-kw">float</span>(actual), <span class="t-num">1.0</span>)
+    <span class="t-kw">return</span> round(max(est / actual, actual / est), <span class="t-num">2</span>)</code></pre></div>
+<p>0행을 1로 올리는 이유는 두 가지다. 0으로 나눌 수 없고, "실제 0행에 700행 추정"과 "실제 700행에 0행 추정"을 같은 크기로 세고 싶기 때문이다. 다만 이 처리는 <strong>실제 0행인 경우 q-error가 추정값 자체가 된다</strong>는 부작용이 있다. 모순 조건 쿼리(q7)에서 723, 8,032 같은 숫자가 나온 이유다.</p>
+<p>정확한 비율을 보고 싶으면 원래 값을 따로 남긴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">rec[<span class="t-st">"est_rows"</span>] = <span class="t-num">680</span>
+rec[<span class="t-st">"actual_rows"</span>] = <span class="t-num">0</span>
+rec[<span class="t-st">"q_error"</span>] = <span class="t-num">680.0</span>          <span class="t-cm"># 참고용</span>
+rec[<span class="t-st">"zero_row_case"</span>] = actual == <span class="t-num">0</span></code></pre></div>
+<h2 id="5-단계쿼리반복을-돌리는-루프">5. 단계·쿼리·반복을 돌리는 루프</h2>
+<p>측정 스크립트의 뼈대는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">for</span> stage, desc <span class="t-kw">in</span> STAGES:
+    apply_stage(cur, stage)          <span class="t-cm"># 통계 변경 + ANALYZE</span>
+    <span class="t-kw">for</span> qid, q <span class="t-kw">in</span> QUERIES.items():
+        explain(cur, q[<span class="t-st">"sql"</span>])       <span class="t-cm"># 워밍업 1회 (기록 안 함)</span>
+        <span class="t-kw">for</span> run <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">1</span>, RUNS + <span class="t-num">1</span>):
+            plan = explain(cur, q[<span class="t-st">"sql"</span>])
+            rows.append({<span class="t-st">"stage"</span>: stage, <span class="t-st">"query"</span>: qid, <span class="t-st">"run"</span>: run, **summarize_plan(plan)})
+            <span class="t-kw">if</span> run == <span class="t-num">1</span>:
+                save_plan_json(plan, stage, qid)</code></pre></div>
+<p>세 가지 설계 결정이 들어 있다.</p>
+<ul>
+<li><strong>워밍업 1회를 버린다.</strong> 첫 실행은 콜드 캐시라 시간이 10배까지 튄다.</li>
+<li><strong>플랜 JSON은 1회차만 저장한다.</strong> 같은 단계·쿼리에서 플랜은 안 바뀌므로 35개면 충분하다.</li>
+<li><strong>세션 설정을 고정한다.</strong> 병렬 쿼리와 JIT을 끄지 않으면 실행마다 플랜이 달라진다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">cur.execute(<span class="t-st">"SET max_parallel_workers_per_gather = 0"</span>)
+cur.execute(<span class="t-st">"SET jit = off"</span>)
+cur.execute(<span class="t-st">"SET statement_timeout = '120s'"</span>)</code></pre></div>
+<h2 id="6-결과를-요약-통계로">6. 결과를 요약 통계로</h2>
+<p>원자료 175행을 그대로 보면 판단이 어렵다. 단계·쿼리별 중앙값으로 접는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">import</span> statistics
+
+summary = []
+<span class="t-kw">for</span> stage, desc <span class="t-kw">in</span> STAGES:
+    <span class="t-kw">for</span> qid <span class="t-kw">in</span> QUERIES:
+        sub = [r <span class="t-kw">for</span> r <span class="t-kw">in</span> rows <span class="t-kw">if</span> r[<span class="t-st">"stage"</span>] == stage <span class="t-kw">and</span> r[<span class="t-st">"query"</span>] == qid]
+        med = <span class="t-kw">lambda</span> k: statistics.median(r[k] <span class="t-kw">for</span> r <span class="t-kw">in</span> sub)
+        summary.append({
+            <span class="t-st">"stage"</span>: stage, <span class="t-st">"query"</span>: qid,
+            <span class="t-st">"est_rows"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"est_rows"</span>)),
+            <span class="t-st">"actual_rows"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"actual_rows"</span>)),
+            <span class="t-st">"q_error"</span>: round(med(<span class="t-st">"q_error"</span>), <span class="t-num">2</span>),
+            <span class="t-st">"exec_ms"</span>: round(med(<span class="t-st">"exec_ms"</span>), <span class="t-num">2</span>),
+            <span class="t-st">"buffers_hit"</span>: <span class="t-kw">int</span>(med(<span class="t-st">"buffers_hit"</span>)),
+        })</code></pre></div>
+<p>중앙값을 쓰는 이유는 이 환경의 I/O 변동이 크기 때문이다. 평균은 한 번의 콜드 실행에 끌려간다.</p>
+<h2 id="7-강제-플랜-비교도-자동으로">7. 강제 플랜 비교도 자동으로</h2>
+<p><code>enable_*</code> 를 껐다 켜는 것도 같은 루프에 넣을 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">for</span> mode, settings <span class="t-kw">in</span> (
+    (<span class="t-st">"nestloop_forced"</span>, [<span class="t-st">"SET enable_hashjoin = off"</span>, <span class="t-st">"SET enable_mergejoin = off"</span>]),
+    (<span class="t-st">"hash_forced"</span>,     [<span class="t-st">"SET enable_nestloop = off"</span>]),
+):
+    <span class="t-kw">for</span> stmt <span class="t-kw">in</span> settings:
+        cur.execute(stmt)
+    explain(cur, sql)                      <span class="t-cm"># 워밍업</span>
+    runs = [summarize_plan(explain(cur, sql)) <span class="t-kw">for</span> _ <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">2</span>)]
+    <span class="t-kw">for</span> stmt <span class="t-kw">in</span> (<span class="t-st">"SET enable_hashjoin = on"</span>, <span class="t-st">"SET enable_mergejoin = on"</span>,
+                 <span class="t-st">"SET enable_nestloop = on"</span>):
+        cur.execute(stmt)
+    forced.append({<span class="t-st">"query"</span>: qid, <span class="t-st">"mode"</span>: mode, <span class="t-st">"exec_ms"</span>: statistics.median(r[<span class="t-st">"exec_ms"</span>] <span class="t-kw">for</span> r <span class="t-kw">in</span> runs)})</code></pre></div>
+<p>이렇게 만든 <code>forced_plans.csv</code> 가 이 랩의 핵심 증거다. "옵티마이저가 고른 플랜"과 "실제로 더 빠른 플랜"을 같은 조건에서 비교한 표다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>query</th>
+<th>mode</th>
+<th>plan</th>
+<th>exec_ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1</td>
+<td>nestloop_forced</td>
+<td>Nested Loop</td>
+<td>97.66</td>
+</tr>
+<tr>
+<td>q1</td>
+<td>hash_forced</td>
+<td>Hash Join</td>
+<td>475.53</td>
+</tr>
+<tr>
+<td>q6</td>
+<td>nestloop_forced</td>
+<td>Nested Loop</td>
+<td>73.47</td>
+</tr>
+<tr>
+<td>q6</td>
+<td>hash_forced</td>
+<td>Hash Join</td>
+<td>497.63</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="8-이-도구를-운영에-붙인다면">8. 이 도구를 운영에 붙인다면</h2>
+<p>그대로는 위험하다. <code>EXPLAIN ANALYZE</code> 는 <strong>쿼리를 실제로 실행</strong>한다. 운영에서 무거운 쿼리에 걸면 그 자체가 장애다.</p>
+<p>운영에 붙일 때의 안전장치:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> statement_timeout = <span class="t-st">'5s'</span>;        <span class="t-cm">-- 반드시</span>
+<span class="t-kw">SET</span> transaction_read_only = <span class="t-kw">on</span>;      <span class="t-cm">-- 쓰기 쿼리 차단</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;쿼리&gt;;   <span class="t-cm">-- ANALYZE 없이 계획만 볼 땐 빼기</span></code></pre></div>
+<p>읽기 전용 복제본에서 돌리는 것이 가장 안전하다. 또는 <code>EXPLAIN</code>(ANALYZE 없이)만으로 추정치를 수집하고, 실제 행 수는 <code>pg_stat_statements</code> 의 <code>rows</code> 로 대체할 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> query, calls, <span class="t-kw">rows</span> / calls <span class="t-kw">AS</span> avg_rows, mean_exec_time
+  <span class="t-kw">FROM</span> pg_stat_statements <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>이 랩의 스크립트는 <code>results/2026-12-11/cardinality/</code> 에 원자료를 그대로 남긴다. 남의 환경에서 같은 숫자가 안 나와도 <strong>비율과 방향은 재현된다</strong>는 것이 이 저장소의 주장이다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 07 · EXPLAIN ANALYZE BUFFERS</strong><br />
+실측: Hash Join hit 39,920 / read 2,830 → 42,750장 · <strong>475.5ms</strong> / Nested Loop hit 98,333 / read 0 → <strong>97.7ms</strong><br />
+결과 행 수는 동일(57,871) · shared_buffers 768MB · jit off</p>
+</blockquote>
+<hr />
+<h2 id="1-buffers가-세는-것">1. BUFFERS가 세는 것</h2>
+<p><code>EXPLAIN (ANALYZE, BUFFERS)</code> 의 마지막 줄은 이렇게 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Buffer usage: shared hit=98333</code></pre></div>
+<ul>
+<li><strong>shared hit</strong> — shared_buffers 안에서 찾은 페이지 수</li>
+<li><strong>shared read</strong> — shared_buffers에 없어서 OS에서 읽어 온 페이지 수</li>
+<li><strong>shared dirtied / written</strong> — 변경된 페이지</li>
+<li><strong>temp read / written</strong> — 임시 파일(정렬·해시 배치)이 디스크로 내려간 페이지</li>
+</ul>
+<p>중요한 것은 이 숫자가 <strong>페이지 단위</strong>라는 점이다. 행이 아니다. 8KB 페이지 하나에 수십~수백 행이 들어간다. 그래서 "버퍼 10만 장"은 "행 10만 개"가 아니다.</p>
+<h2 id="2-두-플랜의-버퍼를-해부하면">2. 두 플랜의 버퍼를 해부하면</h2>
+<p><strong>Nested Loop — 98,333장</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Seq Scan on orders        hit 5,712        (58MB 테이블 전체 = 7,300여 장 중 캐시된 것)
+ Index Scan on order_items hit 92,621       (11,585회 × 약 8장: 인덱스 3~4장 + 힙 4~5장)</code></pre></div>
+<p><strong>Hash Join — 42,750장</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Seq Scan on orders        hit 5,712
+ Seq Scan on order_items   hit 34,160 + read 2,830    (388MB = 48,000여 장 중 일부)
+ Hash                      (메모리, 버퍼 카운트 없음)</code></pre></div>
+<p>여기서 두 가지가 보인다.</p>
+<ol>
+<li><strong>Nested Loop는 같은 페이지를 반복해서 만진다.</strong> 92,621장 중 상당수가 중복이다. 한 주문의 5개 항목이 이웃 페이지에 있으므로, 11,585번의 접근이 5만~9만 장의 접근으로 늘어난다.</li>
+<li><strong>Hash Join은 각 페이지를 한 번씩만 만진다.</strong> 300만 행을 순차로 훑으므로 페이지 재사용이 완벽하다. 그래서 장 수가 적다.</li>
+</ol>
+<p><strong>장 수가 적다 ≠ 일이 적다.</strong> 해시는 3MB의 데이터를 <strong>한 번에 다 처리</strong>한다. NL은 필요한 1.9%(57,871행)만 처리한다. 페이지 수는 많지만 처리하는 데이터 양이 1/50이다.</p>
+<h2 id="3-시간은-어디서-나오나">3. 시간은 어디서 나오나</h2>
+<p>같은 8KB 페이지를 만져도 비용이 다르다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>작업</th>
+<th>대략 비용</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>shared_buffers hit</td>
+<td>~100ns</td>
+<td>메모리 접근</td>
+</tr>
+<tr>
+<td>OS page cache hit</td>
+<td>~1µs</td>
+<td>커널 경유</td>
+</tr>
+<tr>
+<td>디스크 read (SSD)</td>
+<td>~100µs</td>
+<td>I/O 대기</td>
+</tr>
+<tr>
+<td>디스크 read (스피닝)</td>
+<td>~8ms</td>
+<td>seek + 회전</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 환경(컨테이너, 네트워크 스토리지)에서는 디스크 read가 특히 느렸다. 그래서 <strong>read 1장이 hit 1,000장보다 비쌀 수 있다.</strong> Hash Join이 read 2,830장을 했고, 그게 475ms 중 상당 부분을 차지했다.</p>
+<p>반대로 Nested Loop는 read 0 — 전부 캐시에서 끝났다. 98,333장을 만졌지만 모두 메모리 접근이라 97.7ms였다.</p>
+<h2 id="4-그래서-무엇을-봐야-하나">4. 그래서 무엇을 봐야 하나</h2>
+<p><code>EXPLAIN ANALYZE</code> 를 볼 때 순서를 이렇게 잡는 것이 실용적이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1) actual rows vs rows (추정)      → 추정이 맞나
+2) loops                            → 반복 횟수가 예상과 같은가
+3) Rows Removed by Filter           → 필터가 얼마나 버리는가
+4) Buffer usage read vs hit         → 디스크를 읽었나
+5) Execution Time                   → 결론</code></pre></div>
+<p>특히 <strong><code>loops</code></strong> 를 놓치면 안 된다. 이 랩의 기본 플랜에서 <code>Index Scan ... loops=11585</code> 는 "이 노드가 11,585번 실행됐다"는 뜻이다. 노드 하나의 <code>actual rows=5</code> 만 보면 "5행"이라고 착각하지만, 실제로는 5 × 11,585 = 57,925행이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Index Scan using ... on order_items  (actual time=0.006..0.006 rows=5 loops=11585)</code></pre></div>
+<p><code>actual time</code> 도 loops 단위다. <code>0.006ms × 11,585 = 69.5ms</code> 가 이 노드의 총 시간이다. 이 곱셈을 안 하면 "인덱스 스캔이 0.006ms로 빠르네"라는 잘못된 결론이 나온다.</p>
+<h2 id="5-워밍업이-측정을-망친다">5. 워밍업이 측정을 망친다</h2>
+<p>이 실험에서 초기에 큰 혼란이 있었다. 같은 쿼리의 실행 시간이 실행마다 2~10배씩 달라졌다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1회차: 12,930ms   ← 콜드 캐시(디스크에서 388MB 읽음)
+2회차:    958ms   ← OS page cache 에 올라옴
+3회차:    120ms   ← shared_buffers 에 올라옴</code></pre></div>
+<p>세 번째부터가 실제 운영에서 대부분의 시간에 해당한다(운영 DB는 워밍되어 있다). 그래서 측정 프로토콜을 이렇게 고정했다.</p>
+<ul>
+<li>단계마다 <strong>워밍업 1회는 버린다</strong></li>
+<li>그 뒤 <strong>5회 중앙값</strong>을 쓴다</li>
+<li>캐시 상태를 바꾸지 않기 위해 단계 사이에 다른 작업을 하지 않는다</li>
+</ul>
+<p>이 프로토콜 없이 잰 숫자는 재현되지 않는다. README에 적어 둔 이유다.</p>
+<h2 id="6-buffers로-알-수-없는-것">6. BUFFERS로 알 수 없는 것</h2>
+<p>BUFFERS는 강력하지만 만능이 아니다.</p>
+<ul>
+<li><strong>CPU 시간</strong>은 안 나온다. 해시 함수 계산, 정렬 비교, 표현식 평가는 버퍼에 안 잡힌다.</li>
+<li><strong>OS page cache</strong> 는 <code>hit</code> 도 <code>read</code> 도 아니다. <code>read</code> 는 shared_buffers에 없어서 <strong>OS에서 가져온</strong> 것이고, 그게 디스크였는지는 모른다.</li>
+<li><strong>병렬 워커</strong>의 버퍼는 합산되지만 워커별 분해는 <code>EXPLAIN (ANALYZE, BUFFERS, VERBOSE)</code> 로도 제한적이다.</li>
+<li><strong>I/O 대기 시간</strong>은 노드별로 나오지 않는다. <code>pg_stat_statements</code> 의 <code>shared_blks_read</code>, <code>temp_blks_written</code> 과 함께 봐야 한다.</li>
+</ul>
+<p>그래서 실무에서는 두 층을 같이 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 실행 계획 수준</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON) &lt;쿼리&gt;;
+
+<span class="t-cm">-- 누적 수준</span>
+<span class="t-kw">SELECT</span> query, calls, mean_exec_time,
+       shared_blks_hit, shared_blks_read,
+       temp_blks_written, wal_bytes
+  <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<h2 id="7-이-글의-결론">7. 이 글의 결론</h2>
+<ul>
+<li><strong>버퍼 수는 "몇 장을 만졌는가"이고, 시간은 "그 장을 만지는 데 얼마가 들었는가"다.</strong> 둘은 비례하지 않는다.</li>
+<li>캐시에 있는 페이지를 10만 번 만지는 것보다 디스크에서 3,000장을 읽는 것이 더 비쌀 수 있다.</li>
+<li>그래서 플랜 비교는 <strong>hit/read를 나눠서</strong> 보고, 가능하면 <strong>강제 플랜 비교</strong>로 두 알고리즘의 실제 비용을 재야 한다.</li>
+<li><code>loops</code> 를 곱하지 않으면 노드별 시간을 오해한다.</li>
+</ul>
+<p>다음 글은 이 이야기의 마지막 조각이다. 비용 모델의 상수(<code>random_page_cost</code>, <code>effective_cache_size</code>)를 실제 I/O 특성에 맞추면 플랜이 어떻게 돌아오는지, 그리고 그 조정을 <strong>어떤 조건에서만</strong> 해야 하는지 실측으로 정리한다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-dependencies/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-dependencies/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 04 · 확장 통계(dependencies)</strong><br />
+전후: q1 추정 <strong>68 → 11,340</strong> (실제 11,585) · q-error <strong>170.4 → 1.02</strong> · 플랜 Nested Loop → <strong>Hash Join</strong> · 실행 <strong>137.7ms → 573.5ms</strong><br />
+ANALYZE: 2.6s 추가 · <code>pg_statistic</code> 189kB 유지 (확장 통계는 별도 카탈로그)<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-확장-통계가-배우는-것">1. 확장 통계가 배우는 것</h2>
+<p><code>CREATE STATISTICS</code> 는 컬럼 하나가 아니라 <strong>컬럼 묶음</strong>에 대한 통계를 만든다. 종류가 세 가지다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>배우는 것</th>
+<th>쓰이는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dependencies</code></td>
+<td>컬럼 간 함수 종속 강도</td>
+<td><code>WHERE a=? AND b=?</code> 선택도</td>
+</tr>
+<tr>
+<td><code>ndistinct</code></td>
+<td>묶음의 서로 다른 값 조합 수</td>
+<td><code>GROUP BY a,b</code> 행 수 추정</td>
+</tr>
+<tr>
+<td><code>mcv</code></td>
+<td>묶음의 자주 나오는 조합</td>
+<td>조합 조건의 선택도</td>
+</tr>
+</tbody>
+</table></div>
+<p>먼저 <code>dependencies</code> 하나만 켰다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> STATISTICS orders_geo_dep (dependencies)
+    <span class="t-kw">ON</span> region_id, city_id, district_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<h2 id="2-무엇을-배웠나">2. 무엇을 배웠나</h2>
+<p><code>pg_stats_ext</code> 를 열어 보면 종속 강도가 숫자로 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> statistics_name, attnames, n_distinct, dependencies
+  <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">statistics_name | attnames                          | dependencies
+----------------+-----------------------------------+-------------------------------------------
+orders_geo_dep  | {region_id,city_id,district_id}   | {"2 =&gt; 1": 1.000000, "3 =&gt; 1": 1.000000,
+                                                        "3 =&gt; 2": 1.000000, ...}</code></pre></div>
+<p><code>"3 =&gt; 1": 1.0</code> 은 "district_id를 알면 region_id가 완전히 결정된다"는 뜻이다. 1.0은 완전 함수 종속이다. 세 컬럼이 계층이므로 세 쌍 모두 1.0이 나왔다.</p>
+<p>옵티마이저는 이 값을 선택도 계산에 넣는다. 두 컬럼의 선택도를 곱하는 대신, 종속이 있으면 <strong>더 선택적인 쪽만</strong> 적용한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">기존:   n × s(region) × s(city) × s(district) = 68
+종속:   n × max(s(region), s(city), s(district)) ≈ n × s(city) = 11,340</code></pre></div>
+<p>실제 11,585와 2% 차이다. <strong>곱셈을 덧셈(최댓값)으로 바꾼 것</strong>이 전부인데 결과가 170배 달라졌다.</p>
+<h2 id="3-결과--추정은-끝났다">3. 결과 — 추정은 끝났다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>기본</th>
+<th>+dependencies</th>
+<th>개선</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68 / 11,585 (×170)</td>
+<td>11,340 / 11,585 (<strong>×1.02</strong>)</td>
+<td>167배</td>
+</tr>
+<tr>
+<td>q2 3중 count</td>
+<td>68 / 11,585 (×170)</td>
+<td>11,340 / 11,585 (×1.02)</td>
+<td>167배</td>
+</tr>
+<tr>
+<td>q3 2중 count</td>
+<td>3,690 / 26,071 (×7.1)</td>
+<td>25,810 / 26,071 (×1.01)</td>
+<td>7배</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 조인</td>
+<td>8 / 5,075 (×634)</td>
+<td>5,200 / 5,075 (×1.02)</td>
+<td>620배</td>
+</tr>
+</tbody>
+</table></div>
+<p>정확도만 보면 완벽하다. 6개 쿼리 중 4개가 1~2% 안으로 들어왔다. 여기서 실험을 멈추고 "확장 통계를 쓰세요"라고 결론 내리기 쉽다.</p>
+<h2 id="4-그런데-실행-시간이-42배가-됐다">4. 그런데 실행 시간이 4.2배가 됐다</h2>
+<p>같은 실행계획을 다시 뽑았다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">-- +dependencies
+ Hash Join  (cost=16212.30..40623.55 rows=56700 width=52)
+            (actual time=26.104..571.882 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (cost=0.00..16212.00 rows=11340 width=22)
+                           (actual time=0.010..26.011 rows=11585 loops=1)
+   -&gt;  Hash  (cost=... rows=3000000)
+         -&gt;  Seq Scan on order_items  (actual time=0.008..191.442 rows=3000000 loops=1)
+ Planning Time: 0.398 ms
+ Execution Time: 573.5 ms</code></pre></div>
+<p>플랜이 Nested Loop에서 Hash Join으로 바뀌었다. 추정이 "11,340행이면 해시를 만드는 게 싸다"고 판단한 것이다. 그런데 실제로는 <strong>137.7ms → 573.5ms</strong> 로 느려졌다.</p>
+<p>이상한 일인가? 아니다. 추정이 맞아도 비용 모델이 틀리면 이런 일이 생긴다. 확인해 보자.</p>
+<h2 id="5-강제-비교--알고리즘만-바꾸면">5. 강제 비교 — 알고리즘만 바꾸면</h2>
+<p>같은 통계, 같은 데이터, 같은 캐시 상태에서 조인 알고리즘만 강제로 고정했다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> enable_hashjoin = off; <span class="t-kw">SET</span> enable_mergejoin = off;   <span class="t-cm">-- Nested Loop 강제</span>
+<span class="t-kw">SELECT</span> ... ;
+<span class="t-kw">SET</span> enable_hashjoin = <span class="t-kw">on</span>; <span class="t-kw">SET</span> enable_mergejoin = <span class="t-kw">on</span>;
+<span class="t-kw">SET</span> enable_nestloop = off;                                <span class="t-cm">-- Hash Join 강제</span>
+<span class="t-kw">SELECT</span> ... ;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조인 방식</th>
+<th>buffer hit</th>
+<th>buffer read</th>
+<th>실행(ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Nested Loop</strong></td>
+<td>98,333</td>
+<td>0</td>
+<td><strong>97.7</strong></td>
+</tr>
+<tr>
+<td><strong>Hash Join</strong></td>
+<td>39,920</td>
+<td>2,830</td>
+<td><strong>475.5</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 결과(57,871행)를 내는 두 방법의 차이가 <strong>4.9배</strong>다. Hash Join은 버퍼를 4분의 1도 안 쓰는데 4.9배 느리다. 이유는 단순하다.</p>
+<ul>
+<li>Hash Join은 <strong>300만 행을 순차로 다 읽는다.</strong> 3MB 버퍼에 들어가는 데이터를 매번 처음부터 훑는다.</li>
+<li>Nested Loop는 <strong>11,585번 인덱스를 찌른다.</strong> 각 찌르기가 5행씩만 가져오고, 필요한 5만 7천 행만 만진다.</li>
+</ul>
+<p>이 워크로드에서 "필요한 행"은 전체의 1.9%다. 1.9%를 얻기 위해 100%를 읽는 것이 해시 조인이다. <strong>선택도가 낮은 쿼리에서 해시 조인은 원래 손해다.</strong></p>
+<h2 id="6-그럼-옵티마이저는-왜-해시를-골랐나">6. 그럼 옵티마이저는 왜 해시를 골랐나</h2>
+<p>비용 모델을 보면 답이 나온다. PostgreSQL의 기본 상수는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">seq_page_cost     = 1.0     (순차 페이지 1장)
+random_page_cost  = 4.0     (랜덤 페이지 1장 = 순차 4장)</code></pre></div>
+<p>디스크 시대의 값이다. 이 가정에서 Nested Loop의 비용은 이렇게 계산된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 비용 ≈ outer 행 수 × (인덱스 스캔 비용 + inner 행 수 × random_page_cost)
+       ≈ 11,340 × (2.0 + 5 × 4.0)  ≈  249,000
+Hash 비용 ≈ orders 스캔 16,212 + items 스캔 36,000 + 해시 1회 ≈ 52,000</code></pre></div>
+<p>해시가 5배 싸다. 그런데 <strong>실제로는 인덱스 페이지가 shared_buffers에 있었다</strong>(buffer read = 0). 랜덤 읽기 비용이 4가 아니라 1에 가까웠다면 계산이 뒤집힌다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 비용 ≈ 11,340 × (2.0 + 5 × 1.0) ≈ 79,000   → 여전히 해시보다 비싸지만
+실제로는 outer 11,585 × 5행 = 57,871행만 만지므로 훨씬 싸다</code></pre></div>
+<p>비용 모델의 문제는 두 가지다.</p>
+<ol>
+<li><strong>랜덤 읽기 가격이 캐시를 모른다.</strong> <code>random_page_cost</code> 는 디스크 기준 고정값이다.</li>
+<li><strong>상관관계를 모른다.</strong> 인덱스 스캔이 가져오는 5행이 같은 페이지에 있을 확률(클러스터링)을 <code>correlation</code> 으로 일부 반영하지만, 조인 루프에서는 거의 무시된다.</li>
+</ol>
+<h2 id="7-이-실험의-결론">7. 이 실험의 결론</h2>
+<p>정리하면 세 문장이다.</p>
+<ul>
+<li><strong>확장 통계는 추정을 고친다.</strong> 170배 → 1.02. 이건 논쟁의 여지가 없다.</li>
+<li><strong>추정이 맞아도 플랜이 좋아지지는 않는다.</strong> 비용 모델이 틀리면 정확한 추정이 잘못된 선택을 정당화한다.</li>
+<li><strong>그래서 검증은 EXPLAIN ANALYZE BUFFERS로 해야 한다.</strong> 추정치만 보면 "고쳤다"고 착각한다.</li>
+</ul>
+<p>다음 글에서는 이 함정의 반대편을 본다. <code>dependencies</code> 는 <strong>일어날 수 없는 조합</strong>은 오히려 부풀린다. 정답이 0행인 쿼리에 8,032행이라는 추정이 붙는 것을 확인하고, 다변량 MCV가 왜 필요한지 본다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-data-generator/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-data-generator/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>옵티마이저 오차를 재려면 '보기엔 단순한데 실제로는 종속인' 데이터가 필요하다. 20개 지역에 Zipf α=1.0, 지역당 10개 도시에 α=0.9, 도시당 5개 구에 α=0.8을 주고 계층 함수 종속을 강제해 60만 주문·300만 항목을 24초에 만들었다. order_id를 일부러 섞어 물리 순서를 깨뜨린 이유, 512MB 파일 제한에 맞춘 크기 조정, 재현 가능한 시드까지 정리한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 02 · 합성 데이터 설계</strong><br />
+결과: orders <strong>600,000행 58MB</strong> · order_items <strong>3,000,000행 388MB</strong> · 생성 <strong>24.0초</strong> · DB 전체 419MB<br />
+도구: Python 3.12 · psycopg 3.3 (COPY) · <code>generate_series</code> · 시드 20261211<br />
+코드: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab/blob/main/scripts/gen_cardinality_data.py">scripts/gen_cardinality_data.py</a></p>
+</blockquote>
+<hr />
+<h2 id="1-무엇을-재현하려는-데이터인가">1. 무엇을 재현하려는 데이터인가</h2>
+<p>앞 글에서 본 170배 오차는 <strong>함수 종속</strong>에서 나왔다. 그런 데이터를 만들려면 세 가지 조건이 필요하다.</p>
+<ol>
+<li><strong>각 컬럼의 주변 분포는 단순해야 한다.</strong> 그래야 "옵티마이저가 컬럼을 모른다"는 변명이 사라진다. 단일 컬럼 통계는 정확한데 조합에서만 틀려야 한다.</li>
+<li><strong>컬럼 사이는 완전히 종속이어야 한다.</strong> <code>city_id</code> 는 반드시 한 <code>region_id</code> 에 속한다.</li>
+<li><strong>편향이 있어야 한다.</strong> 균등 분포면 선택도가 값마다 같아서 MCV/히스토그램의 차이가 드러나지 않는다.</li>
+</ol>
+<p>여기에 실무 조건을 하나 더 붙였다. <strong>조인 키의 물리 순서를 깨뜨린다.</strong> 실제 운영에서 아이템 테이블의 행 순서가 주문 순서와 같다는 보장은 없다. 이 랜덤성이 Nested Loop의 랜덤 I/O 비용을 드러낸다.</p>
+<h2 id="2-zipf-분포를-고르는-법">2. Zipf 분포를 고르는 법</h2>
+<p>Zipf 분포는 순위 r의 확률을 <code>1/r^α</code> 로 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> zipf_weights(n: <span class="t-kw">int</span>, alpha: <span class="t-kw">float</span>) -&gt; <span class="t-kw">list</span>[<span class="t-kw">float</span>]:
+    raw = [<span class="t-num">1.0</span> / (rank ** alpha) <span class="t-kw">for</span> rank <span class="t-kw">in</span> <span class="t-kw">range</span>(<span class="t-num">1</span>, n + <span class="t-num">1</span>)]
+    total = sum(raw)
+    <span class="t-kw">return</span> [r / total <span class="t-kw">for</span> r <span class="t-kw">in</span> raw]</code></pre></div>
+<p>α를 키우면 상위 값에 더 몰린다. 세 층에 다른 α를 줬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>개수</th>
+<th>α</th>
+<th>1위 점유율</th>
+<th>의도</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>region</td>
+<td>20</td>
+<td>1.0</td>
+<td>27.8%</td>
+<td>단일 컬럼 MCV가 정확히 잡을 만큼 강한 편향</td>
+</tr>
+<tr>
+<td>city (지역 내)</td>
+<td>10</td>
+<td>0.9</td>
+<td>약 32%</td>
+<td>지역 안에서도 편향</td>
+</tr>
+<tr>
+<td>district (도시 내)</td>
+<td>5</td>
+<td>0.8</td>
+<td>약 35%</td>
+<td>도시 안에서도 편향</td>
+</tr>
+</tbody>
+</table></div>
+<p>실제로 나온 지역 분포는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1위 167,013 (27.8%)   2위 83,638 (13.9%)   3위 55,797 (9.3%)
+...
+20위 8,172 (1.36%)</code></pre></div>
+<p>1위와 20위가 20배 차이다. <code>WHERE region_id = 1</code> 은 전체의 27.8%, <code>= 20</code> 은 1.36%다. 같은 컬럼인데 조건 값에 따라 20배 차이가 나고, 이 차이가 뒤에서 <strong>과소추정(x634)</strong> 을 만든다.</p>
+<h2 id="3-계층을-강제하는-방법">3. 계층을 강제하는 방법</h2>
+<p>도시 ID는 지역 ID를 포함하게 만들었다(<code>city_id = region_id * 100 + 순번</code>). 구 ID도 마찬가지(<code>district_id = city_id * 10 + 순번</code>). 이렇게 하면 ID만 봐도 소속을 알 수 있고, 생성 코드도 단순해진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">r = pick(rng, region_w)                      <span class="t-cm"># 지역 추출</span>
+c = pick(rng, city_w[r])                     <span class="t-cm"># 그 지역 안에서 도시 추출</span>
+city_id = r * <span class="t-num">100</span> + c
+d = pick(rng, dist_w_by_city[city_id])       <span class="t-cm"># 그 도시 안에서 구 추출</span>
+district_id = city_id * <span class="t-num">10</span> + d</code></pre></div>
+<p>중요한 디테일 하나. <strong>구 편향은 도시마다 다르게</strong> 줬다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">dist_w_by_city[city_id] = cum(zipf_weights(<span class="t-num">5</span>, rng.uniform(<span class="t-num">0.5</span>, <span class="t-num">1.2</span>)))</code></pre></div>
+<p>모든 도시에 같은 Zipf를 쓰면 "구 = 도시 내 순번"이라는 단순 규칙이 통계에 그대로 드러난다. 도시마다 α를 흔들면 같은 규칙이 있어도 값 분포가 달라져서, MCV가 우연히 맞는 일을 줄인다.</p>
+<h2 id="4-300만-행은-파이썬-루프로-만들지-않는다">4. 300만 행은 파이썬 루프로 만들지 않는다</h2>
+<p>주문 60만 행은 파이썬 루프로 만들었다. 행마다 세 번의 추출과 상태 결정이 필요해서 SQL로 옮기면 오히려 복잡해진다. COPY로 밀어 넣으면 60만 행이 10초 안쪽이다.</p>
+<p>반면 항목 300만 행은 DB 안에서 만들었다. 파이썬 루프로 300만 번 도는 것보다 <code>generate_series</code> 가 훨씬 빠르다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> order_items (item_id, order_id, sku_id, qty, unit_price, payload)
+<span class="t-kw">SELECT</span> i,
+       <span class="t-num">1</span> + floor(random() * <span class="t-num">600000</span>)::bigint,             <span class="t-cm">-- order_id 를 섞는다</span>
+       <span class="t-num">1</span> + floor(random() * <span class="t-num">5000</span>)::int,
+       (ARRAY[<span class="t-num">1</span>,<span class="t-num">1</span>,<span class="t-num">1</span>,<span class="t-num">2</span>,<span class="t-num">3</span>])[<span class="t-num">1</span> + floor(random() * <span class="t-num">5</span>)::int],
+       round(exp(<span class="t-num">9.0</span> + <span class="t-num">0.7</span> * (random() + random() + random() - <span class="t-num">1.5</span>))::numeric, <span class="t-num">2</span>),
+       repeat(<span class="t-st">'x'</span>, <span class="t-num">40</span>)
+  <span class="t-kw">FROM</span> generate_series(<span class="t-num">1</span>, <span class="t-num">3000000</span>) <span class="t-kw">AS</span> g(i);</code></pre></div>
+<p><code>random()</code> 세 개를 더해 빼는 것은 정규분포 근사(중심극한정리)다. <code>random()</code> 하나만 쓰면 가격이 균등분포가 되어 실제와 너무 다르다.</p>
+<h2 id="5-order_id를-섞는-이유">5. order_id를 섞는 이유</h2>
+<p><code>order_id</code> 를 순서대로 넣으면 물리적으로 주문 순서와 같은 페이지에 모인다. 그러면 인덱스 스캔이 순차 I/O가 되어 Nested Loop가 공짜에 가까워진다. 그 상태에서 "Nested Loop가 느리다"고 결론 내리면 틀린 결론이다.</p>
+<p>섞으면 같은 조인이 <strong>랜덤 I/O</strong>가 된다. 실측에서 이 차이는 컸다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조인 방식</th>
+<th>buffer hit</th>
+<th>buffer read</th>
+<th>실행 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nested Loop (랜덤 인덱스)</td>
+<td>98,333</td>
+<td>0</td>
+<td>97.7ms</td>
+</tr>
+<tr>
+<td>Hash Join (순차 스캔)</td>
+<td>39,920</td>
+<td>2,830</td>
+<td>475.5ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>랜덤이어도 Nested Loop가 더 빨랐다는 사실은 뒤에서 다시 다룬다. 여기서 중요한 것은 <strong>물리 순서가 실험 결과를 바꾼다</strong>는 점이다. 재현성을 위해 이 조건을 코드에 박아 두고 README에 적었다.</p>
+<h2 id="6-파일-크기-512mb-제한에-맞추기">6. 파일 크기 512MB 제한에 맞추기</h2>
+<p>이 환경은 프로세스당 파일 크기 제한이 512MB였다(<code>ulimit -f</code>). PostgreSQL은 테이블을 1GB 세그먼트로 나누는데, 그 전에 파일이 512MB에서 멈춘다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">ERROR: could not extend file "base/16384/16411": File too large
+HINT:  Check free disk space.</code></pre></div>
+<p>디스크는 249GB 남아 있었으므로 용량 문제가 아니라 파일 단위 제한이다. 두 가지로 대응했다.</p>
+<ul>
+<li><code>payload</code> 를 80자에서 40자로 줄여 행 폭을 낮췃다.</li>
+<li>주문당 항목 수를 7에서 5로 낮춰 300만 행으로 맞췄다.</li>
+</ul>
+<p>결과적으로 order_items 388MB, orders 58MB, 인덱스 34MB — 모두 제한 안에 들어왔다. 데이터가 작아진 만큼 <code>shared_buffers</code> 768MB에 대부분이 캐시되어 측정이 안정됐다는 부수 효과도 있었다.</p>
+<h2 id="7-재현">7. 재현</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-kw">export</span> PGBIN=/usr/lib/postgresql/16/bin
+<span class="t-kw">export</span> PGDATA=/tmp/db-stats-lab/data PGHOST=/tmp/db-stats-lab PGPORT=15440
+<span class="t-kw">export</span> PGUSER=postgres PGDATABASE=stats_lab
+. scripts/pg.sh &amp;&amp; start_pg
+createdb stats_lab 2&gt;/dev/null || true
+
+python3 scripts/gen_cardinality_data.py --orders 600000 --items-per-order 5
+<span class="t-cm"># 생성 완료: {'orders': 600000, 'order_items': 3000000,</span>
+<span class="t-cm">#             'orders_size': '58 MB', 'items_size': '354 MB',</span>
+<span class="t-cm">#             'seconds': 24.0, 'seed': 20261211}</span></code></pre></div>
+<p>시드가 고정돼 있어 같은 명령은 같은 데이터를 만든다. 다만 항목 테이블은 <code>setseed()</code> 로 별도 고정했다. 두 난수원이 섞이면 재현이 깨지기 때문이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> setseed(<span class="t-num">0.20261211</span>);</code></pre></div>
+<h2 id="8-이-데이터로-무엇을-할-수-있나">8. 이 데이터로 무엇을 할 수 있나</h2>
+<p>만들어 놓고 나면 실험은 세 갈래로 갈린다.</p>
+<ul>
+<li><strong>통계 실험</strong> — 확장 통계를 켜고 끄며 q-error가 어떻게 변하는지 (03~05편)</li>
+<li><strong>플랜 실험</strong> — 같은 데이터에서 조인 알고리즘만 바꿔 시간·버퍼 비교 (06~08편)</li>
+<li><strong>자동화</strong> — EXPLAIN JSON을 파싱해 지표로 만드는 도구 (09편)</li>
+</ul>
+<p>한 가지 아쉬운 점은, 이 데이터가 <strong>완전 종속</strong>이라는 것이다. 실제 운영 데이터는 부분 상관이다. 고객의 지역과 결제수단처럼 약하게 상관된 컬럼은 함수 종속 통계로는 잡히지 않는다. 그 경계는 05편에서 다변량 MCV를 볼 때 다시 이야기한다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 08 · 비용 상수</strong><br />
+실측: 통계 동일(확장 통계 적용) · <code>random_page_cost</code> 4.0 → Hash Join 573.5ms · 1.1 → Nested Loop <strong>103.6ms</strong><br />
+기본 통계에서의 Nested Loop 137.7ms보다도 빠르다(추정이 정확해져 계획 수립이 안정됨)<br />
+코드: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-상수-하나가-플랜을-뒤집는다">1. 상수 하나가 플랜을 뒤집는다</h2>
+<p>앞 글까지의 상황을 요약하면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>추정</th>
+<th>플랜</th>
+<th>실행</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0 기본 통계</td>
+<td>68</td>
+<td>Nested Loop</td>
+<td>137.7ms</td>
+</tr>
+<tr>
+<td>S2 + dependencies</td>
+<td>11,340</td>
+<td>Hash Join</td>
+<td>573.5ms</td>
+</tr>
+<tr>
+<td><strong>S4 + random_page_cost 1.1</strong></td>
+<td>11,568</td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>103.6ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>S4는 통계를 더 건드리지 않았다. 세션에서 상수 하나만 바꿨다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;</code></pre></div>
+<p>그러자 옵티마이저가 "이제 Nested Loop가 싸다"고 판단하고 돌아왔다. 추정은 그대로 11,568행인데, <strong>비용 계산의 단가가 바뀌었기 때문</strong>이다.</p>
+<h2 id="2-random_page_cost가-뜻하는-것">2. random_page_cost가 뜻하는 것</h2>
+<p>이 상수는 "랜덤 페이지 1장을 읽는 비용 ÷ 순차 페이지 1장을 읽는 비용"이다. <code>seq_page_cost=1.0</code> 이므로 4.0은 "랜덤이 순차의 4배"라는 뜻이다.</p>
+<p>고전적 근거는 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>저장매체</th>
+<th>seek</th>
+<th>순차 전송</th>
+<th>비율</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7200rpm HDD</td>
+<td>~8ms</td>
+<td>~150MB/s (8KB=0.05ms)</td>
+<td><strong>~150배</strong></td>
+</tr>
+<tr>
+<td>SATA SSD</td>
+<td>~0.1ms</td>
+<td>~500MB/s</td>
+<td>~6배</td>
+</tr>
+<tr>
+<td>NVMe SSD</td>
+<td>~0.02ms</td>
+<td>~3GB/s</td>
+<td>~1.5배</td>
+</tr>
+<tr>
+<td><strong>shared_buffers 적중</strong></td>
+<td>0</td>
+<td>0</td>
+<td><strong>1.0</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>디스크 기준으로는 4.0도 오히려 관대하다. 그런데 <strong>캐시 적중</strong>이면 랜덤과 순차의 차이가 거의 없다. PostgreSQL의 기본값 4.0은 "대부분 디스크에서 읽는다"는 가정이고, 요즘처럼 메모리가 큰 환경에서는 과대평가다.</p>
+<h2 id="3-이-환경의-실제-값">3. 이 환경의 실제 값</h2>
+<p>이 실험에서 인덱스 스캔은 <strong>read 0, hit 98,333</strong> 이었다. 디스크를 한 번도 안 읽었다. 그래서 랜덤 접근의 실질 비용은 1.0에 가깝다.</p>
+<p>1.1로 잡은 이유는 관례다. PostgreSQL 커뮤니티에서 SSD·캐시 환경에 흔히 권하는 값이 1.1~2.0이고, 1.1은 "랜덤이 순차보다 아주 약간 비싸다"는 뜻이다. 1.0으로 두면 옵티마이저가 랜덤 접근을 완전히 공짜로 보아 지나치게 공격적인 인덱스 플랜을 고를 수 있다.</p>
+<h2 id="4-바꾸면-무엇이-달라지나">4. 바꾸면 무엇이 달라지나</h2>
+<p>같은 데이터에서 상수만 바꿔 가며 같은 쿼리를 재 봤다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>random_page_cost</th>
+<th>q1 플랜</th>
+<th>실행</th>
+<th>q6 플랜</th>
+<th>실행</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4.0</td>
+<td>Hash Join</td>
+<td>573.5ms</td>
+<td>Hash Join</td>
+<td>456.9ms</td>
+</tr>
+<tr>
+<td><strong>1.1</strong></td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>103.6ms</strong></td>
+<td><strong>Nested Loop</strong></td>
+<td><strong>69.0ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>q6(희귀 조건)은 6.6배 차이다. 상수 하나로 이 정도가 갈린다.</p>
+<h2 id="5-effective_cache_size도-같이-본다">5. effective_cache_size도 같이 본다</h2>
+<p><code>random_page_cost</code> 만큼 중요한 상수가 <code>effective_cache_size</code> 다. 이 값은 "OS page cache까지 합쳐 얼마나 캐시가 있는가"를 옵티마이저에게 알려 준다. 직접적으로 메모리를 쓰지는 않고, <strong>인덱스 스캔이 캐시에서 몇 % 맞을지</strong>를 추정하는 데 쓰인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW effective_cache_size;   <span class="t-cm">-- 기본 4GB</span></code></pre></div>
+<p>기본값 4GB는 요즘 서버에서 대체로 타당하다. 문제는 <strong>작은 컨테이너</strong>다. DB 컨테이너에 메모리 2GB를 주고 <code>effective_cache_size</code> 를 4GB로 두면, 옵티마이저는 "캐시가 넉넉하다"고 믿고 큰 인덱스 스캔을 고른다.</p>
+<p>이 랩에서는 이 값을 건드리지 않았다. <code>random_page_cost</code> 하나로도 플랜이 원하는 방향으로 돌아왔고, 두 상수를 동시에 바꾸면 원인을 분리할 수 없기 때문이다. <strong>한 번에 하나만 바꾸는 것이 진단의 기본</strong>이다.</p>
+<h2 id="6-상수를-바꾸는-것이-위험한-이유">6. 상수를 바꾸는 것이 위험한 이유</h2>
+<p><code>random_page_cost</code> 를 낮추면 <strong>모든 쿼리</strong>의 플랜이 바뀐다. 좋아지는 것도 있고 나빠지는 것도 있다.</p>
+<ul>
+<li>좋아지는 것: 선택도 낮은 인덱스 스캔, 소량 조회, Nested Loop</li>
+<li>나빠지는 것: 넓은 범위 스캔(인덱스로 읽으면 랜덤이 많아짐), 대량 정렬, 배치 집계</li>
+</ul>
+<p>그래서 실무에서는 이렇게 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 세션에서만 시험한다</span>
+<span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;문제 쿼리&gt;;
+RESET random_page_cost;
+
+<span class="t-cm">-- 2) 영향 범위를 본다: pg_stat_statements 상위 쿼리 20개에 대해</span>
+<span class="t-cm">--    바꾸기 전/후 플랜을 비교한다</span>
+
+<span class="t-cm">-- 3) 전역 변경은 새벽에, 되돌릴 값을 남기고</span>
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> random_page_cost = <span class="t-num">1.1</span>;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<p>되돌리는 방법도 준비해야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> SYSTEM RESET random_page_cost;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<h2 id="7-상수-대신-다른-해법">7. 상수 대신 다른 해법</h2>
+<p>상수를 건드리지 않고 같은 효과를 내는 방법도 있다.</p>
+<p><strong>(1) 인덱스를 더 좋게 만든다.</strong> 이 랩에서 조인 키 인덱스에 필요한 컬럼까지 넣으면(커버링) 힙 접근이 줄어든다. 다만 실측해 보니 이 데이터에서는 커버링 인덱스가 플랜을 바꾸지 못했다(인덱스만 커지고 이득 없음). <strong>모든 튜닝이 효과 있는 것은 아니다.</strong></p>
+<p><strong>(2) 쿼리를 바꾼다.</strong> 조인 순서를 고정하거나(<code>JOIN ... ON</code> 순서), 서브쿼리로 분리해 중간 결과를 작게 만든다.</p>
+<p><strong>(3) 통계를 더 정확히 만든다.</strong> 추정이 맞으면 상수가 조금 틀려도 플랜이 덜 흔들린다. S4에서 103.6ms가 S0의 137.7ms보다 빨랐던 이유가 이것이다.</p>
+<p><strong>(4) 플랜을 고정한다.</strong> <code>pg_hint_plan</code> 확장이나 <code>plan_cache_mode</code> 로 특정 플랜을 유지할 수 있다. 다만 데이터가 변하면 고정된 플랜이 독이 된다.</p>
+<h2 id="8-순서-정리--실무-체크리스트">8. 순서 정리 — 실무 체크리스트</h2>
+<p>플랜이 이상할 때 이 순서로 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1. 추정이 맞는가?         → EXPLAIN ANALYZE 의 rows vs actual rows
+2. 확장 통계가 필요한가?   → 자주 함께 쓰는 컬럼에 CREATE STATISTICS
+3. 두 플랜의 실제 비용은?  → enable_hashjoin/enable_nestloop 강제 비교
+4. 상수가 현실과 맞나?     → buffer read/hit 비율, 저장매체 종류
+5. 상수를 바꾸면 부작용은? → 상위 쿼리 20개 플랜 비교, 세션에서 먼저
+6. 되돌릴 준비가 됐나?     → ALTER SYSTEM RESET, 변경 이력 기록</code></pre></div>
+<p>이 랩의 가장 중요한 교훈은 4번이다. <strong>추정을 고치는 것(S2)과 플랜을 좋게 만드는 것(S4)은 다른 일이고, 후자는 비용 모델을 현실에 맞출 때 일어난다.</strong></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 01 · PostgreSQL 16.2 · 카디널리티 추정 / q-error</strong><br />
+환경: PostgreSQL 16.2 · shared_buffers 768MB · work_mem 16MB · shared_buffers 기준 캐시 적중 · 병렬 쿼리 끔(jit off) · 5회 중앙값<br />
+데이터: orders <strong>600,000행</strong>(58MB) · order_items <strong>3,000,000행</strong>(388MB, 주문당 5건) — Zipf 편향 + region→city→district 함수 종속<br />
+읽은 것: <code>EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)</code>, <code>pg_stats</code>, 옵티마이저의 선택도 추정 규칙<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">github.com/jjm14ggd-max/db-stats-anomaly-lab</a> (MIT)<br />
+결론부터: <strong>세 조건의 선택도를 곱하면 68행, 실제는 11,585행. 이 170배가 이후 모든 이야기의 출발점이다.</strong></p>
+</blockquote>
+<hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" id="stats-gap" role="img" aria-labelledby="stats-gap-t stats-gap-d">
+<title id="stats-gap-t">독립 가정이 만드는 170배의 틈</title>
+<desc id="stats-gap-d">region·city·district 세 조건의 선택도를 곱하면 68행, 실제는 11,585행. 함수 종속 때문에 곱셈이 성립하지 않는다.</desc>
+<style>
+  #stats-gap text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-gap .tx{fill:var(--text,#16202b)} #stats-gap .ts{fill:var(--text-soft,#4a5768)} #stats-gap .tm{fill:var(--muted,#7b8898)}
+  #stats-gap .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-gap .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #stats-gap .acc{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #stats-gap .warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.4}
+  #stats-gap .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #stats-gap .st-acc{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #stats-gap .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.6}
+  #stats-gap .t10{font-size:10px} #stats-gap .t11{font-size:11px} #stats-gap .t12{font-size:12px}
+  #stats-gap .t13{font-size:13px;font-weight:650} #stats-gap .big{font-size:22px;font-weight:700}
+</style>
+<defs>
+  <marker id="sg-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent,#0d8b7c)"/></marker>
+  <marker id="sg-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--warn,#b45309)"/></marker>
+</defs>
+
+<rect class="panel" x="16" y="14" width="728" height="292" rx="12"/>
+<text class="tx t13" x="36" y="42">같은 WHERE 절, 두 개의 답</text>
+<text class="ts t11" x="36" y="62">region_id = 2 AND city_id = 201 AND district_id = 2011</text>
+
+<!-- 왼쪽: 독립 가정 -->
+<text class="tm t11" x="36" y="92">옵티마이저의 계산 (독립 가정)</text>
+<rect class="soft" x="36" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="54" y="128">s(region)  0.16  ×  s(city)  0.32  ×  s(district) 0.13</text>
+<text class="ts t11" x="54" y="150">= 0.00667  ×  600,000행</text>
+<text class="tm t10" x="54" y="172">각 컬럼의 주변 분포는 pg_stats 가 정확히 안다</text>
+<text class="tx big" x="54" y="204">68행</text>
+<text class="tm t10" x="180" y="204">— 그래서 Nested Loop 를 골랐다</text>
+
+<!-- 오른쪽: 실제 -->
+<text class="tm t11" x="394" y="92">실제 (함수 종속)</text>
+<rect class="warn" x="394" y="104" width="330" height="120" rx="10"/>
+<text class="ts t11" x="412" y="128">district 2011 은 city 201 안에만,</text>
+<text class="ts t11" x="412" y="146">city 201 은 region 2 안에만 존재한다</text>
+<text class="tm t10" x="412" y="172">세 조건은 곱해지는 독립 사건이 아니다</text>
+<text class="tx big" x="412" y="204">11,585행</text>
+<text class="tm t10" x="548" y="204">— 170배 차이</text>
+
+<line class="st" x1="366" y1="164" x2="394" y2="164" marker-end="url(#sg-acc)"/>
+
+<!-- 아래: 왜 곱이 틀리는가 -->
+<rect class="soft" x="36" y="238" width="688" height="52" rx="10"/>
+<text class="ts t11" x="54" y="258">함수 종속이 있으면 P(city | region) = 1 이 아니라 P(city) / P(region) 이다.</text>
+<text class="ts t11" x="54" y="276">곱셈은 “지역과 도시가 서로 무관하게 뽑힌다”고 가정하지만, 데이터는 그렇게 생기지 않았다.</text>
+</svg></div><figcaption>그림 1. 같은 WHERE 절에 대한 두 개의 답. 왼쪽은 옵티마이저가 pg_stats의 주변 분포를 곱해서 얻은 값이고, 오른쪽은 실제 데이터다.</figcaption></figure>
+<h2 id="1-옵티마이저가-하는-일은-곱셈이다">1. 옵티마이저가 하는 일은 곱셈이다</h2>
+<p><code>WHERE a = 1 AND b = 2</code> 의 결과 행 수를 옵티마이저는 이렇게 계산한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">예상 행 수 = 테이블 행 수 × 선택도(a) × 선택도(b)</code></pre></div>
+<p>선택도는 <code>pg_statistic</code> 에 저장된 통계로 구한다. 값이 자주 나오면 MCV(most common values) 목록에서 빈도를 읽고, 그 사이 값이면 히스토그램으로 보간한다. 여기까지는 정확하다. 문제는 <strong>AND로 묶인 조건끼리 곱한다</strong>는 가정이다. 이 곱셈이 맞으려면 두 컬럼이 서로 독립이어야 한다.</p>
+<p>운영 데이터에서 두 컬럼이 독립인 경우는 드물다. 도시는 지역에 속하고, 구는 도시에 속하고, 상품 분류는 브랜드에 따라 다르다. 그런데 옵티마이저는 확장 통계(<code>CREATE STATISTICS</code>)가 없으면 이 사실을 모른다.</p>
+<h2 id="2-실험대">2. 실험대</h2>
+<p>컬럼 세 개를 계층으로 만들었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>컬럼</th>
+<th>도메인</th>
+<th>분포</th>
+<th>관계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>region_id</code></td>
+<td>20개</td>
+<td>Zipf α=1.0 (1위가 27.8%)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>city_id</code></td>
+<td>200개 (지역당 10)</td>
+<td>지역 내 Zipf α=0.9</td>
+<td>반드시 한 지역에 속함</td>
+</tr>
+<tr>
+<td><code>district_id</code></td>
+<td>1,000개 (도시당 5)</td>
+<td>도시 내 Zipf α=0.8</td>
+<td>반드시 한 도시에 속함</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>city_id → region_id</code>, <code>district_id → city_id</code> 는 함수 종속이다. 데이터 생성은 §2의 생성기(다음 글)로 24초 걸렸고, 결과는 이렇게 생겼다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> region_id, <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span> <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">5</span>;
+ region_id | <span class="t-kw">count</span>
+<span class="t-cm">-----------+--------</span>
+         <span class="t-num">1</span> | <span class="t-num">167013</span>
+         <span class="t-num">2</span> |  <span class="t-num">83638</span>
+         <span class="t-num">3</span> |  <span class="t-num">55797</span>
+         <span class="t-num">4</span> |  <span class="t-num">41094</span>
+         <span class="t-num">5</span> |  <span class="t-num">33407</span></code></pre></div>
+<p>1번 지역이 전체의 27.8%다. 전형적인 Zipf 형태이고, 이런 편향은 <code>pg_stats</code> 의 MCV가 잘 잡는다. 실제로 <code>region_id = 1</code> 단독 조건의 추정은 168,820행 / 실제 167,013행, <strong>q-error 1.01</strong> 이다. 단일 컬럼은 문제가 없다.</p>
+<p>문제는 세 컬럼을 함께 걸 때다.</p>
+<h2 id="3-q-error-라는-자">3. q-error 라는 자</h2>
+<p>추정 오차를 한 숫자로 만들 때는 q-error를 쓴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> qerror(est: <span class="t-kw">float</span>, actual: <span class="t-kw">float</span>) -&gt; <span class="t-kw">float</span>:
+    est, actual = max(est, <span class="t-num">1.0</span>), max(actual, <span class="t-num">1.0</span>)
+    <span class="t-kw">return</span> max(est / actual, actual / est)   <span class="t-cm"># 항상 1 이상, 대칭</span></code></pre></div>
+<ul>
+<li>1.0 이면 완벽, 2.0 이면 두 배 틀림, 170 이면 170배 틀림.</li>
+<li>과소추정과 과대추정을 같은 크기로 센다. 플랜에 미치는 영향은 방향에 따라 다르지만, "얼마나 모르는가"는 대칭으로 두는 편이 비교하기 쉽다.</li>
+<li>실제 0행일 때 0으로 나누지 않도록 분모를 1로 올린다. 이 처리는 뒤에 나올 "모순 조건"에서 중요해진다.</li>
+</ul>
+<h2 id="4-첫-측정--68행-vs-11585행">4. 첫 측정 — 68행 vs 11,585행</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS)
+<span class="t-kw">SELECT</span> o.order_id, o.amount, i.item_id, i.sku_id, i.unit_price
+  <span class="t-kw">FROM</span> orders o
+  <span class="t-kw">JOIN</span> order_items i <span class="t-kw">ON</span> i.order_id = o.order_id
+ <span class="t-kw">WHERE</span> o.region_id = <span class="t-num">2</span> <span class="t-kw">AND</span> o.city_id = <span class="t-num">201</span> <span class="t-kw">AND</span> o.district_id = <span class="t-num">2011</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> Nested Loop  (cost=0.28..16528.46 rows=340 width=52)
+              (actual time=0.045..135.912 rows=57871 loops=1)
+   -&gt;  Seq Scan on orders  (cost=0.00..16212.00 rows=68 width=22)
+                           (actual time=0.011..26.104 rows=11585 loops=1)
+         Filter: ((region_id = 2) AND (city_id = 201) AND (district_id = 2011))
+         Rows Removed by Filter: 588415
+   -&gt;  Index Scan using order_items_order_id_idx on order_items
+         (cost=0.28..4.59 rows=6 width=26) (actual time=0.006..0.006 rows=5 loops=11585)
+ Planning Time: 0.412 ms
+ Execution Time: 137.7 ms
+ Buffer usage: shared hit=98333</code></pre></div>
+<p>읽을 것은 세 줄이다.</p>
+<ol>
+<li><strong><code>rows=68</code> / <code>actual ... rows=11585</code></strong> — orders 스캔 노드의 추정과 실제. q-error 170.4.</li>
+<li><strong><code>loops=11585</code></strong> — 안쪽 인덱스 스캔이 11,585번 돌았다. 옵티마이저는 68번 돌 것이라고 생각했다.</li>
+<li><strong><code>rows=340</code></strong> — 조인 결과 추정. 실제는 57,871행. 여기서도 170배.</li>
+</ol>
+<p>이 170배는 어디서 왔나. 세 컬럼의 주변 선택도를 곱하면:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">0.16 (region=2) × 0.32 (city=201) × 0.13 (district=2011) ≈ 0.0067
+600,000 × 0.0067 ≈ 68행</code></pre></div>
+<p>실제로는 <code>city_id=201</code> 이 이미 <code>region_id=2</code> 를 함의하므로, 두 조건을 곱하는 순간 같은 사실을 세 번 세게 된다. 함수 종속이 있는 계층 컬럼에서는 <strong>조건을 늘릴수록 추정이 기하급수적으로 작아진다</strong>.</p>
+<h2 id="5-쿼리별로-재-보면">5. 쿼리별로 재 보면</h2>
+<p>같은 데이터에 일곱 개 쿼리를 걸었다. 모두 "기본 통계(target 100), 확장 통계 없음" 상태다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>쿼리</th>
+<th>추정</th>
+<th>실제</th>
+<th>q-error</th>
+<th>플랜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>q1 3중 상관 조인</td>
+<td>68</td>
+<td>11,585</td>
+<td><strong>170.4</strong></td>
+<td>Nested Loop</td>
+</tr>
+<tr>
+<td>q2 3중 상관 count</td>
+<td>68</td>
+<td>11,585</td>
+<td>170.4</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q3 2중 상관 count</td>
+<td>3,690</td>
+<td>26,071</td>
+<td>7.1</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q4 단일 편향 count</td>
+<td>168,820</td>
+<td>167,013</td>
+<td>1.01</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q5 범위 조건 count</td>
+<td>189,648</td>
+<td>189,833</td>
+<td>1.00</td>
+<td>단일 스캔</td>
+</tr>
+<tr>
+<td>q6 희귀 3중 상관 조인</td>
+<td>8</td>
+<td>5,075</td>
+<td><strong>634.4</strong></td>
+<td>Nested Loop</td>
+</tr>
+<tr>
+<td>q7 모순 조건 조인</td>
+<td>723</td>
+<td><strong>0</strong></td>
+<td>723.0</td>
+<td>Nested Loop</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 가지가 바로 보인다.</p>
+<ul>
+<li><strong>조건이 늘수록 틀린다.</strong> 2중은 ×7, 3중은 ×170. 계층 깊이만큼 오차가 커진다.</li>
+<li><strong>희귀 값에서 더 틀린다.</strong> q6은 ×634. 지역 4의 점유율이 낮아 곱셈의 손실이 커진다.</li>
+<li><strong>0행은 특별하다.</strong> q7은 <code>city_id=101</code>(지역 1 소속)을 <code>region_id=20</code> 으로 질의했다. 정답은 0행인데 옵티마이저는 723행을 예상한다. 곱셈은 "불가능"을 표현할 방법이 없다.</li>
+</ul>
+<h2 id="6-이-오차가-실제로-무엇을-망치는가">6. 이 오차가 실제로 무엇을 망치는가</h2>
+<p>추정이 틀리면 플랜이 틀린다. 위 실행계획에서 옵티마이저는 안쪽 인덱스를 <strong>68번</strong> 도는 Nested Loop를 골랐다. 이 워크로드에서는 결과적으로 그 선택이 나쁘지 않았다(다음 글들에서 자세히 다룬다). 그러나 판단의 근거가 틀렸다는 사실은 남는다.</p>
+<p>운영에서 이 오차가 비싸지는 순간은 정해져 있다.</p>
+<ul>
+<li>조인 결과가 <strong>수십만 행</strong>으로 불어날 때 — Nested Loop가 맞는지 Hash Join이 맞는지가 갈린다.</li>
+<li>조인이 <strong>여러 개</strong> 이어질 때 — 작은 쪽을 안쪽에 두는 조인 순서가 뒤집힌다.</li>
+<li><strong>LIMIT</strong> 이 붙을 때 — "20행만 필요하니 조금만 스캔하면 된다"는 판단이 틀린다.</li>
+</ul>
+<p>다음 글에서는 이 오차를 어떻게 재현 가능하게 만드는지(데이터 생성기), 그리고 통계를 고쳐서 q-error를 1.02까지 떨어뜨리는 과정을 본다. 그런데 미리 말해 두면, <strong>추정을 고쳐도 항상 빨라지지는 않았다.</strong> 그 지점이 이 시리즈의 절반이다.</p>
+<h2 id="7-체크리스트--지금-내-db에서-확인할-것">7. 체크리스트 — 지금 내 DB에서 확인할 것</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 확장 통계가 아예 없는지</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> ext_stats <span class="t-kw">FROM</span> pg_statistic_ext;
+
+<span class="t-cm">-- 2) 자주 함께 쓰는 컬럼 쌍 찾기 (pg_stat_statements 기준)</span>
+<span class="t-kw">SELECT</span> query <span class="t-kw">FROM</span> pg_stat_statements
+ <span class="t-kw">WHERE</span> query ILIKE <span class="t-st">'%region%'</span> <span class="t-kw">AND</span> query ILIKE <span class="t-st">'%city%'</span>
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;
+
+<span class="t-cm">-- 3) 추정-실제 오차 훑기 (실행은 EXPLAIN ANALYZE 로)</span>
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS) &lt;문제 쿼리&gt;;</code></pre></div>
+<p><code>pg_stats</code> 를 직접 보면 MCV와 히스토그램이 어디까지 잡고 있는지 알 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname, null_frac, n_distinct, array_length(most_common_vals::text[], <span class="t-num">1</span>) <span class="t-kw">AS</span> mcv_len, correlation
+  <span class="t-kw">FROM</span> pg_stats <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span> <span class="t-kw">AND</span> attname <span class="t-kw">IN</span> (<span class="t-st">'region_id'</span>,<span class="t-st">'city_id'</span>,<span class="t-st">'district_id'</span>);</code></pre></div>
+<p>세 행만 봐도 감이 온다. 각각의 MCV는 충실하고 <code>correlation</code> 도 높다. <strong>컬럼 하나하나를 잘 아는 것과, 컬럼 사이를 아는 것은 다른 일이다.</strong></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>통계 시리즈 10 · ANALYZE 운영</strong><br />
+실측(60만 행 + 300만 행): ANALYZE <strong>19.1s</strong>(콜드 캐시) → <strong>4.5s</strong>(웜) · 확장 통계 추가 시 +0.5s · <code>pg_statistic</code> 182kB → 189kB<br />
+도구: PostgreSQL 16.2 · <code>default_statistics_target</code> 100/1000 비교</p>
+</blockquote>
+<hr />
+<h2 id="1-analyze가-하는-일">1. ANALYZE가 하는 일</h2>
+<p><code>ANALYZE</code> 는 테이블 전체를 읽지 않는다. 표본을 뽑는다. 표본 크기는 이렇게 정해진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">표본 행 수 = 300 × default_statistics_target</code></pre></div>
+<p>기본 target 100이면 30,000행, 1000이면 300,000행이다. 60만 행 테이블에서 target 1000이면 절반을 읽는 셈이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 표본 크기 확인 (PostgreSQL 16)</span>
+SHOW default_statistics_target;         <span class="t-cm">-- 100</span></code></pre></div>
+<p>표본에서 뽑아내는 것:</p>
+<ul>
+<li><code>null_frac</code> — NULL 비율</li>
+<li><code>n_distinct</code> — 서로 다른 값 개수(또는 비율)</li>
+<li><code>most_common_vals</code> / <code>most_common_freqs</code> — MCV</li>
+<li><code>histogram_bounds</code> — 히스토그램 경계</li>
+<li><code>correlation</code> — 물리 순서와 값 순서의 상관</li>
+</ul>
+<h2 id="2-실측--얼마나-걸리나">2. 실측 — 얼마나 걸리나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>무엇을 분석했나</th>
+<th>시간</th>
+<th>pg_statistic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S0</td>
+<td>60만 + 300만, target 100</td>
+<td>19.1s</td>
+<td>182 kB</td>
+</tr>
+<tr>
+<td>S1</td>
+<td>60만 + 300만, target 1000</td>
+<td>4.5s</td>
+<td>189 kB</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>+ dependencies 확장 통계</td>
+<td>5.0s</td>
+<td>189 kB</td>
+</tr>
+<tr>
+<td>S3</td>
+<td>+ mcv, ndistinct 확장 통계</td>
+<td>4.4s</td>
+<td>189 kB</td>
+</tr>
+</tbody>
+</table></div>
+<p>첫 ANALYZE가 19초, 이후가 4~5초인 것은 콜드 캐시 때문이다. 3백만 행 테이블을 처음 읽을 때 디스크에서 388MB를 가져왔다. 그래서 <strong>ANALYZE 시간은 캐시 상태에 크게 좌우된다</strong>는 것을 먼저 기억해야 한다.</p>
+<p>확장 통계를 추가한 비용은 S1(4.5s) → S2(5.0s) → S3(4.4s)로, 측정 잡음 안이다. 결론적으로 <strong>확장 통계의 ANALYZE 추가 비용은 이 규모에서 무시할 만하다</strong>.</p>
+<p><code>pg_statistic</code> 은 182kB → 189kB. 7kB 늘었다. 컬럼 수백 개 테이블에서 전부 target을 올리면 수 MB가 될 수 있지만, 확장 통계 자체는 <code>pg_statistic_ext</code> 에 별도로 저장되고 이 규모에서는 작다.</p>
+<h2 id="3-통계가-낡는-네-가지-순간">3. 통계가 낡는 네 가지 순간</h2>
+<p><strong>(1) 대량 적재 직후.</strong> <code>COPY</code> 로 100만 행을 넣으면 통계는 적재 전 것이다. autovacuum이 언젠가 분석하지만, 그 전에 쿼리가 들어오면 옛 통계로 플랜을 짠다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 적재 직후 반드시</span>
+<span class="t-kw">ANALYZE</span> orders;</code></pre></div>
+<p><strong>(2) 분포가 바뀌었을 때.</strong> 행 수가 그대로여도 특정 값이 급증할 수 있다. 예: 신규 지역 오픈으로 <code>region_id=21</code> 이 생기면 MCV에 없으므로 히스토그램으로 추정한다.</p>
+<p><strong>(3) 파티션을 추가했을 때.</strong> 부모 테이블의 통계는 자식 통계를 합쳐서 만든다. 새 파티션을 만들었다면 분석해야 한다.</p>
+<p><strong>(4) 확장 통계를 만든 직후.</strong> <code>CREATE STATISTICS</code> 는 정의만 만들 뿐이고, <code>ANALYZE</code> 를 해야 값이 채워진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> STATISTICS orders_geo (dependencies, mcv) <span class="t-kw">ON</span> region_id, city_id <span class="t-kw">FROM</span> orders;
+<span class="t-kw">ANALYZE</span> orders;   <span class="t-cm">-- 이걸 빼면 pg_stats_ext 가 비어 있다</span></code></pre></div>
+<h2 id="4-autovacuum에게-맡길-때">4. autovacuum에게 맡길 때</h2>
+<p>기본 설정은 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW autovacuum_analyze_scale_factor;   <span class="t-cm">-- 0.1  (10% 변경되면 분석)</span>
+SHOW autovacuum_analyze_threshold;      <span class="t-cm">-- 50   (최소 50행)</span></code></pre></div>
+<p>60만 행 테이블이면 6만 행이 바뀌어야 자동 분석이 돈다. 하루 1만 행씩 바뀌면 6일에 한 번이다. 그 사이 분포가 크게 변하면 통계가 낡는다.</p>
+<p>운영에서 자주 쓰는 조정:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 자주 바뀌는 큰 테이블</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">SET</span> (autovacuum_analyze_scale_factor = <span class="t-num">0.02</span>);
+
+<span class="t-cm">-- 한 번 만들고 거의 안 바뀌는 코드성 테이블은 손대지 않는다</span></code></pre></div>
+<p><code>scale_factor</code> 를 낮추면 분석이 잦아지고, 그만큼 I/O가 늘어난다. <strong>모든 테이블에 걸지 말고, 플랜이 흔들리는 테이블에만</strong> 건다.</p>
+<h2 id="5-확장-통계만-따로-분석하기">5. 확장 통계만 따로 분석하기</h2>
+<p><code>ANALYZE</code> 는 테이블 단위다. 확장 통계만 다시 만들고 싶어도 테이블 전체를 분석해야 한다. 큰 테이블에서는 이게 부담이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 컬럼 단위로 표본을 줄여 분석 (전체 ANALYZE 는 그대로)</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders <span class="t-kw">ALTER</span> <span class="t-kw">COLUMN</span> region_id <span class="t-kw">SET</span> STATISTICS <span class="t-num">500</span>;</code></pre></div>
+<p>PostgreSQL 16에는 <code>ANALYZE</code> 의 대상 범위를 좁히는 기능이 제한적이므로, 실무에서는 이렇게 한다.</p>
+<ul>
+<li>확장 통계를 만든 테이블만 골라 <code>ANALYZE</code> 를 돌린다</li>
+<li>파티션 테이블이면 파티션 단위로 분석한다</li>
+<li>새벽 배치에 넣고 소요 시간을 기록한다</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 야간 배치 예</span>
+<span class="t-kw">ANALYZE</span> orders;
+<span class="t-kw">ANALYZE</span> order_items;</code></pre></div>
+<h2 id="6-통계가-낡았는지-확인하는-쿼리">6. 통계가 낡았는지 확인하는 쿼리</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 마지막 분석 시각과 변경 행 수</span>
+<span class="t-kw">SELECT</span> relname,
+       last_analyze, last_autoanalyze,
+       n_mod_since_analyze,
+       n_live_tup
+  <span class="t-kw">FROM</span> pg_stat_user_tables
+ <span class="t-kw">WHERE</span> relname <span class="t-kw">IN</span> (<span class="t-st">'orders'</span>, <span class="t-st">'order_items'</span>)
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> n_mod_since_analyze <span class="t-kw">DESC</span>;</code></pre></div>
+<p><code>n_mod_since_analyze</code> 가 <code>n_live_tup</code> 의 10%를 넘으면 분석할 때가 됐다는 신호다.</p>
+<p>확장 통계가 실제로 채워졌는지도 확인한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> stxname, stxkeys, stxkind <span class="t-kw">FROM</span> pg_statistic_ext <span class="t-kw">WHERE</span> stxname = <span class="t-st">'orders_geo'</span>;
+<span class="t-kw">SELECT</span> statistics_name, attnames, dependencies <span class="t-kw">FROM</span> pg_stats_ext <span class="t-kw">WHERE</span> tablename = <span class="t-st">'orders'</span>;</code></pre></div>
+<p><code>pg_stats_ext</code> 가 비어 있으면 <code>ANALYZE</code> 를 안 한 것이다.</p>
+<h2 id="7-analyze-비용을-줄이는-실무-요령">7. ANALYZE 비용을 줄이는 실무 요령</h2>
+<ul>
+<li><strong>표본을 줄인다.</strong> 큰 테이블에서 target을 낮추면 ANALYZE가 빨라진다. 정확도와의 트레이드오프다.</li>
+<li><strong>파티션 단위로 분석한다.</strong> 최근 파티션만 자주 분석한다.</li>
+<li><strong>확장 통계는 필요한 묶음에만.</strong> 컬럼 8개까지 묶을 수 있지만, 많이 묶을수록 비싸진다.</li>
+<li><strong><code>maintenance_work_mem</code> 을 올린다.</strong> 정렬이 필요한 통계 계산이 빨라진다.</li>
+<li><strong>피크 시간을 피한다.</strong> ANALYZE는 테이블에 <code>SHARE UPDATE EXCLUSIVE</code> 락을 잡는다(DML은 허용, DDL은 대기).</li>
+</ul>
+<h2 id="8-정리">8. 정리</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ANALYZE는 얼마나 걸리나</td>
+<td>60만+300만 행에서 콜드 19초, 웜 4.5초</td>
+</tr>
+<tr>
+<td>확장 통계 비용은</td>
+<td>이 규모에서 +0.5초, 무시 가능</td>
+</tr>
+<tr>
+<td>통계 저장소는</td>
+<td>182kB → 189kB (target 1000, 확장 통계 포함)</td>
+</tr>
+<tr>
+<td>언제 돌리나</td>
+<td>대량 적재 직후, 확장 통계 생성 직후, 분포 변화 시</td>
+</tr>
+<tr>
+<td>자동으로 충분한가</td>
+<td>큰 테이블은 <code>scale_factor</code> 를 낮춰야 하는 경우가 많다</td>
+</tr>
+</tbody>
+</table></div>
+<p>다음 글부터는 주제를 바꾼다. 같은 DB에서 <strong>시계열 메트릭의 이상을 어떻게 정의하고 잡을 것인가</strong> — 임계값·Z-score·MAD·EWMA·KS 검정을 같은 데이터에 걸어 비교한 실측으로 넘어간다.</p>]]></content:encoded>
+  </item>
+  <item>
     <title>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</guid>
@@ -834,6 +2582,467 @@ RULES = [
 <p>읽으면서 정리한 것 중 확실한 것만 적었습니다. 틀린 부분이나 "우리 시스템은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
 <hr />
 <p><em>이 노트에서 정리한 인덱스 튜닝·동기화 점검 쿼리는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.4 AI×DB 실무 가이드)에 케이스와 함께 묶어 두었습니다</em></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 14 · PostgreSQL 16.2 · MVCC dead tuple / autovacuum / XID wraparound / bloat 실측</strong><br />
+환경: PostgreSQL 16.2 (로컬 initdb, 클라이언트는 <code>psql</code>만) · 테이블 20만 행 · 2,000행 트랜잭션 × 100 = 1패스 · autovacuum_naptime 3초<br />
+읽은 것: PostgreSQL 16 문서의 Routine Vacuuming, <code>VACUUM</code>/<code>VACUUM FULL</code> 잠금 수준, <code>autovacuum_freeze_max_age</code> 동작, <code>pg_stat_user_tables</code>·<code>pg_stat_progress_vacuum</code> 컬럼<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab">github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab</a> — 스크립트 4개, 원자료 CSV/JSON, 서버 로그 (MIT)<br />
+결론부터: <strong>bloat는 VACUUM으로 안 줄어든다. autovacuum 튜닝은 파일이 아니라 최고점을 낮추고, 그 값은 부하 시간 +6.3%다. XID는 dead tuple 수와 무관하게 오고, 커밋 안 한 트랜잭션 하나가 그 시계를 멈춘다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-오토바큠-켜져-있는데요">1. "오토바큠 켜져 있는데요"</h2>
+<p>장애 문의에서 가장 자주 듣는 문장이다. 디스크 사용률 알람이 울려서 들어가 보면, 테이블 파일이 300MB인데 <code>count(*)</code>가 세는 행은 20만 건이고, <code>pg_stat_user_tables</code>의 <code>n_dead_tup</code>은 0으로 정리돼 있다. 오토바큠은 일하고 있다. 그런데 파일은 그대로다.</p>
+<p>이 두 사실이 모순이 아니라는 걸 말로 설명하면 대개 안 믿는다. 그래서 랩을 만들었다. PostgreSQL 16.2를 띄우고, 실제로 bloat를 만들고, 기본 설정과 튜닝 설정을 같은 부하로 돌리고, 커밋 안 한 트랜잭션 하나를 세워 두고, 마지막에는 XID 시계를 실제로 넘겨 봤다.</p>
+<p>이 글의 숫자는 전부 그 랩에서 나온 것이고, 원자료(초 단위 샘플 CSV, autovacuum 로그, <code>VACUUM VERBOSE</code> 출력)를 저장소에 같이 올렸다. 읽는 사람이 자기 환경에서 다시 돌려서 자기 숫자를 얻는 것이 목적이다.</p>
+<h2 id="2-실험대">2. 실험대</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>엔진</td>
+<td>PostgreSQL 16.2 (<code>initdb</code> 기본값 + 아래 랩 설정)</td>
+</tr>
+<tr>
+<td>테이블</td>
+<td><code>lab_orders(id PK, customer_id, status, amount, payload 160B, updated_at)</code> + 인덱스 2개</td>
+</tr>
+<tr>
+<td>부하</td>
+<td>2,000행 단위 UPDATE 100개 = 1패스(전 행 1회 갱신). 패스 사이에 쉬지 않음</td>
+</tr>
+<tr>
+<td>측정</td>
+<td><code>pg_stat_user_tables</code>, <code>pg_relation_size</code>, <code>EXPLAIN (ANALYZE, BUFFERS)</code>, <code>VACUUM VERBOSE</code>, 서버 로그</td>
+</tr>
+<tr>
+<td>bloat 판정</td>
+<td><strong><code>VACUUM FULL</code> 후 크기</strong> — 추정 공식이 아니라 실제로 줄여 본 값</td>
+</tr>
+</tbody>
+</table></div>
+<p>부하를 "한 방에 20만 행 UPDATE"로 하지 않은 이유가 있다. 한 트랜잭션이 20만 행을 갱신하면 그 트랜잭션이 끝날 때까지 vacuum이 아무것도 못 지운다. 그러면 "vacuum이 부하를 따라가는가"라는 질문 자체가 사라진다. 2,000행씩 잘라서 커밋하면 autovacuum이 그 사이에 일할 수 있고, 그제서야 두 설정의 차이가 드러난다.</p>
+<p>측정 중 기본값에서 바꾼 것은 세 가지다.</p>
+<ul>
+<li><code>autovacuum_naptime</code> 60s → 3s. 60초면 반응이 분 단위라 관측이 길어지고, 두 설정에 똑같이 적용했으므로 비교에는 영향이 없다.</li>
+<li><code>max_parallel_maintenance_workers=0</code>. 작은 <code>/dev/shm</code>에서 병렬 vacuum이 <code>could not resize shared memory segment</code>로 죽어서 단일 프로세스로 고정했다. (이 에러를 만나면 <code>SET max_parallel_maintenance_workers = 0</code>으로 재현하면 된다.)</li>
+<li><code>synchronous_commit=off</code>. 부하 생성 속도 때문이고 vacuum 동작과는 무관하다.</li>
+</ul>
+<h2 id="3-실험-a--기본과-튜닝은-무엇을-바꾸는가">3. 실험 A — 기본과 튜닝은 무엇을 바꾸는가</h2>
+<p>차이는 딱 두 파라미터다. <code>autovacuum_vacuum_scale_factor</code> 0.2 vs 0.02, <code>autovacuum_vacuum_cost_limit</code> 200 vs 1000. 같은 바이트의 테이블을 만들고 12패스를 돌렸다.</p>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1260" role="img" aria-labelledby="t d" id="bloat-chart">
+<title id="t">PostgreSQL 16.2 autovacuum·bloat·XID 실측</title>
+<desc id="d">기본/튜닝 autovacuum 의 dead tuple·파일 크기, long transaction 이 xmin 을 고정했을 때, VACUUM 과 VACUUM FULL 의 크기·잠금을 실측한 차트.</desc>
+<style>text{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;letter-spacing:-0.01em}</style>
+<rect width="900" height="1260" fill="#ffffff"/>
+<text x="34.0" y="38.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >① 같은 부하, 다른 청소기 — dead tuple 은 계속 쌓인다</text>
+<text x="34.0" y="60.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >200,000행 × 12패스 전체 UPDATE · 2,000행 트랜잭션 · autovacuum_naptime 3초 (두 설정 공통)</text>
+<line x1="88" y1="364.0" x2="720" y2="364.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="368.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >0k</text>
+<line x1="88" y1="310.0" x2="720" y2="310.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="314.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >80k</text>
+<line x1="88" y1="256.0" x2="720" y2="256.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="260.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >160k</text>
+<line x1="88" y1="202.0" x2="720" y2="202.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="206.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >240k</text>
+<line x1="88" y1="148.0" x2="720" y2="148.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="152.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >320k</text>
+<line x1="88" y1="94.0" x2="720" y2="94.0" stroke="#dde4ef" stroke-width="1"/>
+<text x="80.0" y="98.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" >400k</text>
+<line x1="88" y1="364" x2="720" y2="364" stroke="#7b8898" stroke-width="1.2"/>
+<text x="88.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >0s</text>
+<text x="246.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >13s</text>
+<text x="404.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >26s</text>
+<text x="562.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >39s</text>
+<text x="720.0" y="380.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >52s</text>
+<path d="M90.4,364.0 L102.5,338.4 L115.8,284.4 L128.0,314.1 L140.1,308.6 L152.2,364.0 L164.3,273.6 L176.4,218.2 L189.7,270.4 L201.8,208.3 L213.9,192.1 L226.0,357.3 L238.1,280.4 L250.2,248.0 L263.6,363.9 L275.7,319.4 L287.8,284.3 L299.9,246.5 L312.0,355.5 L325.3,285.8 L337.4,237.2 L349.5,357.4 L361.6,310.2 L373.7,363.5 L387.0,272.2 L399.2,242.5 L411.3,344.1 L423.4,311.5 L435.5,257.5 L447.6,277.5 L460.9,277.5 L473.0,253.2 L485.1,230.3 L497.2,215.4 L509.3,250.8 L522.7,236.0 L534.8,226.5 L546.9,198.2 L559.0,175.2 L571.1,175.2 L583.2,270.7 L596.5,218.1 L608.6,185.7 L620.7,149.2 L632.8,304.6 L644.9,274.9 L658.3,234.4 L670.4,234.4 L682.5,278.0 L694.6,218.6" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M89.2,364.0 L102.5,320.8 L115.8,288.4 L128.0,256.0 L140.1,315.4 L152.2,262.8 L164.3,211.5 L177.6,310.9 L189.7,283.9 L201.8,283.9 L213.9,343.8 L226.0,311.4 L239.3,285.7 L251.4,357.3 L263.6,335.7 L275.7,312.7 L287.8,312.7 L301.1,364.0 L313.2,337.0 L325.3,364.0 L337.4,353.2 L349.5,334.3 L361.6,315.4 L374.9,345.2 L387.0,364.0 L399.2,345.1 L411.3,334.3 L423.4,305.9 L436.7,311.4 L448.8,279.0 L460.9,279.0 L473.0,336.9 L485.1,301.8 L497.2,357.3 L510.5,292.5 L522.7,243.9 L534.8,358.4 L546.9,308.5 L559.0,254.5 L572.3,357.5 L584.4,314.3 L596.5,277.8 L608.6,238.7 L621.9,338.5 L634.0,295.3 L646.1,327.7 L658.3,283.2 L670.4,233.2 L682.5,336.9 L695.8,336.9 L707.9,281.5 L720.0,358.8" fill="none" stroke="#0d8b7c" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="734" y="94" width="132" height="86" rx="8" fill="#fff" stroke="#dde4ef"/>
+<line x1="746" y1="114" x2="764" y2="114" stroke="#b45309" stroke-width="2.4"/>
+<text x="770.0" y="118.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >기본 0.2 / 200</text>
+<line x1="746" y1="144" x2="764" y2="144" stroke="#0d8b7c" stroke-width="2.4"/>
+<text x="770.0" y="148.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >튜닝 0.02 / 1000</text>
+<text x="734.0" y="214.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" >최대 dead</text>
+<text x="734.0" y="231.0" font-size="10.5" fill="#b45309" text-anchor="start" font-weight="700" >기본 254,703</text>
+<text x="734.0" y="247.0" font-size="10.5" fill="#0d8b7c" text-anchor="start" font-weight="700" >튜닝 209,930</text>
+<line x1="140.7" y1="94" x2="140.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="193.3" y1="94" x2="193.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="246.0" y1="94" x2="246.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="298.7" y1="94" x2="298.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="351.3" y1="94" x2="351.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="404.0" y1="94" x2="404.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="456.7" y1="94" x2="456.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="509.3" y1="94" x2="509.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="562.0" y1="94" x2="562.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="614.7" y1="94" x2="614.7" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="667.3" y1="94" x2="667.3" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<line x1="720.0" y1="94" x2="720.0" y2="364" stroke="#dde4ef" stroke-width="0.8" stroke-dasharray="2 6"/>
+<text x="88.0" y="398.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" >세로 점선 = 전체 UPDATE 1패스 경계</text>
+<text x="34.0" y="438.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >② 부하가 끝나도 파일은 안 줄어든다 — VACUUM FULL 로 잰 진짜 bloat</text>
+<text x="34.0" y="460.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >VACUUM 은 페이지를 '재사용 가능'으로 표시할 뿐 OS 에 돌려주지 않는다</text>
+<rect x="176.0" y="516.2" width="22" height="111.8" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="187.0" y="510.2" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >128</text>
+<rect x="202.0" y="530.9" width="22" height="97.1" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="213.0" y="524.9" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >111</text>
+<text x="200.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >heap (부하 종료)</text>
+<rect x="331.0" y="585.3" width="22" height="42.7" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="342.0" y="579.3" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >49</text>
+<rect x="357.0" y="585.3" width="22" height="42.7" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="368.0" y="579.3" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >49</text>
+<text x="355.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >VACUUM FULL 후</text>
+<rect x="486.0" y="610.8" width="22" height="17.2" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="497.0" y="604.8" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >20</text>
+<rect x="512.0" y="613.2" width="22" height="14.8" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="523.0" y="607.2" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >17</text>
+<text x="510.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >index (부하 종료)</text>
+<rect x="641.0" y="621.9" width="22" height="6.1" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="652.0" y="615.9" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >7</text>
+<rect x="667.0" y="621.9" width="22" height="6.1" rx="3" fill="#0d8b7c" opacity="0.9"/>
+<text x="678.0" y="615.9" font-size="9.5" fill="#0d8b7c" text-anchor="middle" font-weight="700" >7</text>
+<text x="665.0" y="644.0" font-size="10" fill="#4a5768" text-anchor="middle" font-weight="400" >index 재작성 후</text>
+<line x1="150" y1="628" x2="830" y2="628" stroke="#7b8898" stroke-width="1.2"/>
+<rect x="60" y="494" width="10" height="10" rx="2" fill="#b45309"/>
+<text x="74.0" y="503.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >기본</text>
+<rect x="106" y="494" width="10" height="10" rx="2" fill="#0d8b7c"/>
+<text x="120.0" y="503.0" font-size="10.5" fill="#4a5768" text-anchor="start" font-weight="400" >튜닝</text>
+<text x="830.0" y="503.0" font-size="10.5" fill="#7b8898" text-anchor="end" font-weight="400" >파일 2.62배 / 2.27배 (기본 / 튜닝)</text>
+<text x="34.0" y="702.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >③ bloat 는 seq scan 의 I/O 로 청구된다</text>
+<text x="34.0" y="724.0" font-size="11" fill="#7b8898" text-anchor="start" font-weight="400" >같은 결과를 내는 seq scan 의 buffer 수 (EXPLAIN ANALYZE BUFFERS)</text>
+<rect x="100" y="771.2" width="64" height="114.8" rx="4" fill="#b45309" opacity="0.9"/>
+<text x="132.0" y="763.2" font-size="11" fill="#b45309" text-anchor="middle" font-weight="700" >16,355 buf</text>
+<text x="132.0" y="902.0" font-size="10.5" fill="#4a5768" text-anchor="middle" font-weight="400" >109.4 ms</text>
+<text x="132.0" y="918.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >기본</text>
+<rect x="220" y="786.3" width="64" height="99.7" rx="4" fill="#0d8b7c" opacity="0.9"/>
+<text x="252.0" y="778.3" font-size="11" fill="#0d8b7c" text-anchor="middle" font-weight="700" >14,209 buf</text>
+<text x="252.0" y="902.0" font-size="10.5" fill="#4a5768" text-anchor="middle" font-weight="400" >85.9 ms</text>
+<text x="252.0" y="918.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" >튜닝</text>
+<line x1="80" y1="886" x2="405" y2="886" stroke="#7b8898" stroke-width="1.2"/>
+<text x="80.0" y="748.0" font-size="12" fill="#0d8b7c" text-anchor="start" font-weight="700" >−13.1% 페이지</text>
+<text x="469.0" y="702.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >④ 커밋 안 한 트랜잭션 하나가 청소를 멈춘다</text>
+<text x="469.0" y="724.0" font-size="11" fill="#7b8898" text-anchor="start" font-weight="400" >같은 4패스 UPDATE · REPEATABLE READ 유휴 트랜잭션 유무만 다름</text>
+<rect x="527" y="857.7" width="22" height="28.3" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="553" y="857.7" width="22" height="28.3" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="538.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >1패스</text>
+<rect x="611" y="852.8" width="22" height="33.2" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="637" y="826.3" width="22" height="59.7" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="622.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >2패스</text>
+<rect x="695" y="875.8" width="22" height="10.2" rx="3" fill="#7b8898" opacity="0.9"/>
+<rect x="721" y="801.0" width="22" height="85.0" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="706.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >3패스</text>
+<rect x="779" y="853.1" width="22" height="32.9" rx="3" fill="#7b8898" opacity="0.9"/>
+<text x="790.0" y="847.1" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="700" >174k</text>
+<rect x="805" y="772.7" width="22" height="113.3" rx="3" fill="#b45309" opacity="0.9"/>
+<text x="816.0" y="766.7" font-size="9.5" fill="#b45309" text-anchor="middle" font-weight="700" >600k</text>
+<text x="790.0" y="902.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" >4패스</text>
+<line x1="511" y1="886" x2="846" y2="886" stroke="#7b8898" stroke-width="1.2"/>
+<rect x="511" y="742" width="10" height="10" rx="2" fill="#7b8898"/>
+<text x="525.0" y="751.0" font-size="10" fill="#4a5768" text-anchor="start" font-weight="400" >차단 없음</text>
+<rect x="597" y="742" width="10" height="10" rx="2" fill="#b45309"/>
+<text x="611.0" y="751.0" font-size="10" fill="#4a5768" text-anchor="start" font-weight="400" >xmin 고정 (idle in txn)</text>
+<text x="34.0" y="966.0" font-size="17" fill="#16202b" text-anchor="start" font-weight="700" >⑤ VACUUM 은 읽기를 막지 않고, VACUUM FULL 은 전부 막는다</text>
+<text x="34.0" y="988.0" font-size="11.5" fill="#7b8898" text-anchor="start" font-weight="400" >같은 333MB bloat 테이블 · 유휴 시 SELECT 5ms 기준</text>
+<rect x="46" y="1010" width="808" height="30" rx="6" fill="#eef4f9"/>
+<text x="54.0" y="1028.0" font-size="11.5" fill="#16202b" text-anchor="start" font-weight="700" ></text>
+<text x="330.0" y="1028.0" font-size="11.5" fill="#4a5768" text-anchor="start" font-weight="700" >VACUUM (VERBOSE, ANALYZE)</text>
+<text x="620.0" y="1028.0" font-size="11.5" fill="#4a5768" text-anchor="start" font-weight="700" >VACUUM FULL</text>
+<text x="54.0" y="1057.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >테이블 잠금</text>
+<text x="330.0" y="1057.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >SHARE UPDATE EXCLUSIVE</text>
+<text x="620.0" y="1057.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >ACCESS EXCLUSIVE</text>
+<text x="54.0" y="1086.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >명령 소요</text>
+<text x="330.0" y="1086.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >13.57s</text>
+<text x="620.0" y="1086.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.3s</text>
+<text x="54.0" y="1115.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="700" >파일 크기</text>
+<text x="330.0" y="1115.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="700" >333.2 → 333.8MB (그대로)</text>
+<text x="620.0" y="1115.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="700" >333.2 → 48.8MB</text>
+<text x="54.0" y="1144.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >SELECT 최대 대기</text>
+<text x="330.0" y="1144.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >55.5ms</text>
+<text x="620.0" y="1144.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1173.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >UPDATE 최대 대기</text>
+<text x="330.0" y="1173.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >400.5ms</text>
+<text x="620.0" y="1173.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1202.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="400" >ALTER TABLE 대기</text>
+<text x="330.0" y="1202.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >13.1s (큐 대기)</text>
+<text x="620.0" y="1202.0" font-size="11" fill="#4a5768" text-anchor="start" font-weight="400" >3.18s</text>
+<text x="54.0" y="1226.0" font-size="10.5" fill="#7b8898" text-anchor="start" font-weight="400" >XID: 이 랩에서 측정한 소모율 14,762 XID/s · 임계 도달 시 서버가 스스로 aggressive vacuum 을 띄운다 (exp_d)</text>
+</svg></div><figcaption>실측 차트. ① dead tuple 추이 ② VACUUM FULL로 잰 진짜 크기 ③ seq scan의 buffer 수 ④ 커밋 안 한 트랜잭션이 있을 때 ⑤ VACUUM과 VACUUM FULL의 잠금</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th style="text-align: right;">기본 (0.2 / 200)</th>
+<th style="text-align: right;">튜닝 (0.02 / 1000)</th>
+<th style="text-align: right;">차이</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>autovacuum 실행 횟수</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">+4</td>
+</tr>
+<tr>
+<td>최대 dead tuple</td>
+<td style="text-align: right;">254,703</td>
+<td style="text-align: right;">209,930</td>
+<td style="text-align: right;">−17.6%</td>
+</tr>
+<tr>
+<td>부하 종료 heap / index</td>
+<td style="text-align: right;">127.8 / 19.7 MB</td>
+<td style="text-align: right;">111.0 / 16.9 MB</td>
+<td style="text-align: right;">−13.1% / −14.2%</td>
+</tr>
+<tr>
+<td><strong>VACUUM FULL 후 (= 진짜 크기)</strong></td>
+<td style="text-align: right;"><strong>48.8 / 7.0 MB</strong></td>
+<td style="text-align: right;"><strong>48.8 / 7.0 MB</strong></td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td>bloat 배수 (heap / index)</td>
+<td style="text-align: right;">2.62× / 2.81×</td>
+<td style="text-align: right;">2.27× / 2.41×</td>
+<td style="text-align: right;">−0.35× / −0.40×</td>
+</tr>
+<tr>
+<td>seq scan buffer</td>
+<td style="text-align: right;">16,355</td>
+<td style="text-align: right;">14,209</td>
+<td style="text-align: right;">−13.1%</td>
+</tr>
+<tr>
+<td>seq scan 응답 중앙값</td>
+<td style="text-align: right;">109.4 ms</td>
+<td style="text-align: right;">85.9 ms</td>
+<td style="text-align: right;">−21.5%</td>
+</tr>
+<tr>
+<td>부하 정지 후 dead tuple 잔량</td>
+<td style="text-align: right;">31,959</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr>
+<td>부하 총 소요</td>
+<td style="text-align: right;">46.0 s</td>
+<td style="text-align: right;">48.9 s</td>
+<td style="text-align: right;"><strong>+6.3%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>세 가지가 보인다.</p>
+<p><strong>첫째, 튜닝은 파일을 줄이지 않는다.</strong> 두 설정 모두 진짜 크기(48.8MB)의 2.3~2.6배까지 부풀었다. 수동 <code>VACUUM</code>을 돌려도 끝 페이지 절단분(127.8 → 121.2MB)만 줄었다. vacuum이 하는 일은 "이 페이지 안의 이 자리는 다시 써도 된다"고 표시하는 것이고, 파일을 OS에 돌려주는 일은 하지 않는다. 디스크가 차오르는 문제는 autovacuum 튜닝으로 풀리지 않는다.</p>
+<p><strong>둘째, 튜닝이 바꾸는 것은 최고점이다.</strong> 기본 설정은 dead tuple을 최대 25만 건까지 들고 다녔고, 그만큼 페이지가 늘어 같은 결과를 내는 seq scan이 16,355 버퍼를 읽었다. 튜닝은 그 최고점을 17.6% 낮춰 buffer를 13.1%, 응답 시간을 21.5% 줄였다. 트래픽이 몰릴 때 "평소보다 느린" 체감의 상당 부분이 이 차이다.</p>
+<p><strong>셋째, 공짜가 아니다.</strong> 부하 시간이 46.0초에서 48.9초로 6.3% 늘었다. vacuum이 더 자주, 더 세게 I/O를 쓰기 때문이다. 튜닝은 "디스크를 조금 더 쓰고 응답 편차를 줄이는" 거래다. 그래서 전역 값을 낮추기보다 큰 테이블에만 테이블 단위로 거는 편이 낫다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 큰 테이블에만. 전역으로 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.</span>
+<span class="t-kw">alter</span> <span class="t-kw">table</span> orders <span class="t-kw">set</span> (
+  autovacuum_vacuum_scale_factor = <span class="t-num">0.02</span>,
+  autovacuum_vacuum_cost_limit   = <span class="t-num">1000</span>
+);</code></pre></div>
+<h2 id="4-실험-b--커밋-안-한-트랜잭션-하나가-청소를-멈춘다">4. 실험 B — 커밋 안 한 트랜잭션 하나가 청소를 멈춘다</h2>
+<p>여기가 이 글에서 가장 실무적인 부분이다. 같은 4패스 UPDATE를 두 번 돌렸다. 한 번은 아무것도 없이, 한 번은 <code>REPEATABLE READ</code> 트랜잭션이 스냅샷을 잡은 채 유휴 상태로 앉아 있는 상태에서.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">차단 없음</th>
+<th style="text-align: right;">xmin 고정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4패스 후 dead tuple</td>
+<td style="text-align: right;">174,033</td>
+<td style="text-align: right;">600,000</td>
+</tr>
+<tr>
+<td>수동 <code>VACUUM (VERBOSE)</code> 제거</td>
+<td style="text-align: right;">174,033 → 0</td>
+<td style="text-align: right;"><strong>600,000 → 600,000</strong></td>
+</tr>
+<tr>
+<td>정지 후 자동 정리</td>
+<td style="text-align: right;">6.0초, 0건</td>
+<td style="text-align: right;">60초를 기다려도 600,000건</td>
+</tr>
+<tr>
+<td>커밋 후 회수</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;"><strong>3.0초</strong>에 0건</td>
+</tr>
+<tr>
+<td>heap</td>
+<td style="text-align: right;">99.2 MB</td>
+<td style="text-align: right;">179.2 MB (회수 후에도 그대로)</td>
+</tr>
+</tbody>
+</table></div>
+<p>서버 로그에 남은 문장은 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">automatic vacuum of table "vacuumlab.public.lab_orders": index scans: 0
+	pages: 0 removed, 22933 remain, 22933 scanned (100.00% of total)
+	tuples: 0 removed, 598000 remain, 448000 are dead but not yet removable
+	removable cutoff: 7693, which was 227 XIDs old when operation ended</code></pre></div>
+<p><code>removable cutoff: 7693</code> — 그 트랜잭션이 받은 XID다. vacuum은 그 아래(older)만 지울 수 있는데, 이 트랜잭션이 시작된 뒤에 만들어진 dead tuple은 전부 그 위에 있다. 그래서 <code>0 removed</code>가 반복된다. 커밋하는 순간 cutoff가 열리고, 다음 vacuum 한 번이 30만 건을 밀어낸다(3.0초).</p>
+<p>중요한 함정이 하나 있다. <strong>차단하는 것은 "SELECT를 오래 돌리는 것"이 아니다.</strong> READ COMMITTED에서 유휴 상태인 트랜잭션은 문장이 끝날 때 스냅샷을 놓기 때문에 vacuum을 막지 않는다. 실제로 막는 것은 다음이다.</p>
+<ul>
+<li><code>REPEATABLE READ</code>/<code>SERIALIZABLE</code>로 스냅샷을 잡은 채 커밋하지 않은 트랜잭션 (앱 프레임워크가 격리 수준을 바꿔 놓은 경우)</li>
+<li>열린 채 방치된 커서·포털</li>
+<li><code>PREPARE TRANSACTION</code>으로 남은 2PC 트랜잭션</li>
+<li>논리 복제 슬롯 (다른 메커니즘이지만 결과는 같다 — WAL과 카탈로그를 붙잡는다)</li>
+</ul>
+<p>그래서 "누가 붙잡고 있나"를 찾는 쿼리는 <code>n_dead_tup</code>이 아니라 <code>backend_xmin</code>을 봐야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">select</span> pid, state, age(backend_xmin) <span class="t-kw">as</span> xmin_age,
+       now() - xact_start <span class="t-kw">as</span> txn_age, <span class="t-kw">left</span>(query, <span class="t-num">60</span>) <span class="t-kw">as</span> query
+<span class="t-kw">from</span> pg_stat_activity
+<span class="t-kw">where</span> backend_xmin <span class="t-kw">is</span> <span class="t-kw">not</span> <span class="t-kw">null</span>
+<span class="t-kw">order</span> <span class="t-kw">by</span> age(backend_xmin) <span class="t-kw">desc</span> nulls last;</code></pre></div>
+<h2 id="5-실험-c--vacuum과-vacuum-full은-무엇을-걸고-무엇을-얻는가">5. 실험 C — VACUUM과 VACUUM FULL은 무엇을 걸고 무엇을 얻는가</h2>
+<p>333MB까지 부훈 테이블에 autovacuum을 끄고(측정 대상이 일하게 하려고) 두 명령을 각각 실행하면서, 그 사이에 SELECT·UPDATE·ALTER TABLE을 계속 던졌다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>VACUUM (VERBOSE, ANALYZE)</code></th>
+<th><code>VACUUM FULL</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>테이블 잠금</td>
+<td><code>SHARE UPDATE EXCLUSIVE</code></td>
+<td><code>ACCESS EXCLUSIVE</code></td>
+</tr>
+<tr>
+<td>소요</td>
+<td>13.57 s</td>
+<td>3.30 s</td>
+</tr>
+<tr>
+<td>파일 크기</td>
+<td>333.2 → 333.8 MB (그대로)</td>
+<td>333.2 → <strong>48.8 MB (−85.3%)</strong></td>
+</tr>
+<tr>
+<td>SELECT p50 / 최대</td>
+<td>4.28 / 55.5 ms</td>
+<td>5.50 / <strong>3,182 ms</strong></td>
+</tr>
+<tr>
+<td>UPDATE 최대 대기</td>
+<td>400 ms</td>
+<td><strong>3,182 ms</strong></td>
+</tr>
+<tr>
+<td>ALTER TABLE 대기</td>
+<td><strong>13.07 s</strong></td>
+<td>3.18 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법이 세 단계다.</p>
+<p><strong>1) VACUUM은 읽기·쓰기를 막지 않는다.</strong> SELECT p50이 유휴 상태(5ms)와 같다. 13.5초짜리 명령이 도는 동안에도 조회는 정상 속도로 나갔다. 그래서 "VACUUM은 온라인"이라는 말은 DML에 대해서는 맞다.</p>
+<p><strong>2) 그런데 DDL은 막고, 그 DDL이 뒤의 DML까지 막는다.</strong> <code>ALTER TABLE</code>은 ACCESS EXCLUSIVE를 요청하는데, VACUUM이 쥔 SHARE UPDATE EXCLUSIVE와 충돌해서 13.07초를 기다렸다. 재미있는 것은 그 다음이다. ACCESS EXCLUSIVE를 <strong>요청만 해도</strong> 뒤에 오는 모든 락이 그 뒤에 줄을 선다. 그래서 차단 없이 4ms에 끝나던 UPDATE가 400ms까지 밀렸다. 운영 중 vacuum 도는 시간에 맞춰 DDL을 던지면, DDL 하나가 뒤따르는 DML을 세우는 전형적인 lock queue가 만들어진다.</p>
+<p><strong>3) VACUUM FULL은 3.3초 동안 전부 세우고 85%를 돌려준다.</strong> SELECT 최대 대기 3.18초, UPDATE 3.18초, ALTER 3.18초. 그 대가로 파일이 48.8MB가 된다. 3.3초면 짧아 보이지만, 그 3.3초는 <strong>읽기까지 멈춘 3.3초</strong>다. 트래픽이 있는 시간에 하면 안 되는 이유가 숫자로 나온다.</p>
+<p>그래서 bloat를 줄여야 할 때의 판단은 이렇게 된다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>선택</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>디스크 여유가 있고 성능만 문제</td>
+<td>autovacuum 튜닝 + <code>fillfactor</code> 낮추기 (파일은 그대로 두고 재사용률을 높임)</td>
+</tr>
+<tr>
+<td>디스크가 실제로 부족</td>
+<td><code>VACUUM FULL</code> — 잠금 시간을 먼저 재고, 점검 창에</td>
+</tr>
+<tr>
+<td>24시간 서비스</td>
+<td><code>pg_repack</code> (짧은 잠금으로 같은 결과) 또는 파티션 교체</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-실험-d--xid-시계는-dead-tuple과-따로-간다">6. 실험 D — XID 시계는 dead tuple과 따로 간다</h2>
+<p>XID는 32비트라 2^31(2,147,483,648)을 넘으면 과거와 겹친다. 그래서 봐야 하는 값은 <code>n_dead_tup</code>이 아니라 <code>age(datfrozenxid)</code>다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 데이터베이스 단위 시계</span>
+<span class="t-kw">select</span> datname, age(datfrozenxid) <span class="t-kw">as</span> xid_age,
+       round(<span class="t-num">100.0</span> * age(datfrozenxid) / <span class="t-num">2147483648</span>, <span class="t-num">2</span>) <span class="t-kw">as</span> pct_of_wraparound
+<span class="t-kw">from</span> pg_database <span class="t-kw">order</span> <span class="t-kw">by</span> xid_age <span class="t-kw">desc</span>;
+
+<span class="t-cm">-- 2) 어떤 테이블이 시계를 끌고 있는가</span>
+<span class="t-kw">select</span> n.nspname, c.relname, age(c.relfrozenxid) <span class="t-kw">as</span> xid_age
+<span class="t-kw">from</span> pg_class c <span class="t-kw">join</span> pg_namespace n <span class="t-kw">on</span> n.oid = c.relnamespace
+<span class="t-kw">where</span> c.relkind <span class="t-kw">in</span> (<span class="t-st">'r'</span>,<span class="t-st">'m'</span>,<span class="t-st">'t'</span>)
+<span class="t-kw">order</span> <span class="t-kw">by</span> xid_age <span class="t-kw">desc</span> <span class="t-kw">limit</span> <span class="t-num">10</span>;</code></pre></div>
+<p>측정한 소모율과 freeze의 효과:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>작은 트랜잭션 XID 소모율</td>
+<td>2,001 XID / 0.14 s = <strong>14,762 XID/s</strong> (랩 최대 속도)</td>
+</tr>
+<tr>
+<td>전체 UPDATE 1패스가 쓰는 XID</td>
+<td>103 (2,000행 트랜잭션 100개 + α)</td>
+</tr>
+<tr>
+<td><code>age(relfrozenxid)</code> VACUUM 전 → 후</td>
+<td>2,107 → 104</td>
+</tr>
+<tr>
+<td><code>VACUUM (FREEZE)</code> 후</td>
+<td><strong>1</strong></td>
+</tr>
+<tr>
+<td>이 속도로 2^31 도달</td>
+<td>40.4시간 (이론값, 랩 최대 속도 기준)</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 한 걸음 더 갔다. <code>autovacuum_freeze_max_age</code>는 최소 100,000이고 postmaster 파라미터라 재시작이 필요한데, 이걸 최소값으로 낮추고 XID를 태워서 <strong>임계를 실제로 넘겼다.</strong></p>
+<ul>
+<li><code>age(datfrozenxid)</code> 29,027 → <strong>129,027</strong></li>
+<li><strong>3.4초</strong> 뒤 서버가 스스로 실행: <code>automatic aggressive vacuum to prevent wraparound of table ...</code></li>
+<li>vacuum 후 <code>age(datfrozenxid)</code> = <strong>20,000</strong></li>
+</ul>
+<p>즉 임계를 넘기면 누가 시키지 않아도 서버가 freeze vacuum을 띄운다. 무서운 부분은 그 다음이다. 이 aggressive vacuum은 <strong>취소할 수 없고</strong>, 4번 실험처럼 xmin이 고정돼 있으면 아무것도 못 지운 채 같은 일을 반복한다. 디스크와 CPU를 쓰면서 시계는 그대로인 상태 — 그게 wraparound 직전 운영에서 벌어지는 일이다.</p>
+<h2 id="7-운영-체크리스트-이-랩에서-확인한-것만">7. 운영 체크리스트 (이 랩에서 확인한 것만)</h2>
+<ul>
+<li>[ ] <strong><code>n_dead_tup</code>이 아니라 <code>age(relfrozenxid)</code>를 알람에 건다.</strong> wraparound는 dead tuple 수와 무관하게 온다.</li>
+<li>[ ] <strong>큰 테이블은 테이블 단위로</strong> <code>autovacuum_vacuum_scale_factor</code>를 낮춘다. 전역 값을 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.</li>
+<li>[ ] <strong><code>idle in transaction</code>을 만드는 코드 경로를 찾는다.</strong> 차단 여부는 <code>pg_stat_activity.backend_xmin</code>으로 확인하고, <code>idle_in_transaction_session_timeout</code>을 건다.</li>
+<li>[ ] <strong>bloat는 VACUUM으로 안 줄어든다.</strong> 줄여야 할 때는 <code>VACUUM FULL</code>(ACCESS EXCLUSIVE) 또는 <code>pg_repack</code> 중에서 고르고, <strong>잠금 시간을 먼저 측정</strong>한다.</li>
+<li>[ ] <strong>DDL은 vacuum이 끝난 직후에 던진다.</strong> vacuum 뒤에 줄을 선 ACCESS EXCLUSIVE는 그 뒤의 DML까지 세운다.</li>
+</ul>
+<h2 id="8-원자료와-재현">8. 원자료와 재현</h2>
+<ul>
+<li>저장소: <a href="https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab">pg-vacuum-xid-bloat-lab</a> (MIT)</li>
+<li>원자료: <code>results/2026-12-11/</code> — 초 단위 샘플 CSV, autovacuum 로그, <code>VACUUM VERBOSE</code> 출력, 실험별 JSON</li>
+<li>재현: <code>docker compose up -d</code> 후 <code>python3 scripts/exp_a_autovacuum.py</code>(약 3분) → <code>exp_b_long_txn.py</code> → <code>exp_c_xid_and_locks.py</code>. <code>LAB_ROWS</code>·<code>LAB_PASSES</code>로 크기를 바꿀 수 있다.</li>
+</ul>
+<p>숫자는 디스크·CPU·캐시에 따라 달라진다. 이 글의 값은 위 환경에서 나온 값이고, 중요한 것은 값이 아니라 <strong>"무엇을 재야 하는가"</strong>다. 파일 크기는 <code>VACUUM FULL</code>로 재고, 차단은 <code>backend_xmin</code>으로 찾고, XID는 <code>age()</code>로 본다. 이 세 가지가 바뀌지 않으면 어떤 환경에서도 같은 결론이 나온다.</p>]]></content:encoded>
   </item>
   <item>
     <title>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</title>

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#데이터 모델링 — 미니데이터</title>
-<meta name="description" content="데이터 모델링 태그의 글 1편">
+<meta name="description" content="데이터 모델링 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#데이터 모델링 — 미니데이터">
-<meta property="og:description" content="데이터 모델링 태그의 글 1편">
+<meta property="og:description" content="데이터 모델링 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -39,10 +39,36 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#데이터 모델링</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="SQL 튜닝|PostgreSQL|MySQL|데이터 모델링|실습·강의">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|통계|SQL 튜닝|데이터 모델링|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-multivariate-mcv/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 05 · 카디널리티 추정</span>
+    </div>
+    <h2>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</h2>
+    <p class="card-desc">dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#통계</span><span class="tag">#SQL 튜닝</span><span class="tag">#데이터 모델링</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|데이터 모델링|통계|파이썬|실습·강의">
+  <a class="card-hit" href="/posts/2026-12-11-stats-data-generator/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 02 · 카디널리티 추정</span>
+    </div>
+    <h2>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</h2>
+    <p class="card-desc">옵티마이저 오차를 재려면 '보기엔 단순한데 실제로는 종속인' 데이터가 필요하다. 20개 지역에 Zipf α=1.0, 지역당 10개 도시에 α=0.9, 도시당 5개 구에 α=0.8을 주고 계층 함수 종속을 강제해 60만 주문·300만 항목을 24초에 만들었다. order_id를 일부러 섞어 물리 순서를 깨뜨린 이유, 512MB 파일 제한에 맞춘 크기 조정, 재현 가능한 시드까지 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#데이터 모델링</span><span class="tag">#통계</span><span class="tag">#파이썬</span><span class="tag">#실습·강의</span></div>
+  </a>
+</article>
+<article class="card" data-tags="SQL 튜닝|PostgreSQL|MySQL|데이터 모델링|실습·강의">
   <a class="card-hit" href="/posts/2026-12-11-dummy-db-tuning-lab/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#모니터링 — 미니데이터</title>
-<meta name="description" content="모니터링 태그의 글 1편">
+<meta name="description" content="모니터링 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#모니터링 — 미니데이터">
-<meta property="og:description" content="모니터링 태그의 글 1편">
+<meta property="og:description" content="모니터링 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -39,10 +39,36 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#모니터링</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Kubernetes|CloudNativePG|PostgreSQL|Prometheus|HA|모니터링">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|모니터링|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-explain-buffers/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 07 · 카디널리티 추정</span>
+    </div>
+    <h2>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</h2>
+    <p class="card-desc">Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#모니터링</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|DBA|모니터링">
+  <a class="card-hit" href="/posts/2026-12-11-stats-cost-constants/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 08 · 카디널리티 추정</span>
+    </div>
+    <h2>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</h2>
+    <p class="card-desc">확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span><span class="tag">#모니터링</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Kubernetes|CloudNativePG|PostgreSQL|Prometheus|HA|모니터링">
   <a class="card-hit" href="/posts/2026-12-11-k8s-cnpg-monitoring/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

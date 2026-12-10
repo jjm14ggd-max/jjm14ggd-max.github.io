@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#DBA — 미니데이터</title>
-<meta name="description" content="DBA 태그의 글 5편">
+<meta name="description" content="DBA 태그의 글 14편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#DBA — 미니데이터">
-<meta property="og:description" content="DBA 태그의 글 5편">
+<meta property="og:description" content="DBA 태그의 글 14편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/DBA/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -39,10 +39,127 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#DBA</h1>
-  <p class="lede">5편의 글</p>
+  <p class="lede">14편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Oracle|바인드피킹|ACS|실행계획|SQL 튜닝|DBA">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|통계|실행계획|SQL 튜닝|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-target-1000/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 03 · 카디널리티 추정</span>
+    </div>
+    <h2>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</h2>
+    <p class="card-desc">default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#통계</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|통계|SQL 튜닝|데이터 모델링|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-multivariate-mcv/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 05 · 카디널리티 추정</span>
+    </div>
+    <h2>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</h2>
+    <p class="card-desc">dependencies는 양의 상관을 학습해 과소추정을 고치지만, 반대 방향에는 취약하다. city_id=101(지역 1 소속)을 region_id=20으로 질의한 정답 0행짜리 쿼리에 dependencies는 8,032행이라는 추정을 붙였다. 확장 통계 종류별로 무엇을 배우고 무엇을 못 배우는지, mcv와 ndistinct를 더했을 때 24행으로 돌아오는 과정을 실측한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#통계</span><span class="tag">#SQL 튜닝</span><span class="tag">#데이터 모델링</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|DBA|통계">
+  <a class="card-hit" href="/posts/2026-12-11-stats-join-cost-model/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 06 · 카디널리티 추정</span>
+    </div>
+    <h2>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면</h2>
+    <p class="card-desc">같은 결과 57,871행을 내는 두 플랜이 4.9배 차이 난다. Nested Loop 97.7ms, Hash Join 475.5ms. 버퍼는 해시가 4분의 1인데 시간은 5배다. PostgreSQL이 조인 비용을 계산하는 식을 손으로 풀어 보고, seq_page_cost·random_page_cost·correlation이 어디서 어긋나는지, 어떤 조건에서 어느 쪽이 유리한지 실측으로 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span><span class="tag">#통계</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|파이썬|자동화|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-explain-json-tooling/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>3분</span>
+      <span class="series">통계 시리즈 09 · 카디널리티 추정</span>
+    </div>
+    <h2>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기</h2>
+    <p class="card-desc">EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 'orders를 읽는 노드'를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#파이썬</span><span class="tag">#자동화</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|모니터링|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-explain-buffers/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 07 · 카디널리티 추정</span>
+    </div>
+    <h2>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</h2>
+    <p class="card-desc">Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#모니터링</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|통계|실행계획|SQL 튜닝|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-dependencies/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 04 · 카디널리티 추정</span>
+    </div>
+    <h2>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</h2>
+    <p class="card-desc">PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#통계</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|DBA|모니터링">
+  <a class="card-hit" href="/posts/2026-12-11-stats-cost-constants/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 08 · 카디널리티 추정</span>
+    </div>
+    <h2>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</h2>
+    <p class="card-desc">확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span><span class="tag">#모니터링</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|SQL 튜닝|실행계획|통계|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-cardinality-gap/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>6분</span>
+      <span class="series">통계 시리즈 01 · 카디널리티 추정</span>
+    </div>
+    <h2>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</h2>
+    <p class="card-desc">PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#SQL 튜닝</span><span class="tag">#실행계획</span><span class="tag">#통계</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|통계|Autovacuum|운영|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-analyze-maintenance/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 10 · 카디널리티 추정</span>
+    </div>
+    <h2>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</h2>
+    <p class="card-desc">ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#통계</span><span class="tag">#Autovacuum</span><span class="tag">#운영</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|바인드피킹|ACS|실행계획|SQL 튜닝|DBA">
   <a class="card-hit" href="/posts/2026-12-11-oracle-bind-peeking/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>
