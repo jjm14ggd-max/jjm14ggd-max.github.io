@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일 — 미니데이터</title>
+<meta name="description" content="검색 품질을 정한 건 임베딩 모델이 아니라 청킹·필터 결합·적재 동기화였고, Text-to-SQL 안전성은 프롬프트가 아니라 권한과 세션 설정이었다. 12만 문서·100만 청크 규모에서 확인한 기록.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일 — 미니데이터">
+<meta property="og:description" content="검색 품질을 정한 건 임베딩 모델이 아니라 청킹·필터 결합·적재 동기화였고, Text-to-SQL 안전성은 프롬프트가 아니라 권한과 세션 설정이었다. 12만 문서·100만 청크 규모에서 확인한 기록.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=6f336d22">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 02 · PostgreSQL</p>
+    <h1>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>26분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/pgvector/">#pgvector</a><a class="chip" href="/tags/RAG/">#RAG</a><a class="chip" href="/tags/Text-to-SQL/">#Text-to-SQL</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</a></li><li class="lvl-2"><a href="#2-용량부터-손으로-계산했다">2. 용량부터 손으로 계산했다</a></li><li class="lvl-2"><a href="#3-ivfflat인가-hnsw인가--파라미터는-측정으로만">3. IVFFlat인가 HNSW인가 — 파라미터는 측정으로만</a></li><li class="lvl-2"><a href="#4-필터를-붙이는-순간-recall이-무너진다">4. 필터를 붙이는 순간 Recall이 무너진다</a></li><li class="lvl-2"><a href="#5-키워드-검색은-bm25가-아니라-fts부터">5. 키워드 검색은 BM25가 아니라 FTS부터</a></li><li class="lvl-2"><a href="#6-적재삭제-동기화--rag에서-가장-사고가-나는-지점">6. 적재·삭제 동기화 — RAG에서 가장 사고가 나는 지점</a></li><li class="lvl-2"><a href="#7-text-to-sql-가드레일--프롬프트가-아니라-권한">7. Text-to-SQL 가드레일 — 프롬프트가 아니라 권한</a></li><li class="lvl-2"><a href="#8-ai에게-무엇을-넘기고-무엇을-빼는가">8. AI에게 무엇을 넘기고 무엇을 빼는가</a></li><li class="lvl-2"><a href="#9-배포-전-체크리스트">9. 배포 전 체크리스트</a></li><li class="lvl-2"><a href="#10-정리--벡터는-결국-데이터다">10. 정리 — 벡터는 결국 데이터다</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 02 · PostgreSQL 16 + pgvector 1.0 · RAG / Text-to-SQL</strong><br />
+환경: PostgreSQL 16, pgvector 1.0, 테스트 스키마 <code>sem</code> / 문서 12만 건 → 청크 100만 건 규모<br />
+읽은 것: pgvector README(HNSW·IVFFlat 파라미터), PostgreSQL 문서(FTS, GIN, RLS, <code>pg_stat_statements</code>), Postgres.ai·Crunchy Data의 벡터 인덱스 글<br />
+결론부터: 검색 품질을 정하는 건 임베딩 모델이 아니라 <strong>청킹·필터 결합·적재 동기화</strong>였고, Text-to-SQL 안전성은 프롬프트가 아니라 <strong>권한과 세션 설정</strong>이었다.</p>
+</blockquote>
+<hr />
+<h2 id="1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</h2>
+<p>RAG를 처음 붙이면 제일 먼저 고민하는 게 "벡터 전용 DB를 하나 더 띄울까"다. 결론부터 말하면 이번에는 <strong>기존 PostgreSQL에 pgvector로 붙였다.</strong> 이유는 벡터 검색 성능이 아니라 요구사항 세 가지였다.</p>
+<ol>
+<li><strong>필터와 함께 동작해야 한다</strong> — "이 테넌트 문서 중에서", "2026년 이후 계약서 중에서". 순수 ANN 벤치마크에는 없는 조건이다. 전용 엔진에 필터를 붙이는 순간 벤치마크 순위는 의미가 없어진다.</li>
+<li><strong>원본 데이터와 일관성이 있어야 한다</strong> — 문서가 삭제됐는데 청크가 검색되면 그게 바로 개인정보 사고다. 별도 저장소면 삭제 동기화 파이프라인을 직접 만들어야 한다.</li>
+<li><strong>기존 조인·트랜잭션·백업 체계 안에 있어야 한다</strong> — PITR, 리플리카, 권한 모델을 하나 더 만들지 않아도 된다.</li>
+</ol>
+<p>이 세 가지가 대부분의 국내 SaaS에서 RDB를 고르는 이유다. 벡터 개수가 수백만 건 이하이고, 필터 조건이 붙고, 삭제 요구가 있다면 전용 Vector DB의 우위는 생각보다 작다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>판단 항목</th>
+<th>pgvector 유리</th>
+<th>전용 Vector DB 유리</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>벡터 규모</td>
+<td>1,000만 건 이하, 단일 인스턴스에 인덱스가 올라감</td>
+<td>1억 건 이상, 단일 노드 메모리로 불가</td>
+</tr>
+<tr>
+<td>필터 결합</td>
+<td>테넌트 단위 파티션·부분 인덱스로 해결</td>
+<td>필터-페이로드 인덱싱이 제품 기능으로 내장</td>
+</tr>
+<tr>
+<td>삭제·정합성</td>
+<td>트랜잭션 안에서 원본과 함께 삭제</td>
+<td>별도 동기화 파이프라인 필요</td>
+</tr>
+<tr>
+<td>운영 인력</td>
+<td>PostgreSQL 운영 경험이 이미 있음</td>
+<td>전용 클러스터의 백업·업그레이드 절차를 새로 익혀야 함</td>
+</tr>
+<tr>
+<td>지연 목표</td>
+<td>p95 50~100ms면 충분</td>
+<td>p95 10ms 미만, 수만 QPS</td>
+</tr>
+<tr>
+<td>비용</td>
+<td>기존 DB 사양 증설분만</td>
+<td>노드·복제·메모리 단가가 별도로 붙음</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2-용량부터-손으로-계산했다">2. 용량부터 손으로 계산했다</h2>
+<p>벡터 검색을 붙일 때 가장 먼저 하는 실수가 "인덱스는 나중에"다. 저장 크기는 공식이 단순하니 미리 계산하는 게 맞다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">vector(d)   = <span class="t-num">4</span> * d + <span class="t-num">8</span> bytes   <span class="t-cm">-- 단정밀도</span>
+halfvec(d)  = <span class="t-num">2</span> * d + <span class="t-num">8</span> bytes   <span class="t-cm">-- 반정밀도</span>
+bit(d)      =     d / <span class="t-num">8</span> + <span class="t-num">8</span>     <span class="t-cm">-- 이진 양자화</span>
+sparsevec   = <span class="t-num">8</span> * nnz + <span class="t-num">16</span>      <span class="t-cm">-- 회소(0이 아닌 원소 기준)</span></code></pre></div>
+<p>1536차원이면 6,152바이트, 3072차원이면 12,296바이트다. 여기에 행 헤더(약 24바이트)와 페이지 여유율 10~20%를 더한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>저장 형태</th>
+<th>1건 크기</th>
+<th>100만 건</th>
+<th>1,000만 건</th>
+<th>HNSW 인덱스(≈1.3배)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>vector(1536)</td>
+<td>6,152 B</td>
+<td>5.7 GiB</td>
+<td>57 GiB</td>
+<td>7~8 GiB</td>
+</tr>
+<tr>
+<td>vector(3072)</td>
+<td>12,296 B</td>
+<td>11.5 GiB</td>
+<td>115 GiB</td>
+<td>15~16 GiB</td>
+</tr>
+<tr>
+<td>halfvec(1536)</td>
+<td>3,080 B</td>
+<td>2.9 GiB</td>
+<td>29 GiB</td>
+<td>4~5 GiB</td>
+</tr>
+<tr>
+<td>halfvec(3072)</td>
+<td>6,152 B</td>
+<td>5.7 GiB</td>
+<td>57 GiB</td>
+<td>7~8 GiB</td>
+</tr>
+<tr>
+<td>bit(1536)</td>
+<td>200 B</td>
+<td>190 MiB</td>
+<td>1.9 GiB</td>
+<td>0.3~0.5 GiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 실무 함정 하나. <strong>3072차원은 <code>vector</code> 타입으로 HNSW 인덱스를 만들 수 없다.</strong> pgvector의 인덱스 차원 상한은 <code>vector</code> 2,000, <code>halfvec</code> 4,000, <code>bit</code> 64,000이다. OpenAI <code>text-embedding-3-large</code>를 그대로 쓰려면 (1) 차원을 1536으로 줄이거나(Matryoshka truncation) (2) <code>halfvec(3072)</code>로 저장하는 두 가지 중 하나를 골라야 한다. 후자가 정확도 손실이 가장 적고 저장량도 1536 <code>vector</code>와 같다.</p>
+<p>차원 선택은 정확도와 비용의 교환이다. 실제 문서 검색에서 1536과 3072의 Recall 차이는 1~2%p 수준인 반면, 저장·인덱스·빌드 시간은 두 배다. 처음에는 1536으로 시작하고, 검색 실패 사례가 쌓일 때 차원을 올리는 편이 합리적이다. 반대로 이미 3-small(1536)로 색인해 놓고 3-large(3072)로 바꾸면 기존 벡터와 섞을 수 없으므로 전체 재임베딩이 필요하다. 차원 변경은 "조용한 마이그레이션"이 아니라 별도 프로젝트로 잡는다.</p>
+<p>메모리도 같이 계산해야 한다. HNSW는 그래프를 랜덤하게 탐색하므로 인덱스 일부가 디스크로 밀리면 지연이 10배 이상 뛴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">필요 RAM ≈ HNSW 인덱스 크기 + 활성 힙 페이지 + shared_buffers 여유
+        ≈ N * (4 * d + 8) * 1.3</code></pre></div>
+<p>예를 들어 청크 500만 건, 1536차원이면 원본 28.6GiB, HNSW 약 37GiB다. <code>shared_buffers</code>를 25%로 잡는 관례를 따르면 128GiB 서버가 필요하다. 여기서 <code>halfvec</code>로 바꾸면 원본 14.3GiB, 인덱스 약 19GiB로 줄어 64GiB 서버에 들어간다. 사양을 두 배로 올리는 것보다 저장 타입을 바꾸는 것이 먼저다.</p>
+<p>조회 시 메모리도 따로 봐야 한다. 정렬·해시에 쓰는 <code>work_mem</code>과 별개로, pgvector는 ANN 스캔에 <code>work_mem × hnsw.scan_mem_multiplier</code>(기본 1)만큼을 쓴다. 커넥션이 200개인 서비스에서 <code>work_mem</code>을 64MB로 두면 최악의 경우 12GB가 스캔에만 쓰인다. <code>work_mem</code>은 세션 단위가 아니라 정렬·해시 노드마다 곱해진다는 점을 기억해야 한다.</p>
+<hr />
+<h2 id="3-ivfflat인가-hnsw인가--파라미터는-측정으로만">3. IVFFlat인가 HNSW인가 — 파라미터는 측정으로만</h2>
+<h3 id="31-내부-동작의-차이">3.1 내부 동작의 차이</h3>
+<p>IVFFlat은 벡터를 <code>lists</code> 개의 클러스터로 나누고, 각 클러스터의 중심(centroid)을 저장한다. 질의가 오면 중심이 질의 벡터와 가장 가까운 <code>probes</code> 개의 리스트만 열어 후보를 비교한다.</p>
+<ul>
+<li>인덱스를 만들 때 테이블에 데이터가 있어야 한다. k-means 학습이 필요하기 때문이다. 빈 테이블에 만들면 리스트가 무의미해지고, 이후 삽입되는 벡터가 한두 리스트에 몰려 Recall이 붕괴한다.</li>
+<li>리스트 수의 출발점은 <code>rows / 1000</code>(100만 건 이하), 100만 건 초과면 <code>sqrt(rows)</code>다.</li>
+<li><code>ivfflat.probes</code>는 1.0부터 기본값이 -1이며 <code>sqrt(lists)</code>로 해석된다(그 이전 버전의 기본값은 1). 이 값을 늘리면 Recall이 오르고 순차 스캔에 가까워진다.</li>
+<li>삽입은 centroid 기준으로 리스트에 추가되므로 학습 이후 데이터 분포가 크게 바뀌면 리스트 균형이 깨진다. 분포가 바뀌면 <code>REINDEX</code>가 필요하다.</li>
+</ul>
+<p>HNSW는 벡터를 여러 층의 그래프에 배치한다. 최상층은 성긴 그래프(장거리 이동), 하위층으로 갈수록 촘촘해진다. 질의는 최상층에서 탐욕적으로 가까운 노드로 이동하며 내려오고, 최하층에서 <code>ef_search</code> 크기의 후보 집합을 유지하며 이웃을 확장한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>파라미터</th>
+<th>기본값</th>
+<th>의미</th>
+<th>올리면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>m</code></td>
+<td>16</td>
+<td>각 노드가 유지하는 최대 연결 수</td>
+<td>Recall↑, 인덱스 크기↑, 삽입 느려짐</td>
+</tr>
+<tr>
+<td><code>ef_construction</code></td>
+<td>64</td>
+<td>그래프 구축 시 후보 집합 크기</td>
+<td>Recall↑, 빌드 시간↑</td>
+</tr>
+<tr>
+<td><code>hnsw.ef_search</code></td>
+<td>40</td>
+<td>질의 시 후보 집합 크기</td>
+<td>Recall↑, 지연↑ (질의마다 <code>SET LOCAL</code> 가능)</td>
+</tr>
+<tr>
+<td><code>hnsw.max_scan_tuples</code></td>
+<td>20,000</td>
+<td>한 질의가 훑는 최대 튜플 수</td>
+<td>필터 결합 시 Recall↑, 지연↑</td>
+</tr>
+<tr>
+<td><code>hnsw.scan_mem_multiplier</code></td>
+<td>1</td>
+<td>스캔 메모리 = <code>work_mem</code> × 이 값</td>
+<td>필터 결합 시 Recall↑, 메모리↑</td>
+</tr>
+</tbody>
+</table></div>
+<p>HNSW는 학습 단계가 없어 빈 테이블에도 만들 수 있고, 필터가 없을 때 속도-재현율 곡선이 IVFFlat보다 좋다. 대신 빌드가 느리고 메모리를 많이 쓴다.</p>
+<h3 id="32-두-인덱스-비교">3.2 두 인덱스 비교</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>IVFFlat</th>
+<th>HNSW</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>빌드 속도</td>
+<td>빠름</td>
+<td>느림(데이터량에 비선형)</td>
+</tr>
+<tr>
+<td>메모리 사용</td>
+<td>적음(중심점만)</td>
+<td>많음(그래프 전체)</td>
+</tr>
+<tr>
+<td>삽입 비용</td>
+<td>낮음</td>
+<td>높음(이웃 재연결)</td>
+</tr>
+<tr>
+<td>무필터 Recall</td>
+<td>0.90~0.95 (튜닝 후 0.97)</td>
+<td>0.95~0.99</td>
+</tr>
+<tr>
+<td>필터 결합</td>
+<td>취약(리스트 경계)</td>
+<td>취약(그래프가 전역)</td>
+</tr>
+<tr>
+<td>삭제 후 상태</td>
+<td>리스트에 dead tuple 누적</td>
+<td>그래프에 노드 잔존, VACUUM 느림</td>
+</tr>
+<tr>
+<td>재학습 필요</td>
+<td>분포 변화 시 필요</td>
+<td>불필요</td>
+</tr>
+<tr>
+<td>적합한 상황</td>
+<td>쓰기 많고 Recall 0.95면 충분</td>
+<td>읽기 중심, Recall 0.98 목표</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="33-파라미터-튜닝은-측정으로만">3.3 파라미터 튜닝은 측정으로만</h3>
+<p>감으로 <code>ef_search = 100</code>을 걸면 느려지기는 하지만 Recall이 얼마나 올랐는지는 모른다. 아래 순서를 고정한다.</p>
+<ol>
+<li>정답 집합(ground truth)을 만든다 — 표본 질의 200개에 대해 인덱스를 끄고 정확 검색 결과와 top-10을 저장한다.</li>
+<li>Recall@10을 계산한다 — 인덱스 결과와 정답의 교집합 비율이다.</li>
+<li>파라미터를 바꿔가며 (지연, Recall) 쌍을 기록한다 — 목표 Recall을 넘는 점들 중, 그 안에서 가장 빠른 조합을 고른다.</li>
+<li>운영 표본으로 매일 재측정한다 — 대량 적재·삭제 후 Recall이 조용히 떨어지는 것을 잡는다.</li>
+</ol>
+<p>정답 집합을 만드는 가장 간단한 방법은 표본 질의를 테이블에 넣고 정확 검색 결과를 별도 테이블에 저장하는 것이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> recall_eval (qid int, qvec vector(<span class="t-num">1536</span>), expected bigint[]);
+<span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL enable_indexscan = off;   <span class="t-cm">-- 인덱스를 끄고 정확 검색을 강제</span>
+<span class="t-kw">SET</span> LOCAL enable_bitmapscan = off;
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> recall_eval
+<span class="t-kw">SELECT</span> <span class="t-num">1</span>, v,
+       (<span class="t-kw">SELECT</span> array_agg(id <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; v)
+          <span class="t-kw">FROM</span> (<span class="t-kw">SELECT</span> id, embedding <span class="t-kw">FROM</span> doc_chunks
+                 <span class="t-kw">WHERE</span> tenant_id = <span class="t-num">42</span>
+                 <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; v <span class="t-kw">LIMIT</span> <span class="t-num">10</span>) s)
+<span class="t-kw">FROM</span> (<span class="t-kw">SELECT</span> <span class="t-st">'[0.01,0.02,...]'</span>::vector(<span class="t-num">1536</span>) <span class="t-kw">AS</span> v) q;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<p>제 랩(100만 청크, 1536차원)에서 나온 값은 이랬다. <code>m=16, ef_construction=64</code> 기본값에서 <code>ef_search=40</code>일 때 Recall@10 0.93, p95 12ms. <code>ef_search=80</code>에서 0.97, p95 19ms. <code>ef_construction=128</code>로 다시 빌드한 뒤 같은 <code>ef_search=80</code>에서 0.985, p95 21ms. 빌드는 한 번, 질의는 영원이므로 <code>ef_construction</code>을 올려 두는 것이 남는 장사였다.</p>
+<hr />
+<h2 id="4-필터를-붙이는-순간-recall이-무너진다">4. 필터를 붙이는 순간 Recall이 무너진다</h2>
+<p>여기서 pgvector에서 가장 많이 밟는 지뢰가 있다. PostgreSQL 실행기는 <code>WHERE tenant_id = 42 ORDER BY embedding &lt;=&gt; $1 LIMIT 10</code>을 만나면 HNSW 인덱스로 먼저 후보를 뽑고, 그다음에 <code>tenant_id</code> 조건을 적용한다. 즉 <strong>Post-filtering</strong>이다.</p>
+<p>테넌트가 200개이고 데이터가 균등하다면 <code>ef_search=40</code>으로 뽑은 40개 중 내 테넌트 것은 0.2개꼴이다. 결과는 0~2건, Recall 0.1 수준이 된다. 인덱스가 잘못된 게 아니라 인덱스가 전역 그래프이기 때문에 생기는 구조적 문제다.</p>
+<p>증상은 이렇게 나타난다. 필터 없이 테스트하면 잘 되는데, 테넌트 조건을 붙이면 결과 개수가 <code>LIMIT</code>보다 적게 나오고, <code>EXPLAIN</code>에는 <code>Index Scan using ...</code>과 <code>Rows Removed by Filter</code>가 함께 보인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=... rows=10)
+  -&gt;  Index Scan using doc_chunks_embedding_idx on doc_chunks
+        Filter: (tenant_id = 42)
+        Rows Removed by Filter: 38</code></pre></div>
+<p>해법은 네 가지다. 상황별로 고른다.</p>
+<p><strong>(1) 부분 인덱스(Partial Index)</strong> — 테넌트 수가 적고 트래픽이 큰 소수 테넌트가 있을 때 가장 효과적이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> doc_chunks_emb_t42_idx
+  <span class="t-kw">ON</span> doc_chunks <span class="t-kw">USING</span> hnsw (embedding vector_cosine_ops)
+  <span class="t-kw">WHERE</span> tenant_id = <span class="t-num">42</span>;</code></pre></div>
+<p>질의에 <code>tenant_id = 42</code>가 상수로 들어가야 플래너가 인덱스를 고른다. 바인드 파라미터($1)로 넘기면 일반 플랜 캐시에서는 매칭되지 않으므로 주의하자. 테넌트가 10~30개 수준이면 이 방식이 가장 단순하고 성능도 좋다.</p>
+<p><strong>(2) 테넌트별 파티셔닝</strong> — 테넌트 수십~수백 개이고 삭제·격리가 중요할 때 쓴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> doc_chunks (
+  tenant_id int <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>, id bigint, content text,
+  embedding vector(<span class="t-num">1536</span>)
+) <span class="t-kw">PARTITION</span> <span class="t-kw">BY</span> LIST (tenant_id);
+<span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> doc_chunks_t42 <span class="t-kw">PARTITION</span> OF doc_chunks <span class="t-kw">FOR</span> <span class="t-kw">VALUES</span> <span class="t-kw">IN</span> (<span class="t-num">42</span>);
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">ON</span> doc_chunks_t42 <span class="t-kw">USING</span> hnsw (embedding vector_cosine_ops);</code></pre></div>
+<p>pgvector도 멀티테넌시에서는 리스트 파티셔닝 또는 테이블 분리를 권장한다. 다른 테넌트의 벡터가 Recall과 속도에 영향을 주지 않는 점이 핵심이다. 파티션이 너무 많아지면 플래너 시간과 카탈로그 부하가 늘어나므로 100개 이하로 권한다.</p>
+<p><strong>(3) Iterative Scan</strong> — pgvector 0.8에서 들어온 기능이다. 후보가 부족하면 인덱스를 계속 훑어 조건을 만족하는 행을 더 모은다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.iterative_scan = strict_order;   <span class="t-cm">-- 또는 relaxed_order</span>
+<span class="t-kw">SET</span> LOCAL hnsw.max_scan_tuples = <span class="t-num">40000</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.ef_search = <span class="t-num">40</span>;
+<span class="t-kw">SELECT</span> id, content <span class="t-kw">FROM</span> doc_chunks
+<span class="t-kw">WHERE</span> tenant_id = <span class="t-num">42</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; $<span class="t-num">1</span> <span class="t-kw">LIMIT</span> <span class="t-num">10</span>;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<ul>
+<li><code>strict_order</code>: 거리 순서를 보장한다. 정확하지만 느리다.</li>
+<li><code>relaxed_order</code>: 순서가 약간 어긋날 수 있는 대신 빠르다. 최종 정렬을 애플리케이션에서 다시 하거나, MATERIALIZED CTE로 감싸 정렬하면 된다.</li>
+<li>0.8에서는 기본이 <code>off</code>라 명시적으로 켜야 하고, 1.0부터는 기본 동작이며 <code>max_scan_tuples</code>(기본 20,000)와 <code>work_mem × scan_mem_multiplier</code>가 상한 역할을 한다.</li>
+</ul>
+<p><strong>(4) 정확 검색으로 되돌리기</strong> — 필터 선택도가 아주 낮으면(예: 테넌트 문서 3,000건) 인덱스를 포기하는 편이 낫다. 필터 컬럼에 B-tree를 두고, 조건에 맞는 행만 정확 비교한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 테넌트당 수천 건 수준이면 이쪽이 더 정확하고 빠를 수 있다</span>
+<span class="t-kw">SET</span> LOCAL enable_indexscan = off;
+<span class="t-kw">SELECT</span> id <span class="t-kw">FROM</span> doc_chunks
+<span class="t-kw">WHERE</span> tenant_id = <span class="t-num">42</span> <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; $<span class="t-num">1</span> <span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>선택 기준은 간단하다. 필터 후 남는 행이 수천 건 이하면 정확 검색, 수만 건 이상이면 부분 인덱스나 파티션, 그 사이는 Iterative Scan이다.</p>
+<hr />
+<h2 id="5-키워드-검색은-bm25가-아니라-fts부터">5. 키워드 검색은 BM25가 아니라 FTS부터</h2>
+<p>PostgreSQL의 <code>ts_rank_cd</code>는 BM25가 아니다. TF-IDF에 가까운 경험적 점수이고, 문서 길이 정규화가 약하다. 그런데도 실무에서 FTS를 먼저 쓰는 이유는 <strong>추가 인프라 없이 동작하고, 정확한 단어 일치에서 벡터보다 강하기 때문</strong>이다. 제품명·에러코드·사람 이름처럼 임베딩이 잘 못 잡는 토큰은 키워드 검색이 압도적이다.</p>
+<p>한국어는 함정이 있다. PostgreSQL 기본 설정은 한국어 형태소 분석기가 없어서 <code>to_tsvector('english', ...)</code>를 쓰면 조사가 붙은 채로 토큰화된다. 선택지는 세 가지다.</p>
+<ul>
+<li><strong>bigram 계열 확장</strong>(<code>pg_bigm</code>) 또는 <strong>pgroonga</strong> — 한국어·일본어에 강하고 도입이 쉽다. <code>pg_bigm</code>은 <code>gin_bigm_ops</code>로 LIKE <code>'%검색어%'</code>까지 인덱스로 처리한다.</li>
+<li><strong>mecab-ko 기반 커스텀 텍스트 검색 설정</strong> — 품질이 가장 좋지만 서버에 형태소 분석기를 설치해야 한다.</li>
+<li><strong>애플리케이션에서 형태소 분석 후 <code>simple</code> 설정으로 색인</strong> — DB는 토큰 배열만 받는다. 운영 부담이 가장 적지만 분석기 변경 시 재색인이 필요하다.</li>
+</ul>
+<p>진짜 BM25 점수가 필요하면 <code>pg_search</code>(ParadeDB) 같은 확장을 검토한다. 다만 하이브리드 검색에서는 순위만 필요하므로, RRF를 쓸 때는 <code>ts_rank_cd</code>로도 충분한 경우가 많다.</p>
+<h3 id="51-rrf로-두-순위를-합친다">5.1 RRF로 두 순위를 합친다</h3>
+<p>벡터 점수(코사인 거리)와 키워드 점수는 스케일이 달라서 더할 수 없다. 그래서 점수가 아니라 <strong>순위</strong>를 합치는 RRF(Reciprocal Rank Fusion)를 쓴다. 상수 k=60이 원 논문의 값이고, 실무에서도 그대로 쓴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WITH</span> vec <span class="t-kw">AS</span> (
+  <span class="t-kw">SELECT</span> c.id, row_number() <span class="t-kw">OVER</span> (<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> c.embedding &lt;=&gt; $<span class="t-num">1</span>::vector(<span class="t-num">1536</span>)) <span class="t-kw">AS</span> rnk
+  <span class="t-kw">FROM</span> doc_chunks c
+  <span class="t-kw">WHERE</span> c.tenant_id = $<span class="t-num">3</span> <span class="t-kw">AND</span> c.embedding <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>
+  <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> c.embedding &lt;=&gt; $<span class="t-num">1</span>::vector(<span class="t-num">1536</span>) <span class="t-kw">LIMIT</span> <span class="t-num">50</span>
+), kw <span class="t-kw">AS</span> (
+  <span class="t-kw">SELECT</span> c.id, row_number() <span class="t-kw">OVER</span> (
+           <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> ts_rank_cd(c.tsv, websearch_to_tsquery(<span class="t-st">'simple'</span>, $<span class="t-num">2</span>)) <span class="t-kw">DESC</span>) <span class="t-kw">AS</span> rnk
+  <span class="t-kw">FROM</span> doc_chunks c
+  <span class="t-kw">WHERE</span> c.tenant_id = $<span class="t-num">3</span> <span class="t-kw">AND</span> c.tsv @@ websearch_to_tsquery(<span class="t-st">'simple'</span>, $<span class="t-num">2</span>)
+  <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> ts_rank_cd(c.tsv, websearch_to_tsquery(<span class="t-st">'simple'</span>, $<span class="t-num">2</span>)) <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">50</span>
+)
+<span class="t-kw">SELECT</span> <span class="t-kw">coalesce</span>(v.id, k.id) <span class="t-kw">AS</span> id,
+       <span class="t-kw">coalesce</span>(<span class="t-num">1.0</span>/(<span class="t-num">60</span>+v.rnk),<span class="t-num">0</span>) + <span class="t-kw">coalesce</span>(<span class="t-num">1.0</span>/(<span class="t-num">60</span>+k.rnk),<span class="t-num">0</span>) <span class="t-kw">AS</span> rrf
+<span class="t-kw">FROM</span> vec v <span class="t-kw">FULL</span> <span class="t-kw">OUTER</span> <span class="t-kw">JOIN</span> kw k <span class="t-kw">ON</span> v.id = k.id
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> rrf <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>RRF의 장점은 정규화가 필요 없다는 것이다. 단점은 상위 순위에 가중치를 주기 어렵다는 것이다. 키워드 일치를 더 신뢰해야 하는 도메인에서는 <code>1.0 / (60 + rnk)</code>의 분자에 가중치를 곱해 조정한다. 가중치를 넣으면 로그로 A/B 비교할 수 있게 <code>rrf_w</code> 값을 함께 남기자.</p>
+<p>여기에도 실무 함정이 있다. 위 SQL의 <code>vec</code> CTE는 필터 문제를 그대로 안고 있다. <code>LIMIT 50</code> 안에 내 테넌트 결과가 부족하면 RRF 전체가 무너진다. 세션 시작 시 <code>SET LOCAL hnsw.iterative_scan = relaxed_order</code>를 걸거나, 테넌트 파티션을 쓰자. 하이브리드 검색에서 "벡터 쪽 후보가 0건"인 장애는 대개 이 설정 하나로 해결된다.</p>
+<hr />
+<h2 id="6-적재삭제-동기화--rag에서-가장-사고가-나는-지점">6. 적재·삭제 동기화 — RAG에서 가장 사고가 나는 지점</h2>
+<p>RAG에서 가장 사고가 나는 지점은 검색 품질이 아니라 <strong>적재 누락</strong>이다. 문서는 지웠는데 청크가 남아 있으면, 챗봇이 삭제된 계약서를 인용한다. 아래 다섯 가지를 기본 패턴으로 두자.</p>
+<p><strong>(1) 내용 해시로 재임베딩을 건너뛴다</strong> — 임베딩은 토큰 과금이고, 같은 내용을 다시 넣는 것은 순수 낭비다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> doc_chunks (tenant_id, doc_id, chunk_no, content, content_hash,
+                        token_cnt, meta, embedding)
+<span class="t-kw">VALUES</span> ($<span class="t-num">1</span>, $<span class="t-num">2</span>, $<span class="t-num">3</span>, $<span class="t-num">4</span>, sha256($<span class="t-num">4</span>::bytea), $<span class="t-num">5</span>, $<span class="t-num">6</span>, $<span class="t-num">7</span>)
+<span class="t-kw">ON</span> CONFLICT (doc_id, chunk_no) DO <span class="t-kw">UPDATE</span>
+<span class="t-kw">SET</span> content = EXCLUDED.content,
+    content_hash = EXCLUDED.content_hash,
+    meta = EXCLUDED.meta,
+    embedding = EXCLUDED.embedding,
+    updated_at = now()
+<span class="t-kw">WHERE</span> doc_chunks.content_hash <span class="t-kw">IS</span> <span class="t-kw">DISTINCT</span> <span class="t-kw">FROM</span> EXCLUDED.content_hash;</code></pre></div>
+<p><code>WHERE</code> 절이 핵심이다. 해시가 같으면 UPDATE를 하지 않으므로 임베딩과 인덱스 갱신 비용이 0이 된다.</p>
+<p><strong>(2) 문서가 짧아지면 남는 청크를 지운다</strong> — 청크 수가 12개에서 7개로 줄었을 때 upsert만 하면 8~12번 청크가 살아남는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">DELETE</span> <span class="t-kw">FROM</span> doc_chunks <span class="t-kw">WHERE</span> doc_id = $<span class="t-num">1</span> <span class="t-kw">AND</span> chunk_no &gt;= $<span class="t-num">2</span>;  <span class="t-cm">-- $2 = 새 청크 수</span></code></pre></div>
+<p><strong>(3) 삭제는 소프트 삭제 후 배치로</strong> — <code>documents.deleted_at</code>을 세우고, 검색 쿼리에서 <code>deleted_at IS NULL</code>을 조건에 넣는다. 실제 삭제는 야간 배치가 <code>DELETE ... WHERE deleted_at &lt; now() - interval '7 days'</code>로 처리한다. 즉시 삭제가 필요하면 파티션 단위 <code>DROP PARTITION</code>이 가장 깔끔하다.</p>
+<p><strong>(4) 변경 이벤트는 outbox로</strong> — 원본 트랜잭션 안에서 <code>doc_events</code>에 이벤트를 남기고, 워커가 읽어 임베딩한다. 트랜잭션과 임베딩 호출을 한 흐름에 묶으면 외부 API 장애가 DB 트랜잭션을 잡아먹는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> doc_events (
+  id bigserial <span class="t-kw">PRIMARY</span> <span class="t-kw">KEY</span>,
+  doc_id uuid <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>,
+  op text <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> CHECK (op <span class="t-kw">IN</span> (<span class="t-st">'upsert'</span>,<span class="t-st">'delete'</span>)),
+  payload jsonb <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">DEFAULT</span> <span class="t-st">'{}'</span>::jsonb,
+  created_at timestamptz <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">DEFAULT</span> now(),
+  processed_at timestamptz
+);
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">ON</span> doc_events (created_at) <span class="t-kw">WHERE</span> processed_at <span class="t-kw">IS</span> <span class="t-kw">NULL</span>;</code></pre></div>
+<p><strong>(5) 하루 한 번 정합성 점검</strong> — 아래 쿼리 중 하나라도 0이 아니면 즉시 원인을 찾는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 살아 있는 문서에 청크가 없음</span>
+<span class="t-kw">SELECT</span> d.id <span class="t-kw">FROM</span> documents d
+<span class="t-kw">WHERE</span> d.deleted_at <span class="t-kw">IS</span> <span class="t-kw">NULL</span>
+  <span class="t-kw">AND</span> <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> (<span class="t-kw">SELECT</span> <span class="t-num">1</span> <span class="t-kw">FROM</span> doc_chunks c <span class="t-kw">WHERE</span> c.doc_id = d.id);
+<span class="t-cm">-- 2) 삭제된 문서의 청크가 남음</span>
+<span class="t-kw">SELECT</span> c.doc_id, <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> doc_chunks c
+<span class="t-kw">JOIN</span> documents d <span class="t-kw">ON</span> d.id = c.doc_id
+<span class="t-kw">WHERE</span> d.deleted_at <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> c.doc_id;
+<span class="t-cm">-- 3) 임베딩이 비어 있는 청크 (NULL 벡터는 인덱스에 없다)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> doc_chunks <span class="t-kw">WHERE</span> embedding <span class="t-kw">IS</span> <span class="t-kw">NULL</span>;</code></pre></div>
+<p>3번은 <code>NULL</code> 벡터가 인덱스에 들어가지 않는다는 점과 연결된다. 임베딩 API가 일부 실패한 채로 적재가 끝나면, 그 청크는 <strong>영원히 검색되지 않는다.</strong> <code>embedding IS NULL</code> 모니터링은 선택이 아니라 필수다.</p>
+<hr />
+<h2 id="7-text-to-sql-가드레일--프롬프트가-아니라-권한">7. Text-to-SQL 가드레일 — 프롬프트가 아니라 권한</h2>
+<p>Text-to-SQL 데모는 잘 된다. 문제는 데모에 없는 질문이 들어올 때다. 현장에서 실제로 관측되는 사고는 다음 다섯 가지다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>사고 유형</th>
+<th>구체적 형태</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>풀스캔 폭주</td>
+<td>인덱스 없는 컬럼 조건, <code>LIKE '%키워드%'</code></td>
+<td>커넥션 점유, 전체 응답 지연</td>
+</tr>
+<tr>
+<td>Cartesian Join</td>
+<td>조인 조건 누락, <code>CROSS JOIN</code> 생성</td>
+<td>행 수 폭발, 임시 파일 가득 참</td>
+</tr>
+<tr>
+<td>DDL/DML 실행</td>
+<td>"정리해줘"를 DELETE로 해석</td>
+<td>데이터 유실</td>
+</tr>
+<tr>
+<td>함수 악용</td>
+<td><code>pg_sleep</code>, <code>pg_read_file</code>, 서비스 중가</td>
+<td>서비스 정지, 정보 노출</td>
+</tr>
+<tr>
+<td>범위 초과 조회</td>
+<td>테넌트 조건 누락, 전체 고객 조회</td>
+<td>개인정보 사고</td>
+</tr>
+</tbody>
+</table></div>
+<p>방어는 한 겹으로는 부족하다. 권한으로 막고, 세션으로 제한하고, 문장으로 검증한다.</p>
+<h3 id="71-1겹--read-only-전용-role">7.1 1겹 — Read-Only 전용 Role</h3>
+<p>LLM이 쓰는 계정은 애플리케이션 계정과 반드시 분리한다. 슈퍼유저나 테이블 소유자 계정을 쓰면 read-only 설정도 우회 가능하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">ROLE</span> ai_ro LOGIN PASSWORD <span class="t-st">'change-me'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> default_transaction_read_only = <span class="t-kw">on</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> statement_timeout = <span class="t-st">'5s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> lock_timeout = <span class="t-st">'2s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> idle_in_transaction_session_timeout = <span class="t-st">'10s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> work_mem = <span class="t-st">'32MB'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> temp_file_limit = <span class="t-st">'512MB'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> search_path = sem, pg_catalog;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> ai_ro <span class="t-kw">SET</span> log_statement = <span class="t-st">'all'</span>;
+<span class="t-kw">GRANT</span> CONNECT <span class="t-kw">ON</span> DATABASE appdb TO ai_ro;
+<span class="t-kw">REVOKE</span> <span class="t-kw">ALL</span> <span class="t-kw">ON</span> SCHEMA public <span class="t-kw">FROM</span> PUBLIC;
+<span class="t-kw">GRANT</span> USAGE <span class="t-kw">ON</span> SCHEMA sem TO ai_ro;
+<span class="t-kw">GRANT</span> <span class="t-kw">SELECT</span> <span class="t-kw">ON</span> <span class="t-kw">ALL</span> TABLES <span class="t-kw">IN</span> SCHEMA sem TO ai_ro;
+<span class="t-kw">ALTER</span> <span class="t-kw">DEFAULT</span> PRIVILEGES <span class="t-kw">IN</span> SCHEMA sem <span class="t-kw">GRANT</span> <span class="t-kw">SELECT</span> <span class="t-kw">ON</span> TABLES TO ai_ro;</code></pre></div>
+<p>포인트는 <code>sem</code> 스키마에 뷰만 두고 물리 테이블은 노출하지 않는 것이다. <code>pg_read_all_data</code> 롤(PostgreSQL 14+)은 절대 주지 않는다. 이름은 읽기 전용처럼 보이지만 모든 스키마의 모든 테이블을 읽을 수 있다.</p>
+<p>부여 후에는 <strong>반드시 실패하는지 확인</strong>한다. 확인하지 않은 가드레일은 가드레일이 아니다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- ai_ro로 접속 후 실행. 모두 실패해야 정상이다.</span>
+<span class="t-kw">SELECT</span> current_user, current_setting(<span class="t-st">'transaction_read_only'</span>); <span class="t-cm">-- on 이어야 함</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> sem.should_fail (id int);      <span class="t-cm">-- ERROR: read-only transaction</span>
+<span class="t-kw">UPDATE</span> sem.v_orders <span class="t-kw">SET</span> amount = <span class="t-num">0</span>;         <span class="t-cm">-- ERROR: cannot update view</span>
+<span class="t-kw">SELECT</span> pg_read_file(<span class="t-st">'/etc/passwd'</span>);         <span class="t-cm">-- ERROR: permission denied</span>
+<span class="t-kw">SELECT</span> pg_sleep(<span class="t-num">30</span>);                        <span class="t-cm">-- ERROR: statement timeout (5s)</span>
+<span class="t-kw">SELECT</span> has_table_privilege(<span class="t-st">'ai_ro'</span>,<span class="t-st">'public.orders'</span>,<span class="t-st">'SELECT'</span>); <span class="t-cm">-- false</span></code></pre></div>
+<p><code>SECURITY DEFINER</code> 함수는 소유자 권한으로 실행되므로 읽기 전용 롤이 우회된다. <code>sem</code> 스키마에 이런 함수를 두지 말고, 있다면 <code>REVOKE EXECUTE ... FROM PUBLIC</code>으로 회수한다. 또한 <code>search_path</code>에 <code>pg_temp</code>가 앞서면 임시 객체로 함수를 가로챌 수 있으므로 <code>search_path</code>를 명시적으로 고정한다.</p>
+<h3 id="72-2겹--세션-가드레일">7.2 2겹 — 세션 가드레일</h3>
+<p>권한이 있어도 오래 도는 쿼리는 서비스를 잡는다. 세션 단위 상한을 걸자. 애플리케이션은 요청마다 트랜잭션을 열고 <code>SET LOCAL</code>로 요청에만 적용한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>권장값</th>
+<th>막는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>statement_timeout</code></td>
+<td>5s (대화형), 30s (리포트)</td>
+<td>폭주 쿼리, Cartesian Join</td>
+</tr>
+<tr>
+<td><code>lock_timeout</code></td>
+<td>2s</td>
+<td>DDL 대기로 인한 연쇄 락</td>
+</tr>
+<tr>
+<td><code>idle_in_transaction_session_timeout</code></td>
+<td>10s</td>
+<td>열린 채 방치된 트랜잭션</td>
+</tr>
+<tr>
+<td><code>work_mem</code></td>
+<td>32MB</td>
+<td>정렬·해시 메모리 폭증</td>
+</tr>
+<tr>
+<td><code>temp_file_limit</code></td>
+<td>512MB</td>
+<td>임시 파일로 디스크 고갈</td>
+</tr>
+<tr>
+<td><code>default_transaction_read_only</code></td>
+<td>on</td>
+<td>DDL/DML</td>
+</tr>
+<tr>
+<td><code>row_security</code></td>
+<td>on</td>
+<td>RLS 우회</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL statement_timeout = <span class="t-st">'5s'</span>;
+<span class="t-kw">SET</span> LOCAL transaction_read_only = <span class="t-kw">on</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.ef_search = <span class="t-num">40</span>;
+<span class="t-kw">SELECT</span> ...;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<p>MySQL·Oracle을 쓴다면 대응 설정이 다르다. MySQL은 <code>SET SESSION max_execution_time = 5000</code>(밀리초), <code>SET SESSION transaction_read_only = 1</code>, 쿼리 힌트 <code>MAX_EXECUTION_TIME(5000)</code>, 그리고 <code>sql_safe_updates</code>(UPDATE/DELETE에 키 조건 강제)를 쓴다. Oracle은 <code>ALTER PROFILE ... LIMIT CPU_PER_CALL, IDLE_TIME</code>, <code>ALTER SESSION SET optimizer_goal</code>보다 읽기 전용 사용자 + VPD/RLS 조합이 실무적이다.</p>
+<h3 id="73-3겹--문장-검증-파이프라인">7.3 3겹 — 문장 검증 파이프라인</h3>
+<p>LLM이 만든 SQL을 그대로 실행하지 않는다. 실행 전에 네 단계를 통과시킨다.</p>
+<ol>
+<li><strong>파서 검증</strong> — <code>pglast</code> 같은 파서로 단일 문장인지, <code>SELECT/WITH</code>만 있는지 확인한다. 정규식으로 <code>DROP</code>을 찾는 방식은 주석·대소문자·<code>WITH ... DELETE</code>에 뚫린다.</li>
+<li><strong>비용 사전 검사</strong> — <code>EXPLAIN (FORMAT JSON, COSTS TRUE)</code>만 실행해 예상 비용과 계획 노드를 본다. <code>Seq Scan</code>이 붙은 대형 테이블, <code>Nested Loop</code>에 조인 조건이 없는 노드, <code>Total Cost</code> 상한 초과를 걸러낸다. <code>EXPLAIN</code>은 실행하지 않으므로 안전하다.</li>
+<li><strong>행 수 상한 주입</strong> — 결과를 <code>SELECT * FROM (&lt;sql&gt;) t LIMIT 1000</code>으로 감싼다. 집계 쿼리에는 영향이 없고, 원시 목록 조회의 폭주를 막는다. 단, <code>LIMIT</code>은 스캔 비용을 줄이지 않으므로 2단계와 함께 써야 한다.</li>
+<li><strong>결과 반환 상한</strong> — 커서로 <code>fetchmany(1000)</code>까지만 읽고, 초과 시 잘랐다는 사실을 응답에 명시한다.</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">ast = pglast.parse_sql(sql)                  <span class="t-cm"># 1) 단일 SELECT인지</span>
+<span class="t-kw">assert</span> <span class="t-kw">len</span>(ast) == <span class="t-num">1</span> <span class="t-kw">and</span> is_select_only(ast)
+plan = conn.execute(f<span class="t-st">"EXPLAIN (FORMAT JSON) {sql}"</span>)  <span class="t-cm"># 2) 비용 사전 검사</span>
+<span class="t-kw">if</span> plan.total_cost &gt; 5_000_000 <span class="t-kw">or</span> has_unbounded_nested_loop(plan):
+    <span class="t-kw">raise</span> Rejected(<span class="t-st">"계획 비용 초과"</span>)
+cur = conn.execute(f<span class="t-st">"SELECT * FROM ({sql}) t LIMIT 1000"</span>)  <span class="t-cm"># 3) 상한 주입</span></code></pre></div>
+<h3 id="74-시맨틱-레이어--llm에게-물리-테이블을-주지-않는다">7.4 시맨틱 레이어 — LLM에게 물리 테이블을 주지 않는다</h3>
+<p>Text-to-SQL 정확도를 올리는 가장 효과적인 방법은 프롬프트 개선이 아니라 스키마를 줄이는 것이다. 물리 테이블 200개를 보여주면 LLM은 엉뚱한 테이블을 고른다. 대신 질문이 실제로 묻는 개념 단위로 뷰를 만든다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> SCHEMA sem;
+<span class="t-kw">CREATE</span> <span class="t-kw">VIEW</span> sem.v_orders_daily <span class="t-kw">AS</span>
+<span class="t-kw">SELECT</span> date_trunc(<span class="t-st">'day'</span>, o.created_at)::date <span class="t-kw">AS</span> order_date,
+       o.channel,
+       <span class="t-kw">count</span>(*)          <span class="t-kw">AS</span> order_count,
+       <span class="t-kw">sum</span>(o.amount)     <span class="t-kw">AS</span> gross_amount,
+       <span class="t-kw">sum</span>(o.amount - o.refund) <span class="t-kw">AS</span> net_amount
+<span class="t-kw">FROM</span> public.orders o
+<span class="t-kw">WHERE</span> o.status != <span class="t-st">'cancelled'</span>
+<span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>;
+COMMENT <span class="t-kw">ON</span> <span class="t-kw">VIEW</span> sem.v_orders_daily <span class="t-kw">IS</span>
+  <span class="t-st">'일자·채널별 주문 집계. gross_amount는 부가세 포함, net_amount는 환불 차감 후.'</span>;
+COMMENT <span class="t-kw">ON</span> <span class="t-kw">COLUMN</span> sem.v_orders_daily.net_amount <span class="t-kw">IS</span>
+  <span class="t-st">'환불 반영 매출. 경영 지표로 쓰는 값은 반드시 이 컬럼을 사용할 것.'</span>;</code></pre></div>
+<p><code>COMMENT ON</code>은 장식이 아니다. <code>information_schema</code>와 <code>col_description()</code>으로 그대로 읽히므로, 스키마 설명을 프롬프트에 자동으로 넣는 파이프라인의 입력이 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> c.table_name, c.column_name, c.data_type,
+       col_description(format(<span class="t-st">'%I.%I'</span>, c.table_schema, c.table_name)::regclass::oid,
+                       c.ordinal_position) <span class="t-kw">AS</span> comment
+<span class="t-kw">FROM</span> information_schema.columns c
+<span class="t-kw">WHERE</span> c.table_schema = <span class="t-st">'sem'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> c.table_name, c.ordinal_position;</code></pre></div>
+<p>시맨틱 레이어에 함께 두면 좋은 것들:</p>
+<ul>
+<li><strong>지표 정의 테이블</strong> — <code>metric_key, definition, formula, owner</code>. "활성 사용자가 30일인지 7일인지" LLM이 추측하지 않게 한다.</li>
+<li><strong>값 목록 뷰</strong> — <code>channel</code> 코드값처럼 LLM이 모르는 도메인 값을 보여준다.</li>
+<li><strong>질문-쿼리 예시 5~10개</strong> — few-shot이 선택도에 가장 크게 기여한다. 실제 사용 로그에서 성공한 쿼리를 골라 넣는다.</li>
+<li><strong>금지 표현</strong> — "전체", "모두"가 들어온 질문은 테넌트 조건을 강제하는 뷰로만 답하게 한다.</li>
+</ul>
+<h3 id="75-테넌트-격리는-rls로-마지막에-막는다">7.5 테넌트 격리는 RLS로 마지막에 막는다</h3>
+<p>프롬프트로 "테넌트 조건을 꼭 넣어라"고 부탁하는 것은 통제가 아니다. DB가 막아야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 뷰에는 정책을 걸 수 없다. 기반 테이블에 건다.</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> public.orders <span class="t-kw">ENABLE</span> <span class="t-kw">ROW</span> <span class="t-kw">LEVEL</span> <span class="t-kw">SECURITY</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> public.orders <span class="t-kw">FORCE</span> <span class="t-kw">ROW</span> <span class="t-kw">LEVEL</span> <span class="t-kw">SECURITY</span>;
+<span class="t-kw">CREATE</span> <span class="t-kw">POLICY</span> tenant_isolation <span class="t-kw">ON</span> public.orders
+  <span class="t-kw">USING</span> (tenant_id = current_setting(<span class="t-st">'app.tenant_id'</span>, true)::int);</code></pre></div>
+<p>애플리케이션은 요청마다 <code>SET LOCAL app.tenant_id = '42'</code>를 걸고, 그 값이 없으면 <code>current_setting(..., true)</code>가 NULL이 되어 어떤 행도 반환하지 않는다. 기본값이 "차단"이라는 점이 중요하다. 정책을 깜빡한 코드 경로가 데이터를 흘리지 않는다.</p>
+<p>뷰를 통해 노출하는 경우에는 뷰 소유자 권한으로 RLS가 우회될 수 있으므로, 뷰에 <code>security_invoker = true</code>(PostgreSQL 15+)를 설정하거나 <code>security_barrier</code>를 함께 검토한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> <span class="t-kw">VIEW</span> sem.v_orders_daily <span class="t-kw">SET</span> (security_invoker = true);</code></pre></div>
+<hr />
+<h2 id="8-ai에게-무엇을-넘기고-무엇을-빼는가">8. AI에게 무엇을 넘기고 무엇을 빼는가</h2>
+<p>LLM에게 실행계획을 주면 초보 DBA도 빠르게 가설을 세운다. 동시에, 프롬프트에 남은 것은 전부 외부로 나간다는 사실도 같이 받아들여야 한다. 판단 기준은 <strong>"이 값이 없어도 분석이 되는가"</strong>다. 대부분의 분석은 값 없이 된다. 필요한 것은 구조와 통계다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>넘겨도 되는 것</th>
+<th>넘으면 안 되는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EXPLAIN (FORMAT JSON)</code> 계획 트리</td>
+<td>실제 행 데이터, 샘플 10건</td>
+</tr>
+<tr>
+<td>정규화된 쿼리($1, $2)</td>
+<td>바인드 값, 리터럴 상수</td>
+</tr>
+<tr>
+<td>테이블·인덱스 이름, DDL</td>
+<td>고객명, 이메일, 전화번호, 주민번호</td>
+</tr>
+<tr>
+<td>행 수, 블록 수, 카디널리티</td>
+<td>접속 정보, 비밀번호, API 키</td>
+</tr>
+<tr>
+<td>대기 이벤트 상위 10개</td>
+<td>세션의 클라이언트 IP, 호스트명</td>
+</tr>
+<tr>
+<td>슬로우 쿼리 실행 시간·횟수</td>
+<td><code>pg_stat_activity</code>의 원문 전체</td>
+</tr>
+</tbody>
+</table></div>
+<p>가장 안전한 습관은 <code>pg_stat_statements</code>의 <strong>정규화된 텍스트</strong>를 쓰는 것이다. 이 뷰는 상수를 <code>$1</code>로 치환해 저장하므로 리터럴이 애초에 들어 있지 않다. 반대로 슬로우 쿼리 로그(<code>log_min_duration_statement</code>)는 원문을 남기므로 마스킹이 필요하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 로그에 바인드 값을 남기지 않도록 (PostgreSQL 13+)</span>
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> log_parameter_max_length = <span class="t-num">0</span>;
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> log_parameter_max_length_on_error = <span class="t-num">0</span>;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<h3 id="81-실행계획은-텍스트가-아니라-json으로">8.1 실행계획은 텍스트가 아니라 JSON으로</h3>
+<p>텍스트 계획은 사람이 읽기 좋고, JSON은 기계(LLM)도 두루 다루기 쉽다. 분석용으로는 JSON을 권한다. 필드 이름이 고정되어 있어 "여기서 Plan Rows와 Actual Rows가 1,000배 차이 난다"는 지시를 정확히 줄 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON)
+<span class="t-kw">SELECT</span> ...;</code></pre></div>
+<p>읽는 포인트는 네 가지다.</p>
+<ul>
+<li><strong>Plan Rows vs Actual Rows 불일치</strong> — 통계 문제이거나, 인덱스 추가가 아니라 <code>ANALYZE</code>가 먼저다.</li>
+<li><strong>Rows Removed by Filter</strong> — 필터로 버린 행 수다. 인덱스 컬럼 후보를 알려준다.</li>
+<li><strong>Buffers: shared read</strong> — 디스크에서 읽은 블록이다. 캐시 적중률을 저하의 직접 증거다.</li>
+<li><strong>loops</strong> — Nested Loop 안쪽 노드가 몇 번 실행됐는지다. <code>loops=10000</code>에 <code>read=1</code>이면 인덱스 스캔 10,000번이다.</li>
+</ul>
+<p>주의: <code>EXPLAIN ANALYZE</code>는 쿼리를 실제로 실행한다. 운영 DB에서 <code>DELETE</code>나 무거운 집계에 걸면 그 자체가 장애입니다. 리플리카나 스테이징에서 실행하고, 운영에서는 <code>EXPLAIN</code>(실행 없이 계획만) 또는 <code>auto_explain</code>의 샘플링을 쓰세요. <code>auto_explain.log_analyze = on</code>은 실행 결과를 로그에 남기므로 개인정보 관점에서도 신중해야 한다.</p>
+<h3 id="82-마스킹은-코드가-아니라-파이프라인에-둔다">8.2 마스킹은 코드가 아니라 파이프라인에 둔다</h3>
+<p>사람이 프롬프트를 복사해 붙이는 방식은 반드시 한 번은 새어 나간다. 마스킹은 자동화 단계에 넣고, 마스킹되지 않은 원문은 외부로 나가지 못하게 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">import</span> re
+RULES = [
+    (re.compile(r<span class="t-st">"\b\d{6}-?[1-4]\d{6}\b"</span>), <span class="t-st">"rrn"</span>),
+    (re.compile(r<span class="t-st">"\b01[016789]-?\d{3,4}-?\d{4}\b"</span>), <span class="t-st">"phone"</span>),
+    (re.compile(r<span class="t-st">"[\w.+-]+@[\w-]+[\w.]+"</span>), <span class="t-st">"email"</span>),
+    (re.compile(r<span class="t-st">"\b(?:\d{4}-?){3}\d{4}\b"</span>), <span class="t-st">"card"</span>),
+    (re.compile(r<span class="t-st">"\b\d{1,3}(?:\.\d{1,3}){3}\b"</span>), <span class="t-st">"ip"</span>),
+    (re.compile(r<span class="t-st">"\bAKIA[0-9A-Z]{16}\b"</span>), <span class="t-st">"aws_key"</span>),
+    (re.compile(r<span class="t-st">"\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}\b"</span>), <span class="t-st">"jwt"</span>),
+]
+<span class="t-kw">def</span> mask(text: <span class="t-kw">str</span>) -&gt; <span class="t-kw">str</span>:
+    <span class="t-kw">for</span> rx, token <span class="t-kw">in</span> RULES:
+        text = rx.sub(token, text)
+    <span class="t-kw">return</span> text</code></pre></div>
+<p>정규식만으로는 부족하다. 한글 이름, 주소, 계좌번호는 패턴이 일정하지 않다. 그래서 다음 세 가지를 함께 쓴다.</p>
+<ol>
+<li><strong>허용 목록 방식</strong> — 계획 JSON에서 <code>Node Type, Relation Name, Plan Rows, Total Cost, Buffers</code> 등 필요한 키만 추출해 재구성한다. 화이트리스트가 블랙리스트보다 항상 안전하다.</li>
+<li><strong><code>Filter</code>·<code>Index Cond</code> 문자열은 마스킹 후 포함</strong> — 계획 텍스트에는 쿼리 상수가 그대로 들어간다. SQL만 마스킹하고 계획을 그대로 보내면 의미가 없다.</li>
+<li><strong>사람 검토 게이트</strong> — 처음 도입한 2주간은 전송 전 원문을 로그에 남기지 말고, 마스킹 결과만 검토 화면에 띄운다. Oracle이라면 AWR 리포트의 Top SQL 텍스트에 리터럴이 들어 있을 수 있으므로(<code>cursor_sharing = EXACT</code>인 경우), <code>V$SQL·DBA_HIST_SQLTEXT</code>에서 뽑은 SQL은 같은 규칙으로 마스킹하고, 가능하면 <code>SQL_ID</code>와 통계만 넘긴다.</li>
+</ol>
+<h3 id="83-프롬프트-템플릿-3종">8.3 프롬프트 템플릿 3종</h3>
+<p>좋은 프롬프트는 역할이 아니라 <strong>입력 형식과 출력 형식</strong>을 고정한다. 아래 세 개를 그대로 쓰고, 마지막 항목만 도메인에 맞게 바꾼다.</p>
+<p><strong>(1) 실행계획 튜닝</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">역할: PostgreSQL 16 성능 엔지니어.
+입력: 아래는 한 쿼리의 EXPLAIN(ANALYZE, BUFFERS, FORMAT JSON) 결과다.
+      스키마와 테이블을 통계(pg_class.reltuples)를 함께 준다.
+요청:
+  1) 계획에서 비용이 큰 지점 3개를 근거(노드, actual rows, loops, buffers)와 함께 지목한다.
+  2) 병목의 원인을 통계 / 인덱스 / 쿼리 형태 / 락 중 하나로 분류한다.
+  3) 개선안을 최대 3개 제시하고, 각각 예상되는 계획 변화와 부작용(쓰기 비용, 인덱스 크기)을 적는다.
+제약:
+  - DDL에 없는 컬럼·인덱스를 만들어내지 말 것. 없으면 "없음"이라고 말할 것.
+  - "빠를 것"이라고 단정하지 말고, 확인 방법(SQL)을 함께 제시할 것.
+  - 답변은 한국어, 표 1개 + 목록으로.</code></pre></div>
+<p><strong>(2) 장애 RCA</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">역할: 10년차 DBA. 아래는 장애 시간대의 관측값이다.
+입력: (1) 5분 단위 시계열: CPU, 활성 세션, TPS, p95, 디스크 IOPS
+      (2) 상위 대기 이벤트 10개와 비중
+      (3) 같은 시간대 배포·배치·DDL 이력
+      (4) 상위 5개 쿼리의 정규화 텍스트와 실행 횟수
+요청:
+  1) 시간순 타임라인으로 정리하고, 최초 이상 신호가 무엇인지 하나만 고른다.
+  2) 원인 후보를 3개로 압축해 각각 "찬성 근거 / 반대 근거"를 적는다.
+  3) 지금 바로 할 완화 조치와, 재발 방지를 위한 항목을 분리해 적는다.
+제약: 데이터에 없는 사실을 추측으로 채우지 말고, 확인이 필요한 항목을 별도 목록으로 분리할 것.</code></pre></div>
+<p><strong>(3) 인덱스 후보 검토</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">역할: 인덱스 설계 리뷰어.
+입력: 테이블 DDL, 현재 인덱스 목록, 상위 10개 쿼리(정규화)와 각 실행 횟수·평균 시간.
+요청: 쿼리별로 (a) 기존 인덱스로 커버되는지, (b) 새 인덱스가 필요하면 컬럼 순서와 근거,
+      (c) 그 인덱스가 다른 쿼리에 주는 쓰기 비용 영향을 표로 정리한다.
+제약: 컬럼 순서는 등가 조건 → 범위 조건 → 정렬 순으로 정당화할 것. 근거가 없는 후보는 제외.</code></pre></div>
+<h3 id="84-제안은-반드시-검증한다--hypopg와-카탈로그">8.4 제안은 반드시 검증한다 — hypopg와 카탈로그</h3>
+<p>LLM이 "orders(user_id, created_at) 인덱스를 추가하세요"라고 답하면, 세 가지를 기계적으로 확인한다.</p>
+<p><strong>(1) 컬럼이 실제로 있는가</strong> — 없는 컬럼을 제안하는 것은 흔한 실패 모드다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> column_name, data_type
+<span class="t-kw">FROM</span> information_schema.columns
+<span class="t-kw">WHERE</span> table_schema = <span class="t-st">'public'</span> <span class="t-kw">AND</span> table_name = <span class="t-st">'orders'</span>
+  <span class="t-kw">AND</span> column_name <span class="t-kw">IN</span> (<span class="t-st">'user_id'</span>, <span class="t-st">'created_at'</span>);</code></pre></div>
+<p><strong>(2) 가상 인덱스로 계획이 실제로 바뀌는가</strong> — <code>hypopg</code>를 쓰면 인덱스를 만들지 않고 계획만 비교할 수 있다. 운영 중인 대형 테이블에 인덱스를 만들기 전에 반드시 이 단계를 거친다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> EXTENSION IF <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> hypopg;
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_create_index(
+  <span class="t-st">'CREATE INDEX ON orders (user_id, created_at)'</span>);
+<span class="t-kw">EXPLAIN</span> <span class="t-kw">SELECT</span> id <span class="t-kw">FROM</span> orders
+<span class="t-kw">WHERE</span> user_id = <span class="t-num">42</span> <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_reset();   <span class="t-cm">-- 검증 후 반드시 정리</span></code></pre></div>
+<p><strong>(3) 비용이 실제로 줄었는가</strong> — 계획 비교는 <code>Total Cost</code>와 예상 <code>rows</code>로 한다. 비용이 비슷하거나 커지면 인덱스는 쓰기 비용만 늘린다.</p>
+<p>마지막은 사람의 승인이다. 자동화해도 되는 일은 "후보 생성과 계획 비교"까지이고, <code>CREATE INDEX</code>는 승인 후 실행한다. 운영 시간대에는 <code>CONCURRENTLY</code>, 인덱스 크기의 1.3배 디스크 확보, 실패 시 INVALID 인덱스 정리 절차를 체크리스트로 보이게 해야 한다.</p>
+<h3 id="85-주간-자동화-파이프라인">8.5 주간 자동화 파이프라인</h3>
+<p>매주 월요일 아침에 도는 구조를 권한다. 사람이 매번 프롬프트를 쓰지 않아도 되고, 변화 추이를 볼 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">[1] 수집   pg_stat_statements 상위 20개 + auto_explain 샘플 + 대기 이벤트
+           (AWR을 쓰는 환경이면 DBA_HIST_* 에서 같은 항목 추출)
+[2] 정규화 상수 치환 확인, 계획 JSON 화이트리스트 추출
+[3] 마스킹 정규식 + 화이트리스트 재구성, 원문 폐기
+[4] 분석   프롬프트 (1)·(2)·(3) 병렬 호출, 출력은 표 형식으로 고정
+[5] 검증   컬럼 존재 확인 → hypopg 계획 비교 → 비용 델타 계산
+[6] 보고   "이번 주 개선 후보 3건, 검증 통과 2건, 예상 지연 p95 180ms↓"
+[7] 승인   DBA 확인 후 CREATE INDEX CONCURRENTLY, 다음 주에 효과 측정</code></pre></div>
+<p>효과 측정은 같은 지표로 해야 한다. 인덱스를 추가한 주와 그 전주의 p95, <code>examined</code>/<code>returned</code> 비율, 쓰기 지연을 나란히 비교한다. 측정하지 않은 개선은 개선이 아니라 변경이다.</p>
+<hr />
+<h2 id="9-배포-전-체크리스트">9. 배포 전 체크리스트</h2>
+<p><strong>A-1. pgvector 도입과 인덱스</strong></p>
+<ul>
+<li>[ ] 인덱스와 힙 크기를 합쳐 RAM 예산 안에 들어오는가</li>
+<li>[ ] 저장 타입(vector / halfvec / 양자화)을 정했는가 — 3072차원은 <code>halfvec</code> 필수</li>
+<li>[ ] 테넌트 필터 방식(부분 인덱스 / 파티션 / Iterative Scan)을 정했는가</li>
+<li>[ ] 표본 200건으로 Recall@10을 측정했고, 목표 Recall과 p95를 숫자로 합의했는가</li>
+<li>[ ] <code>CREATE INDEX CONCURRENTLY</code> 실패 시 INVALID 인덱스 정리 절차가 있는가</li>
+<li>[ ] dead tuple 20% 초과, 대량 적재 후 Recall 재측정 기준이 있는가</li>
+</ul>
+<p><strong>A-2. RAG 동기화</strong></p>
+<ul>
+<li>[ ] 문서 삭제 시 청크가 함께 삭제되는가(<code>ON DELETE CASCADE</code> 또는 배치)</li>
+<li>[ ] 문서가 짧아질 때 남는 청크를 지우는가</li>
+<li>[ ] 내용 해시로 재임베딩을 건너뛰는가</li>
+<li>[ ] outbox 이벤트가 미처리로 쌓이지 않았는지 알람이 있는가</li>
+<li>[ ] <code>embedding IS NULL</code>과 문서-청크 정합성 점검을 매일 도는가</li>
+</ul>
+<p><strong>A-3. Text-to-SQL 배포</strong></p>
+<ul>
+<li>[ ] LLM 계정이 슈퍼유저·테이블 소유자가 아니고, <code>public</code> 스키마 권한을 회수했는가</li>
+<li>[ ] <code>statement_timeout</code>·<code>lock_timeout</code>이 걸려 있고 DDL/DML이 실제로 실패하는지 확인했는가</li>
+<li>[ ] 파서 단계에서 단일 SELECT만 통과하고, <code>EXPLAIN</code> 비용·<code>LIMIT</code> 상한이 있는가</li>
+<li>[ ] RLS 테넌트 정책이 기본 차단으로 동작하는가</li>
+<li>[ ] <code>security_invoker</code> 뷰 또는 <code>security_barrier</code>를 검토했는가</li>
+</ul>
+<hr />
+<h2 id="10-정리--벡터는-결국-데이터다">10. 정리 — 벡터는 결국 데이터다</h2>
+<p>AI 기능을 붙이는 일은 새로운 세계를 만드는 일처럼 보이지만, 운영 단계에 들어가면 결국 익숙한 문제로 돌아온다. 인덱스가 메모리에 올라가는가, 삭제가 제때 반영되는가, 권한이 최소인가, 장애 때 무엇을 먼저 보는가.</p>
+<p>이번에 정리한 것도 도구 선택이 아니라 숫자로 확인하는 습관이었다. 1536과 3072 중 무엇을 쓸지는 저장량을 계산하면 결정된다. <code>ef_search</code>를 얼마로 둘지는 Recall을 재면 결정된다. Text-to-SQL 안전성은 DDL을 던져 보면 압박된다. 벡터 검색은 유행이 지나도 DB에 남는다. 남는 것을 제대로 설계해 두면, 다음 모델이 나와도 바뀌는 것은 임베딩뿐이다.</p>
+<p>다음에 확인할 것들:</p>
+<ul>
+<li><strong>Sparse 벡터(<code>sparsevec</code>)와 하이브리드</strong> — BM25를 DB 안에서 흉내 낼 수 있는지, <code>ts_rank_cd</code>와의 품질 차이는 어느 정도인지 재보고 싶다.</li>
+<li><strong><code>pgvectorscale</code>·StreamingDiskANN</strong> — 1,000만 건 이상에서 HNSW 메모리 문제를 디스크 기반 인덱스가 얼마나 완화하는지.</li>
+<li><strong>pgvector 1.1의 새 기능</strong> — 반복 스캔 기본값 변경과 <code>max_scan_tuples</code> 동작이 실측 Recall에 주는 영향.</li>
+</ul>
+<p>읽으면서 정리한 것 중 확실한 것만 적었습니다. 틀린 부분이나 "우리 시스템은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
+<hr />
+<p><em>이 노트에서 정리한 인덱스 튜닝·동기화 점검 쿼리는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.4 AI×DB 실무 가이드)에 케이스와 함께 묶어 두었습니다</em></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-bind-peeking/"><span>이전 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "검색 품질을 정한 건 임베딩 모델이 아니라 청킹·필터 결합·적재 동기화였고, Text-to-SQL 안전성은 프롬프트가 아니라 권한과 세션 설정이었다. 12만 문서·100만 청크 규모에서 확인한 기록.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/", "keywords": "PostgreSQL, pgvector, RAG, Text-to-SQL, 인덱스"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>
