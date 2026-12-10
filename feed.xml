@@ -2939,5 +2939,1361 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <hr />
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.</em></p>]]></content:encoded>
   </item>
+  <item>
+    <title>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 '적용 대기', Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가 Aurora·RDS에서 처음 밟는 7가지 패턴과 진단 순서, 그리고 사전 점검 체크리스트.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 06 · Amazon Aurora / RDS 운영</strong><br />
+환경: Aurora MySQL 3.08, Aurora PostgreSQL 15.5, RDS for MySQL 8.0.40 — db.r6g.xlarge, 1,200만 건 테이블<br />
+읽은 것: RDS 파라미터 그룹 문서, Aurora CloudWatch 지표 문서, Blue/Green 전환 가드레일 문서, Aurora Global Database RPO 문서, RDS Proxy pinning 문서<br />
+결론부터: 클라우드 DB의 장애는 <strong>엔진이 아니라 그 위의 자동화</strong>에서 난다. 같은 증상인데 원인이 다른 경우가 대부분이었다.</p>
+</blockquote>
+<hr />
+<h2 id="1-첫-3개월에-밟은-것들">1. 첫 3개월에 밟은 것들</h2>
+<p>온프레미스 Oracle만 보던 시절에는 장애 대응의 출발점이 늘 같았다. 서버에 붙어서 alert log를 열고, <code>top</code>과 <code>iostat</code>을 보고, 세션을 본다. 서버 한 대 안에 DB·스토리지·OS가 다 있었으니 "어디가 아픈지"를 물리적으로 좇을 수 있었다.</p>
+<p>관리형 DB로 넘어오면 그 좌표계가 세 군데에서 어긋난다.</p>
+<ol>
+<li><strong>내가 실행자가 아니다.</strong> 파라미터 하나, 인스턴스 한 대, 스토리지 한 칸이 전부 콘솔·API·자동화를 거친다. "적용"과 "적용됨" 사이에 상태가 생긴다.</li>
+<li><strong>인스턴스와 스토리지가 분리된다.</strong> 컴퓨트는 갈아끼울 수 있고, 스토리지는 따라오지 않는다. 캐시도 함께 리셋된다.</li>
+<li><strong>자동화가 침묵한다.</strong> Failover, 백업, 스케일링은 알아서 되지만, 알아서 된 일은 로그를 남기지 않는 경우가 많다. 기본값이 "꺼짐"인 감시 기능도 많다.</li>
+</ol>
+<p>첫 3개월 동안 밟은 것들을 시간순으로 적어 두면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시점</th>
+<th>증상</th>
+<th>내 첫 가설</th>
+<th>실제 원인</th>
+<th>패턴</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1주차</td>
+<td>파라미터 변경 후 4분 중단</td>
+<td>"엔진 버그"</td>
+<td>static 파라미터 → 재부팅 대기</td>
+<td>1</td>
+</tr>
+<tr>
+<td>3주차</td>
+<td>Failover 후 40초간 500 에러</td>
+<td>"Aurora가 느리다"</td>
+<td>DNS 캐시 + 커넥션 풀</td>
+<td>2</td>
+</tr>
+<tr>
+<td>5주차</td>
+<td>리더 조회가 갑자기 오래된 값</td>
+<td>"복제가 깨졌다"</td>
+<td>리더의 page cache lag</td>
+<td>3</td>
+</tr>
+<tr>
+<td>7주차</td>
+<td>야간 배치가 2배로 느려짐</td>
+<td>"통계 문제"</td>
+<td>gp2 burst 크레딧 소진</td>
+<td>4</td>
+</tr>
+<tr>
+<td>9주차</td>
+<td><code>Too many connections</code></td>
+<td>"커넥션 누수"</td>
+<td>Failover 후 재연결 폭주</td>
+<td>5</td>
+</tr>
+<tr>
+<td>11주차</td>
+<td>Blue/Green 전환이 3분 멈춤</td>
+<td>"무중단인데?"</td>
+<td>긴 DDL + 쓰기 차단 구간</td>
+<td>6</td>
+</tr>
+<tr>
+<td>13주차</td>
+<td>장애인데 볼 지표가 없음</td>
+<td>"모니터링 장애"</td>
+<td>로그 export 기본 꺼짐</td>
+<td>7</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 글은 그 일곱 개를 하나씩, <strong>온프레미스에서는 왜 안 겪었는지</strong>와 <strong>클라우드에서는 왜 다르게 터지는지</strong>로 풀어 쓴 것이다. 마지막에 Global Database의 RPO 감시와 첫 90일 체크리스트를 붙였다.</p>
+<hr />
+<h2 id="2-패턴-1--파라미터-하나에-인스턴스가-재부팅된다">2. 패턴 1 — 파라미터 하나에 인스턴스가 재부팅된다</h2>
+<h3 id="21-온프레미스의-감각">2.1 온프레미스의 감각</h3>
+<p>Oracle에서 <code>ALTER SYSTEM SET ... SCOPE=BOTH</code>는 대부분 즉시 먹는다. 안 먹는 파라미터는 <code>SCOPE=SPFILE</code>로 두고 재기동 때 반영한다. "즉시냐, 재기동이냐"를 내가 고르고, 재기동 시점도 내가 정한다.</p>
+<p>RDS/Aurora에서는 <strong>파라미터마다 static/dynamic이 정해져 있고, 적용 방식이 그에 묶여 있다.</strong></p>
+<ul>
+<li><strong>dynamic</strong>: 저장하면 기본이 <code>immediate</code>. 재부팅 없이 적용.</li>
+<li><strong>static</strong>: 저장해도 <code>pending-reboot</code>. <strong>직접 재부팅해야</strong> 적용된다.</li>
+<li>콘솔은 dynamic에 항상 <code>immediate</code>, static에 항상 <code>pending-reboot</code>를 쓴다. CLI/API로만 dynamic에 <code>pending-reboot</code>를 지정해 미룰 수 있다.</li>
+</ul>
+<p>여기서 온프레미스 습관이 그대로 사고가 된다. 콘솔에서 값을 바꾸고 "저장됐다"고 끝내면, 인스턴스는 <strong>예전 값으로 계속 돈다.</strong> 콘솔의 파라미터 그룹 상태가 <code>pending-reboot</code>로 남는데, 이 상태는 다음 유지보수 윈도에 자동으로 재부팅해 주지 않는다. 문서에 명시돼 있다. <strong>직접 재부팅하기 전까지 영원히 pending이다.</strong></p>
+<h3 id="22-새-파라미터-그룹을-붙일-때가-더-위험하다">2.2 새 파라미터 그룹을 붙일 때가 더 위험하다</h3>
+<p>파라미터 그룹을 새로 만들어 인스턴스에 연결하면, 그 안의 <strong>dynamic 파라미터까지 전부 재부팅 후에 적용</strong>된다. 하나를 바꾸려고 그룹을 갈아끼웠는데, 그룹에 들어 있던 다른 값들까지 한꺼번에 달라지는 것이다.</p>
+<p>Aurora는 그룹이 두 층이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>그룹</th>
+<th>담기는 것</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DB cluster parameter group</td>
+<td>클러스터 전체</td>
+<td><code>binlog_format</code>, <code>time_zone</code>, <code>character_set_server</code></td>
+</tr>
+<tr>
+<td>DB instance parameter group</td>
+<td>인스턴스별</td>
+<td><code>max_connections</code>, <code>innodb_buffer_pool_size</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>"파라미터를 바꿨는데 라이터만 바뀌고 리더는 그대로" 같은 상황은 대개 이 두 층을 헷갈린 탓이다. 리더에도 같은 인스턴스 그룹이 붙어 있는지, 클러스터 그룹은 자동으로 전파되는지를 먼저 확인해야 한다.</p>
+<h3 id="23-메모리-비례-파라미터는-건드리지-않는-게-낫다">2.3 메모리 비례 파라미터는 건드리지 않는 게 낫다</h3>
+<p><code>innodb_buffer_pool_size</code>의 기본값은 <code>{DBInstanceClassMemory*3/4}</code> 같은 수식이다. 인스턴스 클래스를 바꾸면 자동으로 따라간다. 이걸 고정값으로 박아 두면, 다음 스케일다운에서 메모리 밖으로 넘쳐 인스턴스가 뜨지 않는다.</p>
+<p>실제로 봤던 사례: 32GiB 인스턴스에서 <code>innodb_buffer_pool_size</code>를 18,000,000,000바이트로 고정하고, 나중에 16GiB로 내렸더니 기동에 실패했다. 온프레미스에서는 서버 메모리를 내릴 일이 없으니 겪을 수 없는 종류의 사고다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">aws rds describe-db-instances \
+  --query <span class="t-st">"DBInstances[].{id:DBInstanceIdentifier,pg:DBParameterGroups[0].ParameterApplyStatus}"</span> \
+  --output table
+
+<span class="t-cm"># 실제 엔진에 적용된 값과 파라미터 그룹 값이 다를 수 있다</span>
+<span class="t-kw">mysql</span>&gt; SELECT @@max_connections, @@innodb_buffer_pool_size,
+              @@slow_query_log, @@long_query_time;</code></pre></div>
+<blockquote>
+<p>정리: 파라미터 변경은 <strong>"저장 → 적용 → 확인"</strong> 3단계다. 온프레미스의 "저장 = 적용" 감각을 버려야 한다. static 파라미터 목록을 미리 뽑아 두고, 재부팅이 필요한 변경은 유지보수 윈도에 묶는다.</p>
+</blockquote>
+<hr />
+<h2 id="3-패턴-2--failover는-자동인데-앱은-40초-죽는다">3. 패턴 2 — Failover는 자동인데 앱은 40초 죽는다</h2>
+<h3 id="31-aurora의-failover는-정말-빠르다">3.1 Aurora의 Failover는 정말 빠르다</h3>
+<p>Aurora에서 라이터가 죽으면 리더 중 하나를 승격한다. 리플리카가 있으면 보통 30초 안쪽, 없으면 새 인스턴스를 만들어야 해서 분 단위로 늘어난다. 승격 우선순위는 인스턴스의 tier로 정한다. <strong>0이 가장 높고 15가 가장 낮다.</strong> 같은 tier면 크기가 큰 쪽이 먼저다.</p>
+<p>여기까지는 DB 쪽 이야기다. 문제는 그다음이다.</p>
+<h3 id="32-앱이-죽는-세-가지-이유">3.2 앱이 죽는 세 가지 이유</h3>
+<p><strong>첫째, DNS 캐시.</strong> 클러스터 엔드포인트는 승격 후 새 라이터의 IP로 바뀐다. AWS 문서 기준 DNS 레코드 갱신은 보통 30초 이내다. 그런데 JVM의 <code>networkaddress.cache.ttl</code> 기본값은 상황에 따라 길고, 커넥션 풀은 이미 맺은 소켓을 그대로 들고 있다. DB는 살아났는데 앱은 옛 IP로 계속 접속을 시도한다.</p>
+<p><strong>둘째, 인스턴스 엔드포인트 직접 연결.</strong> 클러스터 엔드포인트는 라이터를 따라가지만, 인스턴스 엔드포인트는 그 인스턴스에 고정이다. 편하다고 인스턴스 엔드포인트를 박아 두면 Failover 때 그 주소는 그냥 죽은 주소가 된다.</p>
+<p><strong>셋째, 재연결 폭주.</strong> Failover가 끝나는 순간 모든 커넥션 풀이 동시에 다시 붙는다. 백오프도 지터도 없으면 <code>max_connections</code>에 먼저 부딪힌다. DB는 이중으로 아프다.</p>
+<h3 id="33-그래서-무엇을-바꿨나">3.3 그래서 무엇을 바꿨나</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조치</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>클러스터 / 리더 엔드포인트만 사용</td>
+<td>인스턴스 엔드포인트는 Failover를 따라가지 않는다</td>
+</tr>
+<tr>
+<td>JVM DNS TTL 1~3초</td>
+<td>엔드포인트 갱신을 빨리 받는다</td>
+</tr>
+<tr>
+<td><code>connectTimeout</code> 2초, <code>socketTimeout</code> 60초</td>
+<td>죽은 노드에 오래 매달리지 않는다</td>
+</tr>
+<tr>
+<td>TCP keepalive</td>
+<td>끊긴 소켓을 빨리 감지한다</td>
+</tr>
+<tr>
+<td>재연결 지터 + 백오프</td>
+<td>커넥션 스톰을 분산한다</td>
+</tr>
+<tr>
+<td>읽기 쿼리는 리더 엔드포인트로 분리</td>
+<td>승격 후에도 읽기 경로가 살아 있다</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기에 선택지가 둘 더 있다.</p>
+<ul>
+<li><strong>RDS Proxy</strong>: 클러스터 메타데이터를 보고 새 라이터로 라우팅한다. DNS 전파를 기다리지 않고, 기존 커넥션을 유지한다. 다만 프록시 자체가 병목이 될 수 있고, 세션 상태에 따라 <strong>pinning</strong>이 걸린다(패턴 5에서 더 다룬다).</li>
+<li><strong>AWS JDBC Driver / Wrapper</strong>: 클러스터 토폴로지를 직접 캐시해서 DNS를 우회한다. AWS 문서 표현으로 Failover가 오픈소스 드라이버의 수십 초에서 <strong>한 자리 수 초</strong>로 줄어든다.</li>
+</ul>
+<blockquote>
+<p>정리: "Aurora Failover는 30초"는 DB 기준이다. 앱까지 포함한 RTO는 드라이버·DNS·풀 설정이 결정한다. 장애 대응 문서에 <strong>DB RTO와 서비스 RTO를 따로</strong> 적어 두는 게 좋다.</p>
+</blockquote>
+<hr />
+<h2 id="4-패턴-3--replica-lag의-뜻이-다르다">4. 패턴 3 — Replica Lag의 뜻이 다르다</h2>
+<h3 id="41-온프레미스의-seconds_behind_master">4.1 온프레미스의 <code>Seconds_Behind_Master</code></h3>
+<p>MySQL 복제라면 <code>SHOW SLAVE STATUS</code>의 <code>Seconds_Behind_Master</code>를 본다. 이 값은 <strong>SQL 스레드가 릴레이 로그를 얼마나 못 따라갔는지</strong>를 초 단위로 보여준다. 값이 0이면 "따라잡았다"는 뜻이고, 크면 "밀렸다"는 뜻이다.</p>
+<p>RDS for MySQL Read Replica도 같은 개념이다. MySQL 8.0.23부터는 <code>SHOW REPLICA STATUS</code>의 <code>Seconds_Behind_Source</code>로 이름이 바뀌었다. 다만 이 값의 한계도 그대로다. <strong>SQL 스레드가 지금 아무것도 안 하고 있으면 0으로 보인다.</strong> 대기 중인 릴레이 로그가 쌓여 있어도 그렇다. <code>Relay_Log_Space</code>, <code>Replica_SQL_Running_State</code>, <code>Exec_Master_Log_Pos</code>를 같이 봐야 하는 이유다.</p>
+<h3 id="42-aurora에는-그-값이-없다">4.2 Aurora에는 그 값이 없다</h3>
+<p>Aurora 리더는 binlog 복제를 하지 않는다. 스토리지를 공유하고, 각 인스턴스가 <strong>페이지 캐시를 얼마나 못 따라갔는지</strong>를 본다. 그래서 지표도 단위도 다르다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>대상</th>
+<th>단위</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>AuroraReplicaLag</code></td>
+<td>리더 인스턴스별</td>
+<td><strong>밀리초</strong></td>
+<td>리더의 page cache가 라이터보다 얼마나 뒤졌나</td>
+</tr>
+<tr>
+<td><code>AuroraReplicaLagMaximum</code></td>
+<td>라이터</td>
+<td>밀리초</td>
+<td>클러스터 내 최대 리더 지연</td>
+</tr>
+<tr>
+<td><code>AuroraReplicaLagMinimum</code></td>
+<td>라이터</td>
+<td>밀리초</td>
+<td>클러스터 내 최소 리더 지연</td>
+</tr>
+<tr>
+<td><code>AuroraBinlogReplicaLag</code></td>
+<td>binlog 복제 클러스터</td>
+<td>초</td>
+<td>다른 클러스터/binlog 원본을 따라가는 지연</td>
+</tr>
+<tr>
+<td><code>AuroraGlobalDBReplicationLag</code></td>
+<td>보조 리전</td>
+<td>밀리초</td>
+<td>리전 간 복제 지연</td>
+</tr>
+</tbody>
+</table></div>
+<p>주의할 점이 몇 가지 있다.</p>
+<ul>
+<li><code>AuroraReplicaLag</code>는 <strong>리더에만</strong> 기록된다. 라이터에서 보려면 <code>AuroraReplicaLagMaximum</code>을 봐야 한다.</li>
+<li>단위가 밀리초라 0에 가까운 값이 정상이다. 온프레미스 감각으로 "30초"를 임계값에 넣으면 사실상 알람이 안 걸린다.</li>
+<li>Aurora는 지연이 크게 벌어지면 <strong>리더를 재시작</strong>시키는 동작이 있다. 지연이 곧 장애로 이어질 수 있다는 뜻이다.</li>
+<li>RDS <strong>Multi-AZ (인스턴스)</strong> 의 standby는 읽기 복제본이 아니다. 동기 복제라 lag 개념이 없고, 접근도 안 된다. "Multi-AZ니까 리더로 읽으면 되겠지"는 함정이다. 읽기 가능한 Multi-AZ는 <strong>Multi-AZ DB 클러스터</strong>다.</li>
+</ul>
+<h3 id="43-지금-값-확인하는-sql">4.3 지금 값 확인하는 SQL</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Aurora MySQL: 인스턴스별 지연(ms)과 마지막 갱신 시각</span>
+<span class="t-kw">SELECT</span> server_id,
+       <span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> session_id = <span class="t-st">'MASTER_SESSION_ID'</span> <span class="t-kw">THEN</span> <span class="t-st">'writer'</span> <span class="t-kw">ELSE</span> <span class="t-st">'reader'</span> <span class="t-kw">END</span> <span class="t-kw">AS</span> <span class="t-kw">role</span>,
+       replica_lag_in_milliseconds <span class="t-kw">AS</span> lag_ms,
+       last_update_timestamp
+<span class="t-kw">FROM</span>   information_schema.replica_host_status
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> replica_lag_in_milliseconds <span class="t-kw">DESC</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Aurora PostgreSQL: 같은 정보를 함수로</span>
+<span class="t-kw">SELECT</span> server_id,
+       <span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> <span class="t-st">'MASTER_SESSION_ID'</span> = session_id <span class="t-kw">THEN</span> <span class="t-st">'writer'</span> <span class="t-kw">ELSE</span> <span class="t-st">'reader'</span> <span class="t-kw">END</span> <span class="t-kw">AS</span> instance_role,
+       replica_lag_in_msec <span class="t-kw">AS</span> replica_lag_ms,
+       round(extract(epoch <span class="t-kw">FROM</span> (<span class="t-kw">SELECT</span> age(clock_timestamp(), last_update_timestamp))) * <span class="t-num">1000</span>) <span class="t-kw">AS</span> last_update_age_ms
+<span class="t-kw">FROM</span>   aurora_replica_status()
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> replica_lag_in_msec <span class="t-kw">DESC</span> NULLS LAST;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- RDS for MySQL Read Replica</span>
+SHOW REPLICA STATUS\G
+<span class="t-cm">-- Seconds_Behind_Source, Relay_Log_Space, Replica_SQL_Running_State,</span>
+<span class="t-cm">-- Exec_Source_Log_Pos, Retrieved_Gtid_Set / Executed_Gtid_Set 를 함께 본다</span></code></pre></div>
+<blockquote>
+<p>정리: "복제 지연"이라는 같은 말이 Aurora에서는 <strong>페이지 캐시 지연(ms)</strong>, RDS MySQL 복제에서는 <strong>SQL 스레드 지연(초)</strong> 을 뜻한다. 대시보드에 두 지표를 같은 패널에 올리면 판단을 못 한다.</p>
+</blockquote>
+<hr />
+<h2 id="5-패턴-4--iops와-버퍼-캐시가-인스턴스-밖에-있다">5. 패턴 4 — IOPS와 버퍼 캐시가 인스턴스 밖에 있다</h2>
+<h3 id="51-스토리지가-분리되면-캐시도-분리된다">5.1 스토리지가 분리되면 캐시도 분리된다</h3>
+<p>Aurora는 스토리지가 클러스터 공용이고, 인스턴스는 컴퓨트만 담당한다. 이 구조가 주는 이점이 있다. <strong>Failover로 리더가 승격될 때, 그 리더는 이미 데워진 페이지 캐시를 들고 있다.</strong> 콜드 스타트가 아니다. 온프레미스에서 DB를 재기동하면 버퍼 캐시가 비어 한동안 느린 것과 정반대다.</p>
+<p>반대로, 인스턴스를 재부팅하거나 새 인스턴스로 교체하면 그 인스턴스의 캐시는 비어 있다. "같은 클러스터인데 왜 이 리더만 느리지"의 답이 여기 있는 경우가 많다.</p>
+<p>RDS PostgreSQL이라면 재기동 후 <code>pg_prewarm</code>으로 주요 테이블을 미리 읽게 할 수 있다. Aurora PostgreSQL은 공유 스토리지라 승격 시 캐시가 이미 있는 쪽이 낫다. 오히려 <strong>읽기 부하를 리더 한 대에 몰아넣는 것</strong>이 캐시 미스의 주원인이다.</p>
+<h3 id="52-gp2의-burst-크레딧은-조용히-고갈된다">5.2 gp2의 burst 크레딧은 조용히 고갈된다</h3>
+<p>RDS의 범용 SSD는 두 세대가 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>gp2</th>
+<th>gp3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>기준 성능</td>
+<td>용량에 비례 (3 IOPS/GB)</td>
+<td>용량과 무관하게 3,000 IOPS / 125MB/s</td>
+</tr>
+<tr>
+<td>버스트</td>
+<td>크레딧이 남을 때 최대 3,000 (RDS는 400GiB 이상에서 스트라이프로 12,000)</td>
+<td>없음 (기준 성능 고정)</td>
+</tr>
+<tr>
+<td>추가 프로비저닝</td>
+<td>불가</td>
+<td>IOPS·처리량 따로 증설</td>
+</tr>
+<tr>
+<td>관련 지표</td>
+<td><code>BurstBalance</code></td>
+<td>해당 없음</td>
+</tr>
+</tbody>
+</table></div>
+<p>gp2는 작은 볼륨에서 burst로 버티다가, 크레딧이 바닥나면 <strong>기준 성능(3 IOPS/GB)으로 곤두박질친다.</strong> 야간 배치가 평소 20분이던 것이 45분이 되고, 다음 날 아침에는 다시 정상으로 돌아온다. 지표를 안 보면 "그날만 그랬다"로 넘어가기 딱 좋다.</p>
+<p><code>BurstBalance</code>가 0으로 내려가는지, <code>ReadIOPS</code>/<code>WriteIOPS</code>가 기준선에 붙어 있는지를 같이 봐야 한다. gp3로 옮기면 버스트 개념 자체가 없어져 이 문제는 사라진다. 대신 기준선을 넘는 IOPS가 필요하면 <strong>프로비저닝을 따로 해야</strong> 한다. 용량이 400GiB를 넘으면 RDS가 4개 볼륨으로 스트라이프해서 기준선이 12,000 IOPS / 500MB/s로 올라가고, 그 위로 최대 64,000까지 증설할 수 있다.</p>
+<h3 id="53-스토리지-자동-확장의-함정">5.3 스토리지 자동 확장의 함정</h3>
+<p>RDS의 스토리지 자동 확장은 <code>MaxAllocatedStorage</code>를 설정해야 동작한다. 상한을 안 정해 두면 확장은 되지만 비용도 같이 늘고, 상한에 닿으면 <strong>storage-full 상태로 인스턴스가 멈춘다.</strong> 온프레미스에서 파일시스템이 차면 DB가 멈추는 것과 같지만, 클라우드에서는 "자동 확장이 있으니 괜찮다"는 착각이 먼저 온다.</p>
+<p>Aurora는 스토리지가 자동으로 늘어나 상한 관리가 필요 없다. 대신 I/O 비용 모델이 다르다. 표준 모드는 I/O 요청마다 과금되고, I/O-Optimized는 I/O 요금이 없는 대신 인스턴스 시간당 요금이 높다. <strong>I/O 비중이 큰 워크로드</strong>에서만 후자가 유리하다. 이건 장애가 아니라 비용 사고인데, 청구서를 보고 나서야 아는 경우가 많다.</p>
+<blockquote>
+<p>정리: 클라우드에서 성능 문제를 볼 때는 <strong>컴퓨트(인스턴스) / 스토리지(볼륨) / 캐시(인스턴스 메모리)</strong> 를 분리해서 본다. 온프레미스처럼 "디스크가 느리다" 한 줄로 뭉뚱그리면 원인을 못 찾는다.</p>
+</blockquote>
+<hr />
+<h2 id="6-패턴-5--커넥션이-먼저-고갈된다">6. 패턴 5 — 커넥션이 먼저 고갈된다</h2>
+<h3 id="61-max_connections는-공식이다">6.1 <code>max_connections</code>는 공식이다</h3>
+<p>Aurora MySQL의 기본값은 인스턴스 메모리로 계산된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">GREATEST(
+  {log2(DBInstanceClassMemory / 805306368) * 45},
+  {log2(DBInstanceClassMemory / 8187281408) * 1000}
+)</code></pre></div>
+<p>db.r6g.xlarge(32GiB)면 2,000, db.r6g.large(16GiB)면 1,000이다. T 계열은 개발·테스트용이라 45~135 수준으로 매우 낮다. <strong>인스턴스를 내리면 커넥션 상한도 같이 내려간다.</strong> 스케일다운을 계획할 때 이걸 빼먹으면, 장애가 아니라 정상 배포에서 <code>Too many connections</code>가 터진다.</p>
+<p>Aurora MySQL의 상한은 버전에 따라 16,000(8.4.10 미만) 또는 50,000(8.4.10 이상)이다. 상한을 올리기보다 <strong>인스턴스를 키우거나 풀을 줄이는 쪽</strong>이 문서 권장이다. 커넥션은 유휴 상태에서도 메모리와 CPU를 먹는다.</p>
+<h3 id="62-커넥션-스톰은-장애를-두-배로-만든다">6.2 커넥션 스톰은 장애를 두 배로 만든다</h3>
+<p>Failover나 재부팅 직후, 모든 애플리케이션 인스턴스의 풀이 동시에 연결을 시도한다. 풀 크기가 50인 앱이 40대면 2,000 커넥션이 한꺼번에 온다. 여기에 재시도까지 겹치면 상한을 넘고, 넘긴 커넥션은 에러를 받고 다시 재시도한다.</p>
+<p>대응은 세 가지다.</p>
+<ol>
+<li><strong>풀 크기 × 앱 인스턴스 수 ≤ max_connections × 0.8</strong> 을 배포 전에 계산한다.</li>
+<li>재연결에 <strong>지터(0~3초)</strong> 와 지수 백오프를 넣는다.</li>
+<li>RDS Proxy로 커넥션을 다중화한다. 단, pinning을 이해해야 한다.</li>
+</ol>
+<h3 id="63-rds-proxy의-pinning">6.3 RDS Proxy의 pinning</h3>
+<p>프록시는 트랜잭션 단위로 커넥션을 재사용(multiplexing)한다. 그런데 세션 상태가 바뀌면 그 세션을 특정 DB 커넥션에 <strong>고정(pinning)</strong> 해 버린다. 고정된 커넥션은 세션이 끝날 때까지 다른 클라이언트가 못 쓴다. 앱 대부분이 pinning되면 프록시를 두는 의미가 사라진다.</p>
+<p>pinning을 부르는 것들(엔진별로 다르지만 공통적인 것):</p>
+<ul>
+<li>세션 변수 변경 (<code>SET</code>, PostgreSQL은 <code>set_config</code>)</li>
+<li>prepared statement (프로토콜 레벨 포함)</li>
+<li>임시 테이블, 커서</li>
+<li><code>LOCK TABLE</code>, <code>GET_LOCK</code>, advisory lock</li>
+<li><strong>16KB를 넘는 SQL 텍스트</strong></li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- pinning 비율 확인 (CloudWatch)</span>
+<span class="t-cm">-- DatabaseConnectionsCurrentlySessionPinned / DatabaseConnections</span></code></pre></div>
+<p>줄이는 방법은 애플리케이션 쪽에 있다. 초기화 <code>SET</code>은 프록시의 initialization query로 옮기고, 트랜잭션 안에서는 <code>SET LOCAL</code>을 쓴다. PostgreSQL에서 <code>SET</code>은 무조건 pinning이고, <code>SET LOCAL</code>은 트랜잭션 블록 안에서만 예외다.</p>
+<blockquote>
+<p>정리: 커넥션 문제는 DB에서 시작되지 않는다. <strong>풀 설정, 재시도 정책, 프록시 pinning</strong>이 원인인 경우가 더 많다. <code>Threads_connected</code>만 보지 말고 <code>Aborted_connects</code>, <code>ConnectionAttempts</code>, <code>DatabaseConnectionsCurrentlySessionPinned</code>를 같이 본다.</p>
+</blockquote>
+<hr />
+<h2 id="7-패턴-6--bluegreen은-무중단이-아니라-짧은-중단이다">7. 패턴 6 — Blue/Green은 "무중단"이 아니라 "짧은 중단"이다</h2>
+<h3 id="71-구조">7.1 구조</h3>
+<p>Blue/Green 배포는 운영 환경(blue)을 복제한 스테이징(green)을 만든다. Green에서 엔진 버전을 올리거나 파라미터를 바꾸고, 검증한 뒤 <strong>switchover</strong>로 green을 새 운영으로 바꾼다. 애플리케이션은 엔드포인트를 그대로 쓰기 때문에 설정을 바꿀 필요가 없다.</p>
+<p>Aurora는 MySQL·PostgreSQL 모두 지원하고, Aurora Global Database도 지원한다. 전환 시 primary와 모든 보조 리전이 함께 넘어간다.</p>
+<h3 id="72-전환-순간에-실제로-일어나는-일">7.2 전환 순간에 실제로 일어나는 일</h3>
+<p>문서에 적힌 순서를 그대로 옮기면 이렇다.</p>
+<ol>
+<li>가드레일 검사 (복제 상태, 복제 지연, green에 활성 쓰기 없음, blue에 긴 쓰기·DDL 없음)</li>
+<li><strong>양쪽 환경 모두 새 쓰기 차단</strong></li>
+<li><strong>양쪽 인스턴스의 커넥션을 끊고 새 연결도 막음</strong></li>
+<li>green 복제가 따라잡을 때까지 대기</li>
+<li>이름·엔드포인트를 교체하고 연결·쓰기 허용</li>
+</ol>
+<p>즉 <strong>"무중단"이 아니라 "짧은 중단"</strong> 이다. 보통 1분 이내지만, 워크로드에 따라 더 길어질 수 있다. 긴 트랜잭션과 긴 DDL이 있으면 그만큼 늘어난다. 전환 전에 커넥션 수를 줄이는 것도 권장 사항이다.</p>
+<p>전환 타임아웃은 30초~3,600초, 기본 300초다. 타임아웃 안에 끝나지 않으면 <strong>양쪽 환경에 아무 변경도 없이 롤백</strong>된다. 이건 안전장치이지, "전환 후 되돌리기" 버튼이 아니다.</p>
+<h3 id="73-bluegreen이-조용히-깨지는-조건">7.3 Blue/Green이 조용히 깨지는 조건</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>엔진</th>
+<th>조건</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RDS PostgreSQL</td>
+<td>blue에 DDL/DCL 수행</td>
+<td><code>Replication degraded</code>, 전환 불가</td>
+</tr>
+<tr>
+<td>RDS PostgreSQL</td>
+<td>PK 없는 테이블에 UPDATE/DELETE</td>
+<td>복제 불가 (REPLICA IDENTITY FULL 필요)</td>
+</tr>
+<tr>
+<td>RDS PostgreSQL</td>
+<td>unlogged 테이블, large object 생성·수정</td>
+<td>green에 반영 안 됨</td>
+</tr>
+<tr>
+<td>RDS MySQL</td>
+<td>blue가 외부 binlog replica</td>
+<td>전환 가드레일에 막힘</td>
+</tr>
+<tr>
+<td>공통</td>
+<td>긴 트랜잭션·긴 DDL</td>
+<td>전환 시간 증가</td>
+</tr>
+</tbody>
+</table></div>
+<p>PostgreSQL의 논리 복제는 <strong>apply가 단일 스레드</strong>다. 쓰기가 많은 시스템에서는 green이 못 따라가 지연이 쌓인다. 그래서 "green을 만들었다"가 끝이 아니라, <strong>전환 전에 replication lag가 0에 가까운지</strong>를 확인해야 한다. Aurora MySQL은 <code>AuroraBinlogReplicaLag</code>, Aurora PostgreSQL은 <code>OldestReplicationSlotLag</code>를 본다.</p>
+<p>또 하나. 전환 후에도 이전 blue 환경은 남는다. 하지만 그 사이 양쪽에 쓰기가 생기면 데이터가 갈라진다. 이전 환경은 <strong>읽기 전용 스냅샷</strong>으로만 다루고, 되돌리기가 필요하면 새 Blue/Green을 만드는 쪽으로 생각해야 한다.</p>
+<blockquote>
+<p>정리: Blue/Green은 "버전 업그레이드를 안전하게 하는 도구"이지 "중단 없는 배포 도구"가 아니다. 전환 창에 <strong>쓰기 차단 + 커넥션 끊김</strong>이 있다는 전제로 애플리케이션 재연결 로직과 공지 계획을 세워야 한다.</p>
+</blockquote>
+<hr />
+<h2 id="8-패턴-7--장애-순간에-볼-것이-없다">8. 패턴 7 — 장애 순간에 볼 것이 없다</h2>
+<h3 id="81-기본값은-꺼짐이다">8.1 기본값은 "꺼짐"이다</h3>
+<p>온프레미스에서는 alert log, AWR/ASH, OS 로그가 상시 남는다. 클라우드에서는 대부분 <strong>켜야</strong> 남는다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>기능</th>
+<th>기본</th>
+<th>보존</th>
+<th>켜는 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CloudWatch 기본 지표</td>
+<td>켜짐</td>
+<td>1분 해상도</td>
+<td>기본</td>
+</tr>
+<tr>
+<td>Enhanced Monitoring</td>
+<td>인스턴스별 선택 (비운영은 꺼짐)</td>
+<td>CloudWatch Logs 보존 설정 따름</td>
+<td>인스턴스 수정 → 모니터링</td>
+</tr>
+<tr>
+<td>Performance Insights / Database Insights</td>
+<td>선택</td>
+<td>상세 7일 무료, 최대 24개월</td>
+<td>인스턴스 수정</td>
+</tr>
+<tr>
+<td>error log export</td>
+<td><strong>꺼짐</strong></td>
+<td>CloudWatch Logs</td>
+<td>로그 내보내기 설정</td>
+</tr>
+<tr>
+<td>slow query log</td>
+<td><strong>꺼짐</strong> (<code>slow_query_log=0</code>)</td>
+<td>CloudWatch Logs</td>
+<td>파라미터 + export</td>
+</tr>
+<tr>
+<td>audit log</td>
+<td><strong>꺼짐</strong></td>
+<td>CloudWatch Logs</td>
+<td>옵션 그룹 / <code>pgaudit</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>월요일 아침에 금요일 장애를 조사하려는데 Performance Insights의 7일 보존이 지나 있었다면, 그때부터는 <code>pg_stat_statements</code>나 CloudWatch 지표의 누적값으로 역추적해야 한다. <strong>상세 데이터는 짧고, 누적 통계는 길다</strong>는 걸 미리 알고 있어야 한다.</p>
+<h3 id="82-pg_stat_statements를-켜는-순간-패턴-1을-만난다">8.2 <code>pg_stat_statements</code>를 켜는 순간 패턴 1을 만난다</h3>
+<p>PostgreSQL에서 <code>pg_stat_statements</code>를 쓰려면 <code>shared_preload_libraries</code>에 넣어야 한다. 이건 <strong>static 파라미터</strong>다. 즉 재부팅이 필요하다. "지금 장애가 났으니 쿼리 통계부터 켜자"는 선택이 즉시 안 된다.</p>
+<p>그래서 운영 표준으로 미리 넣어 두는 게 맞다. MySQL이라면 <code>performance_schema</code>가 기본 켜져 있으니 <code>events_statements_summary_by_digest</code>를 쓰면 된다.</p>
+<h3 id="83-장애-때-보는-순서">8.3 장애 때 보는 순서</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL: 지금 오래 도는 쿼리</span>
+<span class="t-kw">SELECT</span> id, <span class="t-kw">user</span>, host, db, command, time, state,
+       <span class="t-kw">LEFT</span>(info, <span class="t-num">200</span>) <span class="t-kw">AS</span> sql_head
+<span class="t-kw">FROM</span>   information_schema.processlist
+<span class="t-kw">WHERE</span>  command &lt;&gt; <span class="t-st">'Sleep'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> time <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">20</span>;
+
+<span class="t-cm">-- MySQL: 락 대기</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> sys.innodb_lock_waits\G</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 오래 도는 쿼리와 그 쿼리를 막고 있는 세션</span>
+<span class="t-kw">SELECT</span> pid, usename, state,
+       now() - query_start <span class="t-kw">AS</span> running,
+       wait_event_type, wait_event,
+       <span class="t-kw">LEFT</span>(query, <span class="t-num">200</span>) <span class="t-kw">AS</span> sql_head
+<span class="t-kw">FROM</span>   pg_stat_activity
+<span class="t-kw">WHERE</span>  state &lt;&gt; <span class="t-st">'idle'</span>
+<span class="t-kw">AND</span>    now() - query_start &gt; <span class="t-kw">interval</span> <span class="t-st">'30 seconds'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> running <span class="t-kw">DESC</span>;
+
+<span class="t-kw">SELECT</span> pid, pg_blocking_pids(pid) <span class="t-kw">AS</span> blockers
+<span class="t-kw">FROM</span>   pg_stat_activity
+<span class="t-kw">WHERE</span>  cardinality(pg_blocking_pids(pid)) &gt; <span class="t-num">0</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 최근 24시간 RDS 이벤트 (Failover, 재부팅, 파라미터 변경)</span>
+aws rds describe-events \
+  --source-type db-instance \
+  --duration 1440 \
+  --query <span class="t-st">"Events[].{time:Date,src:SourceIdentifier,msg:Message}"</span> \
+  --output table</code></pre></div>
+<blockquote>
+<p>정리: 장애 대응의 첫 단계는 <strong>"무엇이 자동으로 일어났는지"</strong> 를 확인하는 것이다. Failover·재부팅·파라미터 변경은 RDS 이벤트에 남는다. 그다음 지표, 그다음 쿼리 순서다.</p>
+</blockquote>
+<hr />
+<h2 id="9-부록--global-db의-rpo는-설정이-아니라-측정이다">9. 부록 — Global DB의 RPO는 설정이 아니라 측정이다</h2>
+<h3 id="91-숫자의-의미">9.1 숫자의 의미</h3>
+<p>Aurora Global Database는 리전 간 비동기 복제다. 문서 기준으로 이렇게 정리된다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th>RPO</th>
+<th>RTO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>계획된 switchover</td>
+<td><strong>0</strong> (동기화 후 전환)</td>
+<td>최신 버전에서 보통 30초 이내, 일반적으로 1분 이내</td>
+</tr>
+<tr>
+<td>비계획 failover</td>
+<td><strong>수 초</strong> (복제 지연만큼 손실)</td>
+<td>분 단위</td>
+</tr>
+</tbody>
+</table></div>
+<p>즉 "RPO 1초"는 보장값이 아니라 <strong>일반적인 값</strong>이다. 실제 손실량은 장애 순간의 복제 지연이 결정한다. 그래서 RPO는 설정이 아니라 <strong>감시 대상</strong>이다.</p>
+<p>Aurora PostgreSQL에는 <code>rds.global_db_rpo</code> 파라미터가 있다. 설정하면 보조 클러스터의 지연이 목표 RPO를 넘는 동안 <strong>프라이머리의 커밋을 차단</strong>한다. 내구성을 얻는 대신 가용성을 내주는 선택이다. 리전이 둘뿐일 때는 기본값을 유지하라는 권고가 있으니, 켜기 전에 영향도를 계산해야 한다.</p>
+<h3 id="92-감시-sql과-알람">9.2 감시 SQL과 알람</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 보조 리전의 Aurora PostgreSQL: 리전 간 복제 지연(ms)</span>
+<span class="t-kw">SELECT</span> now(),
+       replica_lag_in_msec
+<span class="t-kw">FROM</span>   aurora_replica_status()
+<span class="t-kw">WHERE</span>  session_id &lt;&gt; <span class="t-st">'MASTER_SESSION_ID'</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 보조 리전에서 AuroraGlobalDBReplicationLag 알람 (예: 1,000ms 초과)</span>
+aws cloudwatch put-metric-alarm \
+  --alarm-name aurora-gdb-repl-lag-high \
+  --namespace AWS/RDS \
+  --metric-name AuroraGlobalDBReplicationLag \
+  --statistic Average \
+  --period 60 \
+  --evaluation-periods 3 \
+  --threshold 1000 \
+  --comparison-operator GreaterThanThreshold \
+  --region ap-northeast-2</code></pre></div>
+<p><code>AuroraGlobalDBReplicationLag</code>는 <strong>보조 리전에서만</strong> 발행된다. 프라이머리 리전 대시보드만 보면 이 지표는 비어 있다.</p>
+<blockquote>
+<p>정리: Global DB를 쓰면 "RPO 1초"를 광고 문구가 아니라 <strong>알람이 걸리는 숫자</strong>로 만들어야 한다. 분기마다 switchover를 실제로 돌려 RTO를 재는 것도 함께 해야 한다. 안 돌려 본 Failover는 Failover가 아니다.</p>
+</blockquote>
+<hr />
+<h2 id="10-첫-90일-체크리스트">10. 첫 90일 체크리스트</h2>
+<h3 id="101-구성">10.1 구성</h3>
+<ul>
+<li>[ ] 인스턴스별 static/dynamic 파라미터 목록을 뽑아 두었다</li>
+<li>[ ] <code>pending-reboot</code> 상태를 감시하는 알람이 있다</li>
+<li>[ ] <code>{DBInstanceClassMemory...}</code> 수식 파라미터를 고정값으로 덮지 않았다</li>
+<li>[ ] 클러스터 / 인스턴스 파라미터 그룹의 역할을 구분해 문서화했다</li>
+<li>[ ] 스토리지 타입(gp2/gp3)과 <code>MaxAllocatedStorage</code>를 확인했다</li>
+<li>[ ] Aurora라면 I/O 모델(Standard / I/O-Optimized)의 비용 구조를 이해했다</li>
+</ul>
+<h3 id="102-가용성">10.2 가용성</h3>
+<ul>
+<li>[ ] 애플리케이션은 클러스터·리더 엔드포인트만 쓴다</li>
+<li>[ ] DNS TTL, connect/socket timeout, keepalive가 설정돼 있다</li>
+<li>[ ] 재연결에 지터와 백오프가 있다</li>
+<li>[ ] Failover 우선순위(tier)를 의도대로 배치했다</li>
+<li>[ ] <code>max_connections</code> ≥ (풀 크기 × 앱 인스턴스 수) × 1.25</li>
+<li>[ ] RDS Proxy를 쓴다면 pinning 비율을 본다</li>
+<li>[ ] Global DB라면 <code>AuroraGlobalDBReplicationLag</code> 알람과 연 1회 switchover 훈련이 있다</li>
+</ul>
+<h3 id="103-관측">10.3 관측</h3>
+<ul>
+<li>[ ] Enhanced Monitoring 1초 / Performance Insights(또는 Database Insights) 켜짐</li>
+<li>[ ] error log, slow query log export 켜짐</li>
+<li>[ ] <code>pg_stat_statements</code>(또는 <code>performance_schema</code>) 상시 수집</li>
+<li>[ ] RDS 이벤트를 수집·보관한다</li>
+<li>[ ] 복제 지연 지표를 엔진별 올바른 단위로 본다 (ms vs 초)</li>
+</ul>
+<h3 id="104-배포">10.4 배포</h3>
+<ul>
+<li>[ ] Blue/Green 전환 창에 쓰기 차단·커넥션 끊김이 있음을 공지한다</li>
+<li>[ ] 전환 전 복제 지연 0 확인, 긴 DDL·트랜잭션 정리</li>
+<li>[ ] PostgreSQL이면 PK 없는 테이블, unlogged 테이블, DDL/DCL 금지 시간대를 정했다</li>
+<li>[ ] 전환 타임아웃(기본 300초)을 워크로드에 맞게 조정했다</li>
+<li>[ ] 전환 후 이전 환경을 읽기 전용으로만 다룬다</li>
+</ul>
+<hr />
+<h2 id="11-정리--클라우드-db-장애의-공통-뿌리">11. 정리 — 클라우드 DB 장애의 공통 뿌리</h2>
+<p>일곱 패턴을 다시 묶으면 세 줄이 된다.</p>
+<ol>
+<li><strong>"적용됨"을 확인하지 않는다.</strong> 파라미터는 저장과 적용이 다르고, 전환은 요청과 완료가 다르다.</li>
+<li><strong>DB 밖의 계층을 안 본다.</strong> DNS, 커넥션 풀, 프록시 pinning, 스토리지 크레딧은 DB 지표에 안 나온다.</li>
+<li><strong>자동화의 침묵을 모른다.</strong> Failover도, 백업도, 로그도 기본값이 있다.</li>
+</ol>
+<p>온프레미스에서 몸에 익은 "서버에 붙어서 본다"는 습관은 여전히 유효하다. 다만 클라우드에서는 <strong>붙기 전에 콘솔과 이벤트를 먼저 보는 순서</strong>가 하나 더 앞에 붙는다.</p>
+<h3 id="남은-질문-다음-노트-예고">남은 질문 (다음 노트 예고)</h3>
+<ul>
+<li>Aurora Serverless v2의 ACU 스케일링이 커넥션과 Failover에 어떤 영향을 주는가. <code>ServerlessDatabaseCapacity</code>와 <code>AuroraReplicaLag</code>의 상관관계를 재 보고 싶다.</li>
+<li>RDS Proxy와 PgBouncer를 같은 조건에서 비교하면 pinning과 지연이 어떻게 갈리는가.</li>
+<li>Aurora Global Database의 write forwarding을 켜면 보조 리전 쓰기 지연이 RPO 감시에 어떻게 잡히는가.</li>
+<li>Blue/Green 전환을 자동화할 때, 가드레일 실패를 사전에 감지하는 체크 스크립트를 어떻게 만들 것인가.</li>
+</ul>
+<p>읽으면서 정리한 것 중 확실한 것만 적었다. 틀린 부분이나 "우리 시스템은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-sql-review-guardrails/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-ai-sql-review-guardrails/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>AI가 제안한 인덱스 6개를 그대로 만들었다가 야간 배치가 18% 느려졌다. 선택도 추정 검증, EXPLAIN 실측, hypopg 가상 인덱스, DDL 락 영향, 롤백 계획까지 — Claude Code에 운영 SQL 리뷰를 맡길 때 제안을 채택하기 전에 반드시 통과시켜야 하는 5가지 규칙과 검증 스크립트.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 07 · AI × DB 운영</strong><br />
+환경: PostgreSQL 16.2 (RDS), MySQL 8.0.40 (Aurora), 1,200만 건 <code>orders</code> / 3,400만 건 <code>order_items</code><br />
+도구: Claude Code (터미널 에이전트) + 읽기 전용 psql 샌드박스 + <code>hypopg</code> 1.4 + <code>pg_stat_statements</code><br />
+읽은 것: PostgreSQL <code>EXPLAIN</code> 문서, HypoPG 문서, MySQL Online DDL 문서, RDS Proxy pinning 문서<br />
+결론부터: LLM이 낸 SQL은 <strong>리뷰 대상이 아니라 가설</strong>이다. 가설은 계획(plan)과 실측으로만 채택된다.</p>
+</blockquote>
+<hr />
+<h2 id="1-사건--인덱스-6개-제안-그대로-만들었더니-배치가-느려졌다">1. 사건 — 인덱스 6개 제안, 그대로 만들었더니 배치가 느려졌다</h2>
+<p>금요일 오후, 느린 쿼리 상위 5개를 AI에게 넘겼다. 돌아온 답은 인덱스 6개였다. 근거도 그럴듯했다. "<code>status</code>는 선택도가 높으므로 복합 인덱스의 선행 컬럼으로 적합", "<code>created_at</code> 정렬을 위해 포함 컬럼 추가", "중복 인덱스 제거".</p>
+<p>문제는 그 문장들이 <strong>데이터를 보지 않고 쓰인 추론</strong>이라는 점이었다. <code>status</code>는 값이 4개뿐이고 <code>PAID</code>가 94%를 차지한다. 선택도가 높긴커녕 거의 전부다. 그런데 AI는 스키마의 컬럼 이름만 보고 "상태 코드 = 선택도 높음"이라는 일반론을 적용했다.</p>
+<p>그중 2개를 그대로 만들었고, 월요일 야간 배치가 18% 느려졌다. 인덱스 2개가 추가되면서 <code>orders</code>의 UPDATE마다 쓰기 증폭이 붙었고, 그중 하나는 기존 인덱스의 접두사와 겹치는 중복이었다.</p>
+<p>그때 배운 것을 다섯 개의 규칙으로 정리했다. 규칙은 순서가 있다. 앞의 규칙을 통과하지 못한 제안은 뒤에서 구할 수 없다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>한 줄</th>
+<th>통과 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>계획 없는 제안은 반려</td>
+<td><code>EXPLAIN ANALYZE</code> 실측이 첨부됨</td>
+</tr>
+<tr>
+<td>2</td>
+<td>실행은 읽기 전용 샌드박스에서만</td>
+<td>쓰기 권한 0, 타임아웃 3중</td>
+</tr>
+<tr>
+<td>3</td>
+<td>인덱스는 가설 → 가상 검증 → 승인</td>
+<td><code>hypopg</code> 비용 + 쓰기 비용 + 중복 검사</td>
+</tr>
+<tr>
+<td>4</td>
+<td>DDL은 락 계산서를 첨부</td>
+<td>락 종류·차단 시간·실패 시 상태 명시</td>
+</tr>
+<tr>
+<td>5</td>
+<td>AI 출력은 '제안'으로만</td>
+<td>금지 구문·승인 게이트·근거 기록</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2-왜-llm의-sql-제안은-운영에서-위험한가">2. 왜 LLM의 SQL 제안은 운영에서 위험한가</h2>
+<h3 id="21-실패-모드-다섯-가지">2.1 실패 모드 다섯 가지</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>실패 모드</th>
+<th>실제로 나온 문장</th>
+<th>왜 틀렸나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>카디널리티 착각</td>
+<td>"<code>status</code>는 선택도가 높아 인덱스에 적합"</td>
+<td>4개 값, 최빈값 94%. 풀스캔이 더 싸다</td>
+</tr>
+<tr>
+<td>복합 인덱스 순서 오해</td>
+<td>"<code>(created_at, status)</code>로 범위와 필터를 동시에"</td>
+<td>범위 뒤 컬럼은 필터로 못 쓴다</td>
+</tr>
+<tr>
+<td>중복·접두사 인덱스</td>
+<td>"<code>(customer_id)</code> 인덱스 추가"</td>
+<td>기존 <code>(customer_id, created_at)</code>의 접두사</td>
+</tr>
+<tr>
+<td>쓰기 비용 무시</td>
+<td>"인덱스는 조회를 빠르게 한다"</td>
+<td>UPDATE 1회당 인덱스 6개 갱신, WAL 증가</td>
+</tr>
+<tr>
+<td>Lock 무시</td>
+<td>"<code>ALTER COLUMN TYPE</code>로 정리"</td>
+<td>1,200만 행 리라이트 + ACCESS EXCLUSIVE</td>
+</tr>
+<tr>
+<td>환각</td>
+<td>"<code>idx_orders_status</code>를 사용하도록 힌트"</td>
+<td>그 인덱스도, 그 힌트도 PostgreSQL에 없다</td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 항목이 가장 고약하다. 문장이 자연스러워서 <strong>검증하지 않으면 그대로 믿게 된다.</strong> "이 인덱스를 타면 40% 개선"이라는 예측도 마찬가지다. LLM은 실행 계획을 상상할 뿐, 실행하지 않는다.</p>
+<h3 id="22-llm이-잘하는-것과-못하는-것">2.2 LLM이 잘하는 것과 못하는 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>잘함</th>
+<th>못함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL 문법 변환, 리팩터링</td>
+<td>실제 데이터 분포 추정</td>
+</tr>
+<tr>
+<td>인덱스 후보 <strong>발상</strong></td>
+<td>후보의 비용 계산</td>
+</tr>
+<tr>
+<td>실행 계획 텍스트 해석</td>
+<td>계획을 실행해 본 결과</td>
+</tr>
+<tr>
+<td>마이그레이션 절차 초안</td>
+<td>락이 서비스에 미치는 영향</td>
+</tr>
+<tr>
+<td>반복 패턴 탐지</td>
+<td>통계·캐시·동시성 상태</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 역할을 나눠야 한다. <strong>AI는 후보를 많이 만들고, 사람은 검증 도구로 거른다.</strong> AI에게 "정답"을 묻지 않고 "가설 목록"을 받는다.</p>
+<hr />
+<h2 id="3-규칙-1--계획-없는-제안은-반려한다">3. 규칙 1 — 계획 없는 제안은 반려한다</h2>
+<h3 id="31-증거는-explain-analyze-하나뿐이다">3.1 증거는 <code>EXPLAIN ANALYZE</code> 하나뿐이다</h3>
+<p><code>EXPLAIN</code>은 추정이고, <code>EXPLAIN ANALYZE</code>는 실측이다. 인덱스 제안의 효과를 말하려면 <strong>전후 실측</strong>이 있어야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 실행 + 버퍼 사용량까지. 읽기 전용 트랜잭션에서</span>
+<span class="t-kw">BEGIN</span> READ ONLY;
+<span class="t-kw">SET</span> LOCAL statement_timeout = <span class="t-st">'30s'</span>;
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON)
+<span class="t-kw">SELECT</span> id, customer_id, total_amount, created_at
+<span class="t-kw">FROM</span>   orders
+<span class="t-kw">WHERE</span>  status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'7 days'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">50</span>;
+<span class="t-kw">ROLLBACK</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL 8.0.18+</span>
+<span class="t-kw">EXPLAIN</span> <span class="t-kw">ANALYZE</span>
+<span class="t-kw">SELECT</span> id, customer_id, total_amount, created_at
+<span class="t-kw">FROM</span>   orders
+<span class="t-kw">WHERE</span>  status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'7 day'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">50</span>;</code></pre></div>
+<h3 id="32-계획에서-봐야-할-것">3.2 계획에서 봐야 할 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>표시</th>
+<th>판단</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>추정 vs 실측</td>
+<td><code>rows=1000</code> vs <code>actual rows=942000</code></td>
+<td>10배 이상 벌어지면 통계부터 의심</td>
+</tr>
+<tr>
+<td>루프 보정</td>
+<td><code>actual rows=10 loops=1000</code></td>
+<td>실제 반환은 10,000행이다</td>
+</tr>
+<tr>
+<td>정렬 방식</td>
+<td><code>Sort Method: external merge Disk: 240MB</code></td>
+<td><code>work_mem</code> 부족, 인덱스 정렬 후보</td>
+</tr>
+<tr>
+<td>버퍼</td>
+<td><code>Buffers: shared hit=1 read=48213</code></td>
+<td>캐시 미스가 큰지</td>
+</tr>
+<tr>
+<td>필터 탈락</td>
+<td><code>Rows Removed by Filter: 941000</code></td>
+<td>인덱스가 일을 못 하고 있다</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 <strong>"추정과 실측의 차이"</strong> 가 핵심이다. LLM이 "선택도가 높다"고 말할 때, 우리는 <code>pg_stats</code>로 반박할 수 있어야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname, n_distinct, correlation,
+       most_common_vals[<span class="t-num">1</span>:<span class="t-num">4</span>]  <span class="t-kw">AS</span> top_vals,
+       most_common_freqs[<span class="t-num">1</span>:<span class="t-num">4</span>] <span class="t-kw">AS</span> top_freqs
+<span class="t-kw">FROM</span>   pg_stats
+<span class="t-kw">WHERE</span>  schemaname = <span class="t-st">'public'</span>
+<span class="t-kw">AND</span>    tablename  = <span class="t-st">'orders'</span>
+<span class="t-kw">AND</span>    attname <span class="t-kw">IN</span> (<span class="t-st">'status'</span>, <span class="t-st">'customer_id'</span>, <span class="t-st">'created_at'</span>);</code></pre></div>
+<p><code>most_common_freqs</code>에 <code>0.942</code>가 있으면, 그 컬럼 단독 인덱스는 대부분의 쿼리에서 쓸모없다. 이 숫자를 프롬프트에 넣어 주는 것만으로 제안 품질이 달라진다.</p>
+<h3 id="33-ai에게-주는-계획은-json으로">3.3 AI에게 주는 계획은 JSON으로</h3>
+<p>사람이 읽는 텍스트 대신 <code>FORMAT JSON</code>을 주면, 에이전트가 노드별 <code>Plan Rows</code> / <code>Actual Rows</code> / <code>Total Cost</code>를 비교할 수 있다. 우리는 이 JSON을 그대로 <strong>검증 스크립트의 입력</strong>으로 쓴다.</p>
+<hr />
+<h2 id="4-규칙-2--실행은-읽기-전용-샌드박스에서만">4. 규칙 2 — 실행은 읽기 전용 샌드박스에서만</h2>
+<h3 id="41-권한으로-먼저-막는다">4.1 권한으로 먼저 막는다</h3>
+<p>에이전트가 실수로 <code>UPDATE</code>나 <code>DROP</code>을 만들어도 실행되지 않아야 한다. 문장 필터보다 <strong>권한</strong>이 먼저다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 읽기 전용 롤</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">ROLE</span> sql_agent LOGIN PASSWORD <span class="t-st">'...'</span> CONNECTION <span class="t-kw">LIMIT</span> <span class="t-num">4</span>;
+<span class="t-kw">GRANT</span> CONNECT <span class="t-kw">ON</span> DATABASE appdb TO sql_agent;
+<span class="t-kw">GRANT</span> pg_read_all_data TO sql_agent;          <span class="t-cm">-- 14+</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> default_transaction_read_only = <span class="t-kw">on</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> statement_timeout = <span class="t-st">'30s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> lock_timeout = <span class="t-st">'2s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> idle_in_transaction_session_timeout = <span class="t-st">'60s'</span>;</code></pre></div>
+<p><code>pg_read_all_data</code>는 14부터 있는 롤이다. 테이블마다 <code>GRANT SELECT</code>를 도는 대신 이걸 쓰면 신규 테이블도 자동으로 읽힌다. 대신 <strong>쓰기 권한은 하나도 주지 않는다.</strong></p>
+<p>MySQL은 계정에 <code>SELECT</code>만 주고, 세션 변수로 한 겹 더 막는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">USER</span> <span class="t-st">'sql_agent'</span>@<span class="t-st">'%'</span> IDENTIFIED <span class="t-kw">BY</span> <span class="t-st">'...'</span>;
+<span class="t-kw">GRANT</span> <span class="t-kw">SELECT</span> <span class="t-kw">ON</span> appdb.* TO <span class="t-st">'sql_agent'</span>@<span class="t-st">'%'</span>;
+<span class="t-kw">SET</span> SESSION max_execution_time = <span class="t-num">30000</span>;   <span class="t-cm">-- SELECT만 적용</span>
+<span class="t-kw">SET</span> SESSION lock_wait_timeout = <span class="t-num">2</span>;</code></pre></div>
+<h3 id="42-타임아웃은-3중으로">4.2 타임아웃은 3중으로</h3>
+<p>읽기 전용이라고 안전하지 않다. <code>SELECT</code> 하나가 12분 돌면서 CPU를 태울 수 있다. 그래서 세 겹을 건다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>설정</th>
+<th>막는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세션</td>
+<td><code>statement_timeout</code></td>
+<td>오래 도는 쿼리</td>
+</tr>
+<tr>
+<td>락</td>
+<td><code>lock_timeout</code></td>
+<td>락 대기로 큐를 막는 것</td>
+</tr>
+<tr>
+<td>트랜잭션</td>
+<td><code>idle_in_transaction_session_timeout</code></td>
+<td>열어 둔 채 잊은 트랜잭션</td>
+</tr>
+</tbody>
+</table></div>
+<p>MySQL은 <code>max_execution_time</code>이 <strong>SELECT에만</strong> 적용된다. DDL에는 안 걸린다. 그래서 DDL은 규칙 4에서 따로 다룬다.</p>
+<h3 id="43-샌드박스는-운영과-비용-설정이-같아야-한다">4.3 샌드박스는 운영과 비용 설정이 같아야 한다</h3>
+<p>복원한 스냅샷에서 계획을 뽑으면 운영과 다르게 나올 수 있다. <code>random_page_cost</code>, <code>effective_cache_size</code>, <code>work_mem</code>, <code>default_statistics_target</code>이 다르면 옵티마이저의 선택이 바뀐다.</p>
+<ul>
+<li>스냅샷 복원 후 <strong><code>ANALYZE</code>를 반드시</strong> 돌린다.</li>
+<li>비용 관련 GUC를 운영 값과 맞춘다.</li>
+<li>가능하면 운영의 읽기 전용 리플리카를 쓴다. 단, 리플리카는 캐시가 데워져 있어 콜드 캐시와 다르게 보일 수 있다.</li>
+<li>PII는 마스킹한다. 에이전트에게 고객 이름·연락처·주민번호가 담긴 테이블을 그대로 주지 않는다.</li>
+</ul>
+<h3 id="44-에이전트의-도구도-좁힌다">4.4 에이전트의 도구도 좁힌다</h3>
+<p>Claude Code는 셸을 쓸 수 있다. 그 권한이 곧 DB 권한이 되지 않게 한다.</p>
+<ul>
+<li>운영 DSN을 환경변수에 두지 않는다. 샌드박스 DSN만 준다.</li>
+<li><code>psql</code>은 <code>-c</code> 한 번, 읽기 전용 DSN으로만 호출한다.</li>
+<li>파일 쓰기는 작업 디렉터리로 제한한다.</li>
+<li>네트워크는 기본 차단하고, 필요한 MCP 서버만 허용한다.</li>
+</ul>
+<hr />
+<h2 id="5-규칙-3--인덱스는-가설--가상-검증--승인">5. 규칙 3 — 인덱스는 가설 → 가상 검증 → 승인</h2>
+<h3 id="51-실제로-만들기-전에-hypopg로-비용을-본다">5.1 실제로 만들기 전에 <code>hypopg</code>로 비용을 본다</h3>
+<p><code>hypopg</code>는 <strong>존재하지 않는 인덱스</strong>를 옵티마이저에게 보여 준다. 카탈로그에 안 들어가고, 내 세션 메모리에만 있다. 그래서 테이블을 붓지 않고도 "이 인덱스가 있으면 계획이 어떻게 바뀌는가"를 볼 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> EXTENSION IF <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> hypopg;
+
+<span class="t-cm">-- 후보 1</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_create_index(
+  <span class="t-st">'CREATE INDEX ON orders (status, created_at DESC)'</span>);
+
+<span class="t-cm">-- 후보 2</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_create_index(
+  <span class="t-st">'CREATE INDEX ON orders (customer_id, status, created_at DESC)'</span>);
+
+<span class="t-kw">SELECT</span> index_name, pg_size_pretty(hypopg_relation_size(indexrelid)) <span class="t-kw">AS</span> est_size
+<span class="t-kw">FROM</span>   hypopg_list_indexes;
+
+<span class="t-kw">EXPLAIN</span> (FORMAT JSON)
+<span class="t-kw">SELECT</span> id <span class="t-kw">FROM</span> orders
+<span class="t-kw">WHERE</span>  customer_id = <span class="t-num">42</span> <span class="t-kw">AND</span> status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'30 days'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">50</span>;
+
+<span class="t-kw">SELECT</span> hypopg_reset();</code></pre></div>
+<p>중요한 제약이 있다. <strong><code>hypopg</code>는 <code>EXPLAIN</code>(ANALYZE 없이)에서만 쓰인다.</strong> <code>EXPLAIN ANALYZE</code>를 붙이면 가상 인덱스는 무시되고 실제 계획이 나온다. 그리고 비용 모델만 흉내 내므로 <strong>실행 시간과 쓰기 비용은 알 수 없다.</strong> <code>hypopg_relation_size</code>로 크기만 추정한다.</p>
+<p>지원하는 접근 방식도 btree, brin, hash, bloom으로 한정된다. GIN/GiST 후보는 이 방법으로 검증할 수 없다.</p>
+<h3 id="52-인덱스는-공짜가-아니다">5.2 인덱스는 공짜가 아니다</h3>
+<p>조회가 빨라지는 만큼 쓰기가 느려진다. 인덱스 하나마다 INSERT 시 추가 페이지 쓰기, UPDATE 시 인덱스 갱신, WAL 증가가 붙는다. PostgreSQL에서는 인덱스 컬럼이 바뀌면 HOT update가 막혀서 새 버전을 다른 페이지에 써야 한다.</p>
+<p>판단에 쓰는 숫자:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> relname,
+       n_tup_ins, n_tup_upd, n_tup_hot_upd,
+       round(<span class="t-num">100.0</span> * n_tup_hot_upd / <span class="t-kw">GREATEST</span>(n_tup_upd,<span class="t-num">1</span>), <span class="t-num">1</span>) <span class="t-kw">AS</span> hot_pct,
+       n_live_tup, n_dead_tup
+<span class="t-kw">FROM</span>   pg_stat_user_tables
+<span class="t-kw">WHERE</span>  relname = <span class="t-st">'orders'</span>;</code></pre></div>
+<p><code>hot_pct</code>가 높은 테이블에 인덱스를 추가하면 HOT 비율이 떨어지고, 그만큼 bloat가 빨라진다. UPDATE가 많은 테이블일수록 인덱스 후보를 보수적으로 봐야 한다.</p>
+<h3 id="53-중복접두사-인덱스는-sql로-거른다">5.3 중복·접두사 인덱스는 SQL로 거른다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 같은 테이블에서 A의 컬럼이 B의 선행 컬럼과 같은 경우 (접두사 중복)</span>
+<span class="t-kw">SELECT</span> a.table_name,
+       a.index_name <span class="t-kw">AS</span> redundant,
+       b.index_name <span class="t-kw">AS</span> covering
+<span class="t-kw">FROM</span>  (<span class="t-kw">SELECT</span> c.relname <span class="t-kw">AS</span> index_name, t.relname <span class="t-kw">AS</span> table_name,
+              i.indrelid, i.indkey::text <span class="t-kw">AS</span> cols
+       <span class="t-kw">FROM</span>   pg_index i
+       <span class="t-kw">JOIN</span>   pg_class c <span class="t-kw">ON</span> c.oid = i.indexrelid
+       <span class="t-kw">JOIN</span>   pg_class t <span class="t-kw">ON</span> t.oid = i.indrelid
+       <span class="t-kw">JOIN</span>   pg_namespace n <span class="t-kw">ON</span> n.oid = t.relnamespace
+       <span class="t-kw">WHERE</span>  n.nspname = <span class="t-st">'public'</span>) a
+<span class="t-kw">JOIN</span>  (<span class="t-kw">SELECT</span> c.relname <span class="t-kw">AS</span> index_name, t.relname <span class="t-kw">AS</span> table_name,
+              i.indrelid, i.indkey::text <span class="t-kw">AS</span> cols
+       <span class="t-kw">FROM</span>   pg_index i
+       <span class="t-kw">JOIN</span>   pg_class c <span class="t-kw">ON</span> c.oid = i.indexrelid
+       <span class="t-kw">JOIN</span>   pg_class t <span class="t-kw">ON</span> t.oid = i.indrelid
+       <span class="t-kw">JOIN</span>   pg_namespace n <span class="t-kw">ON</span> n.oid = t.relnamespace
+       <span class="t-kw">WHERE</span>  n.nspname = <span class="t-st">'public'</span>) b
+  <span class="t-kw">ON</span>  a.indrelid = b.indrelid
+ <span class="t-kw">AND</span>  a.index_name &lt;&gt; b.index_name
+ <span class="t-kw">AND</span>  b.cols <span class="t-kw">LIKE</span> a.cols || <span class="t-st">' %'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>;</code></pre></div>
+<p>한 번도 안 쓰인 인덱스도 후보에서 뺀다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> relname, indexrelname, idx_scan, idx_tup_read,
+       pg_size_pretty(pg_relation_size(indexrelid)) <span class="t-kw">AS</span> size
+<span class="t-kw">FROM</span>   pg_stat_user_indexes
+<span class="t-kw">WHERE</span>  idx_scan = <span class="t-num">0</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> pg_relation_size(indexrelid) <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">20</span>;</code></pre></div>
+<p>단, <code>idx_scan = 0</code>은 <strong>통계 리셋 이후</strong> 기준이다. 통계를 리셋한 날짜를 모르면 "안 쓰인다"고 단정할 수 없다. unique 인덱스와 FK를 지탱하는 인덱스는 <code>idx_scan</code>이 0이어도 지우면 안 된다.</p>
+<h3 id="54-채택-기준을-미리-정한다">5.4 채택 기준을 미리 정한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>기준</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>계획 개선</td>
+<td>Seq Scan → Index Scan, 또는 cost 30% 이상 감소</td>
+</tr>
+<tr>
+<td>실측 개선</td>
+<td>p95 30% 이상 감소</td>
+</tr>
+<tr>
+<td>크기</td>
+<td>테이블 대비 10% 이하</td>
+</tr>
+<tr>
+<td>쓰기 영향</td>
+<td>배치 처리량 5% 이내 감소</td>
+</tr>
+<tr>
+<td>중복</td>
+<td>접두사 중복 없음</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 기준을 프롬프트에 넣으면, AI가 "개선됩니다"라고 말할 때 <strong>어떤 숫자로 증명해야 하는지</strong>를 함께 제안한다.</p>
+<hr />
+<h2 id="6-규칙-4--ddl은-락-계산서-없이-실행하지-않는다">6. 규칙 4 — DDL은 락 계산서 없이 실행하지 않는다</h2>
+<h3 id="61-postgresql-access-exclusive는-대기열까지-막는다">6.1 PostgreSQL: ACCESS EXCLUSIVE는 대기열까지 막는다</h3>
+<p><code>ALTER TABLE ... ALTER COLUMN TYPE</code>은 대개 테이블 전체를 다시 쓴다. 그동안 ACCESS EXCLUSIVE 락을 잡는다. 문제는 그 락을 <strong>기다리는 것 자체가 뒤따르는 모든 쿼리를 막는다</strong>는 점이다. DDL이 긴 트랜잭션 뒤에 줄을 서면, 그 뒤의 SELECT까지 전부 멈춘다.</p>
+<p>그래서 DDL 앞에는 항상 <code>lock_timeout</code>을 건다. 락을 못 잡으면 <strong>빨리 실패</strong>하는 게 낫다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> lock_timeout = <span class="t-st">'2s'</span>;
+<span class="t-kw">SET</span> statement_timeout = <span class="t-st">'0'</span>;   <span class="t-cm">-- VALIDATE처럼 오래 걸리는 작업은 따로</span>
+
+<span class="t-cm">-- 1) 인덱스는 CONCURRENTLY (트랜잭션 밖에서)</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> idx_orders_cust_status_created
+  <span class="t-kw">ON</span> orders (customer_id, status, created_at <span class="t-kw">DESC</span>);</code></pre></div>
+<p><code>CREATE INDEX CONCURRENTLY</code>의 대가도 알아야 한다.</p>
+<ul>
+<li>트랜잭션 블록 안에서 못 쓴다. <code>BEGIN</code> 없이 실행해야 한다.</li>
+<li>실패하면 <strong>INVALID 인덱스가 남는다.</strong> 그대로 두면 쓰기 비용만 먹고 조회에는 안 쓰인다. <code>DROP INDEX CONCURRENTLY</code>로 지워야 한다.</li>
+<li>테이블을 두 번 스캔하고, 오래된 트랜잭션이 있으면 끝나지 않는다.</li>
+<li>같은 테이블에 다른 DDL이 동시에 돌면 교착이 날 수 있다.</li>
+</ul>
+<p>제약 조건은 두 단계로 나눈다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 2) NOT NULL은 NOT VALID로 먼저 (짧은 락), 나중에 검증</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders
+  <span class="t-kw">ADD</span> CONSTRAINT orders_total_positive CHECK (total_amount &gt;= <span class="t-num">0</span>) <span class="t-kw">NOT</span> VALID;
+
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders VALIDATE CONSTRAINT orders_total_positive;</code></pre></div>
+<p><code>VALIDATE CONSTRAINT</code>는 ShareUpdateExclusive 락이라 읽기·쓰기를 막지 않는다. 대신 스캔 시간은 길다. <code>statement_timeout</code>을 걸어 두면 중간에 잘려서 처음부터 다시 해야 하니, 이 단계만 따로 늘린다.</p>
+<h3 id="62-mysql-metadata-lock-대기열이-같은-일을-한다">6.2 MySQL: metadata lock 대기열이 같은 일을 한다</h3>
+<p>MySQL도 DDL이 metadata lock(MDL)을 잡는다. 긴 트랜잭션이 있으면 DDL이 대기하고, <strong>그 뒤의 쿼리들이 DDL 뒤에 줄을 선다.</strong> 증상은 PostgreSQL과 똑같다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 지금 잡혀 있는 MDL</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> performance_schema.metadata_locks
+<span class="t-kw">WHERE</span>  OBJECT_TYPE = <span class="t-st">'TABLE'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> OBJECT_SCHEMA, OBJECT_NAME;
+
+<span class="t-cm">-- 알고리즘을 명시해서, 안 되면 실패하게 만든다</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders
+  <span class="t-kw">ADD</span> <span class="t-kw">COLUMN</span> channel varchar(<span class="t-num">32</span>) <span class="t-kw">DEFAULT</span> <span class="t-kw">NULL</span>,
+  ALGORITHM=INSTANT, <span class="t-kw">LOCK</span>=NONE;</code></pre></div>
+<p><code>ALGORITHM</code>과 <code>LOCK</code>을 명시하는 이유는 <strong>"조용히 COPY로 떨어지는 것"</strong> 을 막기 위해서다. MySQL 8.0.12 이후 <code>ADD COLUMN</code>은 기본이 INSTANT지만, 컬럼을 합치거나 타입을 바꾸면 INPLACE나 COPY로 내려간다. COPY는 동시 DML을 막는다.</p>
+<p>INSTANT도 무한하지 않다. 행 버전이 64개를 넘으면 더는 안 되고, FULLTEXT 인덱스가 있거나 압축 테이블이면 처음부터 불가능하다.</p>
+<h3 id="63-락-계산서-템플릿">6.3 락 계산서 템플릿</h3>
+<p>AI가 DDL을 제안하면, 아래 항목을 <strong>같이</strong> 내도록 요구한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>락 종류</td>
+<td>ACCESS EXCLUSIVE / ShareUpdateExclusive</td>
+</tr>
+<tr>
+<td>잡는 시간</td>
+<td>리라이트 4분 (1,200만 행)</td>
+</tr>
+<tr>
+<td>차단되는 것</td>
+<td>읽기·쓰기 전부</td>
+</tr>
+<tr>
+<td>동시 DDL 가능</td>
+<td>불가</td>
+</tr>
+<tr>
+<td>실패 시 상태</td>
+<td>INVALID 인덱스 남음</td>
+</tr>
+<tr>
+<td>롤백</td>
+<td><code>DROP INDEX CONCURRENTLY</code></td>
+</tr>
+<tr>
+<td>대안</td>
+<td>새 컬럼 추가 + 백필 + 교체</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표를 못 채우는 제안은 실행하지 않는다.</p>
+<hr />
+<h2 id="7-규칙-5--ai-출력은-제안으로만">7. 규칙 5 — AI 출력은 '제안'으로만</h2>
+<h3 id="71-금지-구문은-코드로-막는다">7.1 금지 구문은 코드로 막는다</h3>
+<p>프롬프트에 "위험한 SQL은 만들지 마"라고 쓰는 건 규칙이 아니다. 실행 직전에 기계적으로 거른다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">BLOCKED = re.compile(
+    r<span class="t-st">"\b(drop|truncate|delete|update|insert|alter\s+system|grant|revoke|"</span>
+    r<span class="t-st">"create\s+(role|user|extension)|copy\s+.*\bfrom\s+program|"</span>
+    r<span class="t-st">"set\s+search_path|vacuum\s+full)\b"</span>,
+    re.IGNORECASE,
+)
+
+<span class="t-kw">def</span> assert_readonly(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">None</span>:
+    body = strip_comments(sql).strip().rstrip(<span class="t-st">";"</span>)
+    <span class="t-kw">if</span> <span class="t-st">";"</span> <span class="t-kw">in</span> body:
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"다중 문장 금지"</span>)
+    <span class="t-kw">if</span> <span class="t-kw">not</span> re.match(r<span class="t-st">"^\s*(select|with|explain)\b"</span>, body, re.IGNORECASE):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"SELECT/WITH/EXPLAIN 외 실행 금지"</span>)
+    <span class="t-kw">if</span> BLOCKED.search(body):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"금지 구문 포함"</span>)</code></pre></div>
+<p><code>WITH ... DELETE</code> 같은 우회를 막으려면 첫 키워드만 보면 부족하다. 위 코드처럼 본문 전체를 검사하고, 그래도 <strong>권한이 최종 방어선</strong>이다(규칙 2).</p>
+<h3 id="72-승인-게이트">7.2 승인 게이트</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>누가</th>
+<th>무엇을</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>제안</td>
+<td>AI</td>
+<td>후보 SQL + 근거 + 예상 효과</td>
+</tr>
+<tr>
+<td>검증</td>
+<td>스크립트</td>
+<td>계획·실측·중복·비용</td>
+</tr>
+<tr>
+<td>승인</td>
+<td>사람</td>
+<td>채택/기각/보류</td>
+</tr>
+<tr>
+<td>실행</td>
+<td>사람 또는 배포 파이프라인</td>
+<td>운영 창구</td>
+</tr>
+</tbody>
+</table></div>
+<p>AI가 제안과 실행을 모두 하면 게이트가 아니다. 실행 권한은 <strong>다른 자격증명</strong>으로 분리한다.</p>
+<h3 id="73-근거를-남긴다">7.3 근거를 남긴다</h3>
+<p>채택된 SQL에는 주석으로 근거를 붙인다. 6개월 뒤에 "이 인덱스 왜 있지"를 막는 유일한 방법이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- idx_orders_cust_status_created</span>
+<span class="t-cm">-- 근거: 연구노트 07 / 제안 3 (2026-12-11)</span>
+<span class="t-cm">-- EXPLAIN before: Seq Scan, cost 184,220, actual 942,113 rows, 4,120 ms</span>
+<span class="t-cm">-- EXPLAIN after : Index Scan, cost 41, id 50 rows, 6 ms</span>
+<span class="t-cm">-- 크기: 312 MB / 테이블 8.4 GB (3.7%)</span>
+<span class="t-cm">-- 쓰기 영향: 배치 TPS 1,240 → 1,205 (-2.8%)</span>
+<span class="t-cm">-- 롤백: DROP INDEX CONCURRENTLY idx_orders_cust_status_created;</span></code></pre></div>
+<hr />
+<h2 id="8-자동-검증-워크플로우">8. 자동 검증 워크플로우</h2>
+<h3 id="81-전체-흐름">8.1 전체 흐름</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">느린 쿼리(digest)
+   ↓
+Claude Code: 후보 SQL/인덱스 생성  ← 스키마 + pg_stats + 기존 인덱스 + EXPLAIN JSON
+   ↓
+sql_guard.py: 문장 검사 → 읽기 전용 실행 → 계획 파싱 → 판정 JSON
+   ↓
+사람: 채택/기각 (기준표)
+   ↓
+배포 파이프라인: DDL 실행 (별도 권한, lock_timeout)</code></pre></div>
+<h3 id="82-sql_guardpy--판정-스크립트">8.2 <code>sql_guard.py</code> — 판정 스크립트</h3>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm">#!/usr/bin/env python3</span>
+<span class="t-st">"""제안된 SELECT를 읽기 전용으로 실행하고 계획을 판정한다."""</span>
+<span class="t-kw">import</span> json, re, sys
+<span class="t-kw">import</span> psycopg
+
+DSN = <span class="t-st">"postgresql://sql_agent@localhost:5433/appdb_sandbox"</span>
+TIMEOUT_MS = 30_000
+MISMATCH_LIMIT = <span class="t-num">10.0</span>
+
+BLOCKED = re.compile(
+    r<span class="t-st">"\b(drop|truncate|delete|update|insert|alter\s+system|grant|revoke|"</span>
+    r<span class="t-st">"create\s+(role|user|extension)|copy\s+.*\bfrom\s+program)\b"</span>,
+    re.IGNORECASE,
+)
+
+<span class="t-kw">def</span> strip_comments(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">str</span>:
+    sql = re.sub(r<span class="t-st">"/\*.*?\*/"</span>, <span class="t-st">" "</span>, sql, flags=re.S)
+    <span class="t-kw">return</span> re.sub(r<span class="t-st">"--[^\n]*"</span>, <span class="t-st">" "</span>, sql)
+
+<span class="t-kw">def</span> assert_readonly(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">None</span>:
+    <span class="t-kw">if</span> <span class="t-st">";"</span> <span class="t-kw">in</span> sql:
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"다중 문장 금지"</span>)
+    <span class="t-kw">if</span> <span class="t-kw">not</span> re.match(r<span class="t-st">"^\s*(select|with|explain)\b"</span>, sql, re.IGNORECASE):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"SELECT/WITH/EXPLAIN 외 실행 금지"</span>)
+    <span class="t-kw">if</span> BLOCKED.search(sql):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"금지 구문 포함"</span>)
+
+<span class="t-kw">def</span> parse_plan(node, out):
+    <span class="t-kw">if</span> <span class="t-kw">not</span> isinstance(node, <span class="t-kw">dict</span>):
+        <span class="t-kw">return</span>
+    plan = node.get(<span class="t-st">"Plan"</span>, node)
+    est, act = plan.get(<span class="t-st">"Plan Rows"</span>), plan.get(<span class="t-st">"Actual Rows"</span>)
+    loops = plan.get(<span class="t-st">"Actual Loops"</span>, <span class="t-num">1</span>) <span class="t-kw">or</span> <span class="t-num">1</span>
+    <span class="t-kw">if</span> est <span class="t-kw">and</span> act <span class="t-kw">is</span> <span class="t-kw">not</span> <span class="t-kw">None</span>:
+        out.append({
+            <span class="t-st">"node"</span>: plan.get(<span class="t-st">"Node Type"</span>),
+            <span class="t-st">"relation"</span>: plan.get(<span class="t-st">"Relation Name"</span>),
+            <span class="t-st">"est_rows"</span>: est,
+            <span class="t-st">"actual_rows"</span>: act * loops,
+            <span class="t-st">"mismatch"</span>: max(est, act * loops) / max(min(est, act * loops), <span class="t-num">1</span>),
+            <span class="t-st">"filtered"</span>: plan.get(<span class="t-st">"Rows Removed by Filter"</span>, <span class="t-num">0</span>),
+            <span class="t-st">"sort"</span>: plan.get(<span class="t-st">"Sort Method"</span>),
+        })
+    <span class="t-kw">for</span> child <span class="t-kw">in</span> plan.get(<span class="t-st">"Plans"</span>, []):
+        parse_plan(child, out)
+
+<span class="t-kw">def</span> main(sql: <span class="t-kw">str</span>):
+    body = strip_comments(sql).strip().rstrip(<span class="t-st">";"</span>)
+    <span class="t-kw">try</span>:
+        assert_readonly(body)
+    <span class="t-kw">except</span> ValueError <span class="t-kw">as</span> e:
+        sys.exit(json.dumps({<span class="t-st">"verdict"</span>: <span class="t-st">"reject"</span>, <span class="t-st">"reason"</span>: <span class="t-kw">str</span>(e)}))
+
+    <span class="t-kw">with</span> psycopg.connect(DSN, autocommit=<span class="t-kw">False</span>) <span class="t-kw">as</span> conn:
+        <span class="t-kw">with</span> conn.cursor() <span class="t-kw">as</span> cur:
+            cur.execute(<span class="t-st">"SET TRANSACTION READ ONLY"</span>)
+            cur.execute(f<span class="t-st">"SET LOCAL statement_timeout = {TIMEOUT_MS}"</span>)
+            cur.execute(<span class="t-st">"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "</span> + body)
+            plan = cur.fetchone()[<span class="t-num">0</span>][<span class="t-num">0</span>]
+        conn.rollback()
+
+    out = []
+    parse_plan(plan, out)
+
+    worst = max((n[<span class="t-st">"mismatch"</span>] <span class="t-kw">for</span> n <span class="t-kw">in</span> out), default=<span class="t-num">1.0</span>)
+    seq = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> out <span class="t-kw">if</span> n[<span class="t-st">"node"</span>] == <span class="t-st">"Seq Scan"</span> <span class="t-kw">and</span> n[<span class="t-st">"filtered"</span>] &gt; 100_000]
+    spill = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> out <span class="t-kw">if</span> n.get(<span class="t-st">"sort"</span>, <span class="t-st">""</span>).startswith(<span class="t-st">"external merge"</span>)]
+
+    reasons = []
+    <span class="t-kw">if</span> worst &gt;= MISMATCH_LIMIT:
+        reasons.append(f<span class="t-st">"row_estimate_mismatch_x{worst:.1f}"</span>)
+    <span class="t-kw">if</span> seq:
+        reasons.append(<span class="t-st">"seq_scan_with_large_filter"</span>)
+    <span class="t-kw">if</span> spill:
+        reasons.append(<span class="t-st">"sort_spill_to_disk"</span>)
+
+    <span class="t-kw">print</span>(json.dumps({
+        <span class="t-st">"verdict"</span>: <span class="t-st">"review"</span> <span class="t-kw">if</span> reasons <span class="t-kw">else</span> <span class="t-st">"pass"</span>,
+        <span class="t-st">"exec_ms"</span>: plan.get(<span class="t-st">"Execution Time"</span>),
+        <span class="t-st">"planning_ms"</span>: plan.get(<span class="t-st">"Planning Time"</span>),
+        <span class="t-st">"mismatch_max"</span>: round(worst, <span class="t-num">2</span>),
+        <span class="t-st">"reasons"</span>: reasons,
+        <span class="t-st">"nodes"</span>: out,
+    }, ensure_ascii=<span class="t-kw">False</span>, indent=<span class="t-num">2</span>))
+
+<span class="t-kw">if</span> __name__ == <span class="t-st">"__main__"</span>:
+    main(sys.argv[<span class="t-num">1</span>])</code></pre></div>
+<p>이 스크립트가 하는 일은 세 가지다. <strong>허용된 문장인지 확인하고, 읽기 전용으로 실행하고, 계획의 거짓말을 찾는다.</strong> 판정이 <code>review</code>면 사람이 본다. <code>pass</code>도 승인이 아니라 "기계적 위험 신호 없음"일 뿐이다.</p>
+<h3 id="83-pr-게이트">8.3 PR 게이트</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">name: sql-review
+on:
+  pull_request:
+    paths: ["migrations/**.sql", "queries/**.sql"]
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: sandbox }
+        ports: ["5433:5432"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install psycopg[binary]
+      - run: |
+          for f in $(git diff --name-only origin/main...HEAD -- 'queries/*.sql'); do
+            python sql_guard.py "$(cat "$f")" &gt;&gt; report.jsonl
+          done
+      - run: python -c "import json,sys; \
+          rows=[json.loads(l) for l in open('report.jsonl')]; \
+          sys.exit(1 if any(r['verdict']=='review' for r in rows) else 0)"</code></pre></div>
+<p>CI의 빈 Postgres는 데이터가 없어서 계획이 의미 없다. 실제로 쓰려면 <strong>마스킹된 스냅샷</strong>을 복원한 샌드박스를 붙여야 한다. CI는 "문장 규칙 위반"만 잡고, 계획 판정은 별도 샌드박스에서 하는 편이 낫다.</p>
+<hr />
+<h2 id="9-실제로-돌려-본-결과">9. 실제로 돌려 본 결과</h2>
+<p>5개 느린 쿼리에 대해 AI가 낸 제안 6개를 같은 기준으로 걸렀다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>제안</th>
+<th>판정</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>(customer_id, status, created_at DESC)</code></td>
+<td>채택</td>
+<td>cost 184,220 → 41, p95 840ms → 12ms, 크기 3.7%</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>(created_at)</code> 단독</td>
+<td>기각</td>
+<td>기존 <code>(created_at, id)</code>의 접두사 중복</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>(status, created_at, customer_id)</code></td>
+<td>기각</td>
+<td><code>status</code> 최빈값 94%, 범위 뒤 컬럼 무효. <code>hypopg</code> 비용 3.1배</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>lower(email)</code> 함수 인덱스</td>
+<td>보류</td>
+<td>조회 패턴 확인 필요. 정규화 저장이 먼저</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>ALTER COLUMN memo TYPE varchar(2000)</code></td>
+<td>기각</td>
+<td>1,200만 행 리라이트 + ACCESS EXCLUSIVE 4분</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>CREATE INDEX CONCURRENTLY</code> (12M)</td>
+<td>채택</td>
+<td>9분 소요, 1차 시도는 <code>lock_timeout</code>으로 INVALID → 재시도</td>
+</tr>
+</tbody>
+</table></div>
+<p>6번은 좋은 예다. AI는 "CONCURRENTLY를 쓰면 무중단"이라고 썼지만, 실제로는 오래된 트랜잭션 때문에 두 번 실패했고 INVALID 인덱스가 남았다. <strong>절차의 위험은 문서가 아니라 실행이 알려 준다.</strong></p>
+<p>전체 효과는 이랬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>전</th>
+<th>후</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 p95</td>
+<td>41분</td>
+<td>11분</td>
+</tr>
+<tr>
+<td>조회 p95</td>
+<td>840ms</td>
+<td>12ms</td>
+</tr>
+<tr>
+<td>쓰기 TPS</td>
+<td>1,240</td>
+<td>1,205 (-2.8%)</td>
+</tr>
+<tr>
+<td>인덱스 크기</td>
+<td>1.9GB</td>
+<td>2.2GB (+312MB)</td>
+</tr>
+</tbody>
+</table></div>
+<p>쓰기 2.8%를 내고 조회 98%를 얻었다. 이 교환비는 테이블마다 다르므로, <strong>숫자를 남겨 두고 다음 판단의 기준으로 쓴다.</strong></p>
+<hr />
+<h2 id="10-체크리스트">10. 체크리스트</h2>
+<h3 id="101-에이전트에-넘기기-전">10.1 에이전트에 넘기기 전</h3>
+<ul>
+<li>[ ] 스키마 DDL, 행 수, <code>pg_stats</code>(최빈값·빈도), 기존 인덱스 목록을 함께 줬다</li>
+<li>[ ] 느린 쿼리는 리터럴을 정규화한 digest로 줬다</li>
+<li>[ ] 운영 DSN·PII·전체 덤프는 주지 않았다</li>
+<li>[ ] 출력 형식(JSON: 제안·근거·위험·롤백)을 지정했다</li>
+</ul>
+<h3 id="102-제안을-받은-뒤">10.2 제안을 받은 뒤</h3>
+<ul>
+<li>[ ] <code>EXPLAIN ANALYZE</code> 전후 실측이 있는가</li>
+<li>[ ] 추정/실측 10배 이상 벌어진 노드가 없는가</li>
+<li>[ ] 인덱스가 기존 인덱스의 접두사 중복이 아닌가</li>
+<li>[ ] <code>hypopg</code> 비용과 예상 크기를 확인했는가</li>
+<li>[ ] 쓰기 영향(인덱스 수, HOT 비율, TPS)을 계산했는가</li>
+<li>[ ] DDL이면 락 종류·차단 시간·실패 시 상태·롤백이 적혀 있는가</li>
+<li>[ ] <code>lock_timeout</code>/<code>statement_timeout</code>을 걸었는가</li>
+<li>[ ] 실행 권한이 제안 권한과 분리돼 있는가</li>
+</ul>
+<h3 id="103-배포-후">10.3 배포 후</h3>
+<ul>
+<li>[ ] 계획이 실제로 바뀌었는가 (<code>pg_stat_user_indexes.idx_scan</code> 증가)</li>
+<li>[ ] p95가 기준만큼 줄었는가</li>
+<li>[ ] 배치 처리량이 허용 범위 안인가</li>
+<li>[ ] bloat·dead tuple 증가율이 정상인가</li>
+<li>[ ] 근거 주석과 롤백 절차를 남겼는가</li>
+</ul>
+<hr />
+<h2 id="11-정리--ai는-후보를-만들고-계획이-결정한다">11. 정리 — AI는 후보를 만들고, 계획이 결정한다</h2>
+<p>다섯 규칙을 한 문장으로 줄이면 이렇다.</p>
+<blockquote>
+<p><strong>AI의 문장은 근거가 아니다. <code>EXPLAIN ANALYZE</code>의 숫자와 <code>hypopg</code>의 비용, 그리고 락 계산서만 근거다.</strong></p>
+</blockquote>
+<p>AI를 쓰면서 좋아진 것은 속도가 아니라 <strong>후보의 수</strong>였다. 사람이 3개 떠올릴 시간에 30개를 받는다. 그중 29개를 버리는 일이 남지만, 버리는 판단을 자동화할 수 있어서 전체 시간은 줄었다.</p>
+<p>위험한 것은 AI가 틀리는 게 아니라, <strong>틀린 문장이 그럴듯해서 검증을 건너뛰는 것</strong>이다. 그래서 규칙은 프롬프트가 아니라 코드와 권한에 걸어 두었다.</p>
+<h3 id="남은-질문">남은 질문</h3>
+<ul>
+<li><code>hypopg</code>가 GIN/GiST를 지원하지 않는 공백을 어떻게 메울 것인가. 실제 인덱스를 만든 샌드박스에서 <code>pg_stat_statements</code>로 비교하는 방법을 정리해 볼 생각이다.</li>
+<li>MySQL에는 <code>hypopg</code> 같은 도구가 없다. <code>EXPLAIN</code> + <code>optimizer_trace</code>로 비용을 비교하는 절차를 만들어야겠다.</li>
+<li>AI가 낸 DDL의 락 영향을 미리 시뮬레이션하는 도구가 있을까. <code>pgroll</code>, <code>gh-ost</code>, <code>pt-online-schema-change</code>를 같은 조건에서 비교해 보고 싶다.</li>
+<li>에이전트가 스스로 검증 루프를 돌게 할 때, <strong>어디서 멈추게</strong> 할 것인가. 지금은 사람이 승인하지만, 반복 작업은 자동화할 여지가 있다.</li>
+</ul>
+<p>읽으면서 정리한 것 중 확실한 것만 적었다. 틀린 부분이나 "우리 시스템은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>]]></content:encoded>
+  </item>
 </channel>
 </rss>

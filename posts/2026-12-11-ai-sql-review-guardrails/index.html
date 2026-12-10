@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙 — 미니데이터</title>
+<meta name="description" content="AI가 제안한 인덱스 6개를 그대로 만들었다가 야간 배치가 18% 느려졌다. 선택도 추정 검증, EXPLAIN 실측, hypopg 가상 인덱스, DDL 락 영향, 롤백 계획까지 — Claude Code에 운영 SQL 리뷰를 맡길 때 제안을 채택하기 전에 반드시 통과시켜야 하는 5가지 규칙과 검증 스크립트.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙 — 미니데이터">
+<meta property="og:description" content="AI가 제안한 인덱스 6개를 그대로 만들었다가 야간 배치가 18% 느려졌다. 선택도 추정 검증, EXPLAIN 실측, hypopg 가상 인덱스, DDL 락 영향, 롤백 계획까지 — Claude Code에 운영 SQL 리뷰를 맡길 때 제안을 채택하기 전에 반드시 통과시켜야 하는 5가지 규칙과 검증 스크립트.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-ai-sql-review-guardrails/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=4af0b053">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 07 · AI × DB 운영</p>
+    <h1>AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>16분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/AI/">#AI</a><a class="chip" href="/tags/Claude%20Code/">#Claude Code</a><a class="chip" href="/tags/SQL%20%EB%A6%AC%EB%B7%B0/">#SQL 리뷰</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a><a class="chip" href="/tags/HypoPG/">#HypoPG</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-사건--인덱스-6개-제안-그대로-만들었더니-배치가-느려졌다">1. 사건 — 인덱스 6개 제안, 그대로 만들었더니 배치가 느려졌다</a></li><li class="lvl-2"><a href="#2-왜-llm의-sql-제안은-운영에서-위험한가">2. 왜 LLM의 SQL 제안은 운영에서 위험한가</a></li><li class="lvl-2"><a href="#3-규칙-1--계획-없는-제안은-반려한다">3. 규칙 1 — 계획 없는 제안은 반려한다</a></li><li class="lvl-2"><a href="#4-규칙-2--실행은-읽기-전용-샌드박스에서만">4. 규칙 2 — 실행은 읽기 전용 샌드박스에서만</a></li><li class="lvl-2"><a href="#5-규칙-3--인덱스는-가설--가상-검증--승인">5. 규칙 3 — 인덱스는 가설 → 가상 검증 → 승인</a></li><li class="lvl-2"><a href="#6-규칙-4--ddl은-락-계산서-없이-실행하지-않는다">6. 규칙 4 — DDL은 락 계산서 없이 실행하지 않는다</a></li><li class="lvl-2"><a href="#7-규칙-5--ai-출력은-제안으로만">7. 규칙 5 — AI 출력은 '제안'으로만</a></li><li class="lvl-2"><a href="#8-자동-검증-워크플로우">8. 자동 검증 워크플로우</a></li><li class="lvl-2"><a href="#9-실제로-돌려-본-결과">9. 실제로 돌려 본 결과</a></li><li class="lvl-2"><a href="#10-체크리스트">10. 체크리스트</a></li><li class="lvl-2"><a href="#11-정리--ai는-후보를-만들고-계획이-결정한다">11. 정리 — AI는 후보를 만들고, 계획이 결정한다</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-사건--인덱스-6개-제안-그대로-만들었더니-배치가-느려졌다">1. 사건 — 인덱스 6개 제안, 그대로 만들었더니 배치가 느려졌다</a></li><li class="lvl-2"><a href="#2-왜-llm의-sql-제안은-운영에서-위험한가">2. 왜 LLM의 SQL 제안은 운영에서 위험한가</a></li><li class="lvl-2"><a href="#3-규칙-1--계획-없는-제안은-반려한다">3. 규칙 1 — 계획 없는 제안은 반려한다</a></li><li class="lvl-2"><a href="#4-규칙-2--실행은-읽기-전용-샌드박스에서만">4. 규칙 2 — 실행은 읽기 전용 샌드박스에서만</a></li><li class="lvl-2"><a href="#5-규칙-3--인덱스는-가설--가상-검증--승인">5. 규칙 3 — 인덱스는 가설 → 가상 검증 → 승인</a></li><li class="lvl-2"><a href="#6-규칙-4--ddl은-락-계산서-없이-실행하지-않는다">6. 규칙 4 — DDL은 락 계산서 없이 실행하지 않는다</a></li><li class="lvl-2"><a href="#7-규칙-5--ai-출력은-제안으로만">7. 규칙 5 — AI 출력은 '제안'으로만</a></li><li class="lvl-2"><a href="#8-자동-검증-워크플로우">8. 자동 검증 워크플로우</a></li><li class="lvl-2"><a href="#9-실제로-돌려-본-결과">9. 실제로 돌려 본 결과</a></li><li class="lvl-2"><a href="#10-체크리스트">10. 체크리스트</a></li><li class="lvl-2"><a href="#11-정리--ai는-후보를-만들고-계획이-결정한다">11. 정리 — AI는 후보를 만들고, 계획이 결정한다</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 07 · AI × DB 운영</strong><br />
+환경: PostgreSQL 16.2 (RDS), MySQL 8.0.40 (Aurora), 1,200만 건 <code>orders</code> / 3,400만 건 <code>order_items</code><br />
+도구: Claude Code (터미널 에이전트) + 읽기 전용 psql 샌드박스 + <code>hypopg</code> 1.4 + <code>pg_stat_statements</code><br />
+읽은 것: PostgreSQL <code>EXPLAIN</code> 문서, HypoPG 문서, MySQL Online DDL 문서, RDS Proxy pinning 문서<br />
+결론부터: LLM이 낸 SQL은 <strong>리뷰 대상이 아니라 가설</strong>이다. 가설은 계획(plan)과 실측으로만 채택된다.</p>
+</blockquote>
+<hr />
+<h2 id="1-사건--인덱스-6개-제안-그대로-만들었더니-배치가-느려졌다">1. 사건 — 인덱스 6개 제안, 그대로 만들었더니 배치가 느려졌다</h2>
+<p>금요일 오후, 느린 쿼리 상위 5개를 AI에게 넘겼다. 돌아온 답은 인덱스 6개였다. 근거도 그럴듯했다. "<code>status</code>는 선택도가 높으므로 복합 인덱스의 선행 컬럼으로 적합", "<code>created_at</code> 정렬을 위해 포함 컬럼 추가", "중복 인덱스 제거".</p>
+<p>문제는 그 문장들이 <strong>데이터를 보지 않고 쓰인 추론</strong>이라는 점이었다. <code>status</code>는 값이 4개뿐이고 <code>PAID</code>가 94%를 차지한다. 선택도가 높긴커녕 거의 전부다. 그런데 AI는 스키마의 컬럼 이름만 보고 "상태 코드 = 선택도 높음"이라는 일반론을 적용했다.</p>
+<p>그중 2개를 그대로 만들었고, 월요일 야간 배치가 18% 느려졌다. 인덱스 2개가 추가되면서 <code>orders</code>의 UPDATE마다 쓰기 증폭이 붙었고, 그중 하나는 기존 인덱스의 접두사와 겹치는 중복이었다.</p>
+<p>그때 배운 것을 다섯 개의 규칙으로 정리했다. 규칙은 순서가 있다. 앞의 규칙을 통과하지 못한 제안은 뒤에서 구할 수 없다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>한 줄</th>
+<th>통과 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>계획 없는 제안은 반려</td>
+<td><code>EXPLAIN ANALYZE</code> 실측이 첨부됨</td>
+</tr>
+<tr>
+<td>2</td>
+<td>실행은 읽기 전용 샌드박스에서만</td>
+<td>쓰기 권한 0, 타임아웃 3중</td>
+</tr>
+<tr>
+<td>3</td>
+<td>인덱스는 가설 → 가상 검증 → 승인</td>
+<td><code>hypopg</code> 비용 + 쓰기 비용 + 중복 검사</td>
+</tr>
+<tr>
+<td>4</td>
+<td>DDL은 락 계산서를 첨부</td>
+<td>락 종류·차단 시간·실패 시 상태 명시</td>
+</tr>
+<tr>
+<td>5</td>
+<td>AI 출력은 '제안'으로만</td>
+<td>금지 구문·승인 게이트·근거 기록</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2-왜-llm의-sql-제안은-운영에서-위험한가">2. 왜 LLM의 SQL 제안은 운영에서 위험한가</h2>
+<h3 id="21-실패-모드-다섯-가지">2.1 실패 모드 다섯 가지</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>실패 모드</th>
+<th>실제로 나온 문장</th>
+<th>왜 틀렸나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>카디널리티 착각</td>
+<td>"<code>status</code>는 선택도가 높아 인덱스에 적합"</td>
+<td>4개 값, 최빈값 94%. 풀스캔이 더 싸다</td>
+</tr>
+<tr>
+<td>복합 인덱스 순서 오해</td>
+<td>"<code>(created_at, status)</code>로 범위와 필터를 동시에"</td>
+<td>범위 뒤 컬럼은 필터로 못 쓴다</td>
+</tr>
+<tr>
+<td>중복·접두사 인덱스</td>
+<td>"<code>(customer_id)</code> 인덱스 추가"</td>
+<td>기존 <code>(customer_id, created_at)</code>의 접두사</td>
+</tr>
+<tr>
+<td>쓰기 비용 무시</td>
+<td>"인덱스는 조회를 빠르게 한다"</td>
+<td>UPDATE 1회당 인덱스 6개 갱신, WAL 증가</td>
+</tr>
+<tr>
+<td>Lock 무시</td>
+<td>"<code>ALTER COLUMN TYPE</code>로 정리"</td>
+<td>1,200만 행 리라이트 + ACCESS EXCLUSIVE</td>
+</tr>
+<tr>
+<td>환각</td>
+<td>"<code>idx_orders_status</code>를 사용하도록 힌트"</td>
+<td>그 인덱스도, 그 힌트도 PostgreSQL에 없다</td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 항목이 가장 고약하다. 문장이 자연스러워서 <strong>검증하지 않으면 그대로 믿게 된다.</strong> "이 인덱스를 타면 40% 개선"이라는 예측도 마찬가지다. LLM은 실행 계획을 상상할 뿐, 실행하지 않는다.</p>
+<h3 id="22-llm이-잘하는-것과-못하는-것">2.2 LLM이 잘하는 것과 못하는 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>잘함</th>
+<th>못함</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SQL 문법 변환, 리팩터링</td>
+<td>실제 데이터 분포 추정</td>
+</tr>
+<tr>
+<td>인덱스 후보 <strong>발상</strong></td>
+<td>후보의 비용 계산</td>
+</tr>
+<tr>
+<td>실행 계획 텍스트 해석</td>
+<td>계획을 실행해 본 결과</td>
+</tr>
+<tr>
+<td>마이그레이션 절차 초안</td>
+<td>락이 서비스에 미치는 영향</td>
+</tr>
+<tr>
+<td>반복 패턴 탐지</td>
+<td>통계·캐시·동시성 상태</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 역할을 나눠야 한다. <strong>AI는 후보를 많이 만들고, 사람은 검증 도구로 거른다.</strong> AI에게 "정답"을 묻지 않고 "가설 목록"을 받는다.</p>
+<hr />
+<h2 id="3-규칙-1--계획-없는-제안은-반려한다">3. 규칙 1 — 계획 없는 제안은 반려한다</h2>
+<h3 id="31-증거는-explain-analyze-하나뿐이다">3.1 증거는 <code>EXPLAIN ANALYZE</code> 하나뿐이다</h3>
+<p><code>EXPLAIN</code>은 추정이고, <code>EXPLAIN ANALYZE</code>는 실측이다. 인덱스 제안의 효과를 말하려면 <strong>전후 실측</strong>이 있어야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 실행 + 버퍼 사용량까지. 읽기 전용 트랜잭션에서</span>
+<span class="t-kw">BEGIN</span> READ ONLY;
+<span class="t-kw">SET</span> LOCAL statement_timeout = <span class="t-st">'30s'</span>;
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS, FORMAT JSON)
+<span class="t-kw">SELECT</span> id, customer_id, total_amount, created_at
+<span class="t-kw">FROM</span>   orders
+<span class="t-kw">WHERE</span>  status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'7 days'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">50</span>;
+<span class="t-kw">ROLLBACK</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL 8.0.18+</span>
+<span class="t-kw">EXPLAIN</span> <span class="t-kw">ANALYZE</span>
+<span class="t-kw">SELECT</span> id, customer_id, total_amount, created_at
+<span class="t-kw">FROM</span>   orders
+<span class="t-kw">WHERE</span>  status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'7 day'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">50</span>;</code></pre></div>
+<h3 id="32-계획에서-봐야-할-것">3.2 계획에서 봐야 할 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>표시</th>
+<th>판단</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>추정 vs 실측</td>
+<td><code>rows=1000</code> vs <code>actual rows=942000</code></td>
+<td>10배 이상 벌어지면 통계부터 의심</td>
+</tr>
+<tr>
+<td>루프 보정</td>
+<td><code>actual rows=10 loops=1000</code></td>
+<td>실제 반환은 10,000행이다</td>
+</tr>
+<tr>
+<td>정렬 방식</td>
+<td><code>Sort Method: external merge Disk: 240MB</code></td>
+<td><code>work_mem</code> 부족, 인덱스 정렬 후보</td>
+</tr>
+<tr>
+<td>버퍼</td>
+<td><code>Buffers: shared hit=1 read=48213</code></td>
+<td>캐시 미스가 큰지</td>
+</tr>
+<tr>
+<td>필터 탈락</td>
+<td><code>Rows Removed by Filter: 941000</code></td>
+<td>인덱스가 일을 못 하고 있다</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 <strong>"추정과 실측의 차이"</strong> 가 핵심이다. LLM이 "선택도가 높다"고 말할 때, 우리는 <code>pg_stats</code>로 반박할 수 있어야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> attname, n_distinct, correlation,
+       most_common_vals[<span class="t-num">1</span>:<span class="t-num">4</span>]  <span class="t-kw">AS</span> top_vals,
+       most_common_freqs[<span class="t-num">1</span>:<span class="t-num">4</span>] <span class="t-kw">AS</span> top_freqs
+<span class="t-kw">FROM</span>   pg_stats
+<span class="t-kw">WHERE</span>  schemaname = <span class="t-st">'public'</span>
+<span class="t-kw">AND</span>    tablename  = <span class="t-st">'orders'</span>
+<span class="t-kw">AND</span>    attname <span class="t-kw">IN</span> (<span class="t-st">'status'</span>, <span class="t-st">'customer_id'</span>, <span class="t-st">'created_at'</span>);</code></pre></div>
+<p><code>most_common_freqs</code>에 <code>0.942</code>가 있으면, 그 컬럼 단독 인덱스는 대부분의 쿼리에서 쓸모없다. 이 숫자를 프롬프트에 넣어 주는 것만으로 제안 품질이 달라진다.</p>
+<h3 id="33-ai에게-주는-계획은-json으로">3.3 AI에게 주는 계획은 JSON으로</h3>
+<p>사람이 읽는 텍스트 대신 <code>FORMAT JSON</code>을 주면, 에이전트가 노드별 <code>Plan Rows</code> / <code>Actual Rows</code> / <code>Total Cost</code>를 비교할 수 있다. 우리는 이 JSON을 그대로 <strong>검증 스크립트의 입력</strong>으로 쓴다.</p>
+<hr />
+<h2 id="4-규칙-2--실행은-읽기-전용-샌드박스에서만">4. 규칙 2 — 실행은 읽기 전용 샌드박스에서만</h2>
+<h3 id="41-권한으로-먼저-막는다">4.1 권한으로 먼저 막는다</h3>
+<p>에이전트가 실수로 <code>UPDATE</code>나 <code>DROP</code>을 만들어도 실행되지 않아야 한다. 문장 필터보다 <strong>권한</strong>이 먼저다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 읽기 전용 롤</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">ROLE</span> sql_agent LOGIN PASSWORD <span class="t-st">'...'</span> CONNECTION <span class="t-kw">LIMIT</span> <span class="t-num">4</span>;
+<span class="t-kw">GRANT</span> CONNECT <span class="t-kw">ON</span> DATABASE appdb TO sql_agent;
+<span class="t-kw">GRANT</span> pg_read_all_data TO sql_agent;          <span class="t-cm">-- 14+</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> default_transaction_read_only = <span class="t-kw">on</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> statement_timeout = <span class="t-st">'30s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> lock_timeout = <span class="t-st">'2s'</span>;
+<span class="t-kw">ALTER</span> <span class="t-kw">ROLE</span> sql_agent <span class="t-kw">SET</span> idle_in_transaction_session_timeout = <span class="t-st">'60s'</span>;</code></pre></div>
+<p><code>pg_read_all_data</code>는 14부터 있는 롤이다. 테이블마다 <code>GRANT SELECT</code>를 도는 대신 이걸 쓰면 신규 테이블도 자동으로 읽힌다. 대신 <strong>쓰기 권한은 하나도 주지 않는다.</strong></p>
+<p>MySQL은 계정에 <code>SELECT</code>만 주고, 세션 변수로 한 겹 더 막는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">USER</span> <span class="t-st">'sql_agent'</span>@<span class="t-st">'%'</span> IDENTIFIED <span class="t-kw">BY</span> <span class="t-st">'...'</span>;
+<span class="t-kw">GRANT</span> <span class="t-kw">SELECT</span> <span class="t-kw">ON</span> appdb.* TO <span class="t-st">'sql_agent'</span>@<span class="t-st">'%'</span>;
+<span class="t-kw">SET</span> SESSION max_execution_time = <span class="t-num">30000</span>;   <span class="t-cm">-- SELECT만 적용</span>
+<span class="t-kw">SET</span> SESSION lock_wait_timeout = <span class="t-num">2</span>;</code></pre></div>
+<h3 id="42-타임아웃은-3중으로">4.2 타임아웃은 3중으로</h3>
+<p>읽기 전용이라고 안전하지 않다. <code>SELECT</code> 하나가 12분 돌면서 CPU를 태울 수 있다. 그래서 세 겹을 건다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>설정</th>
+<th>막는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세션</td>
+<td><code>statement_timeout</code></td>
+<td>오래 도는 쿼리</td>
+</tr>
+<tr>
+<td>락</td>
+<td><code>lock_timeout</code></td>
+<td>락 대기로 큐를 막는 것</td>
+</tr>
+<tr>
+<td>트랜잭션</td>
+<td><code>idle_in_transaction_session_timeout</code></td>
+<td>열어 둔 채 잊은 트랜잭션</td>
+</tr>
+</tbody>
+</table></div>
+<p>MySQL은 <code>max_execution_time</code>이 <strong>SELECT에만</strong> 적용된다. DDL에는 안 걸린다. 그래서 DDL은 규칙 4에서 따로 다룬다.</p>
+<h3 id="43-샌드박스는-운영과-비용-설정이-같아야-한다">4.3 샌드박스는 운영과 비용 설정이 같아야 한다</h3>
+<p>복원한 스냅샷에서 계획을 뽑으면 운영과 다르게 나올 수 있다. <code>random_page_cost</code>, <code>effective_cache_size</code>, <code>work_mem</code>, <code>default_statistics_target</code>이 다르면 옵티마이저의 선택이 바뀐다.</p>
+<ul>
+<li>스냅샷 복원 후 <strong><code>ANALYZE</code>를 반드시</strong> 돌린다.</li>
+<li>비용 관련 GUC를 운영 값과 맞춘다.</li>
+<li>가능하면 운영의 읽기 전용 리플리카를 쓴다. 단, 리플리카는 캐시가 데워져 있어 콜드 캐시와 다르게 보일 수 있다.</li>
+<li>PII는 마스킹한다. 에이전트에게 고객 이름·연락처·주민번호가 담긴 테이블을 그대로 주지 않는다.</li>
+</ul>
+<h3 id="44-에이전트의-도구도-좁힌다">4.4 에이전트의 도구도 좁힌다</h3>
+<p>Claude Code는 셸을 쓸 수 있다. 그 권한이 곧 DB 권한이 되지 않게 한다.</p>
+<ul>
+<li>운영 DSN을 환경변수에 두지 않는다. 샌드박스 DSN만 준다.</li>
+<li><code>psql</code>은 <code>-c</code> 한 번, 읽기 전용 DSN으로만 호출한다.</li>
+<li>파일 쓰기는 작업 디렉터리로 제한한다.</li>
+<li>네트워크는 기본 차단하고, 필요한 MCP 서버만 허용한다.</li>
+</ul>
+<hr />
+<h2 id="5-규칙-3--인덱스는-가설--가상-검증--승인">5. 규칙 3 — 인덱스는 가설 → 가상 검증 → 승인</h2>
+<h3 id="51-실제로-만들기-전에-hypopg로-비용을-본다">5.1 실제로 만들기 전에 <code>hypopg</code>로 비용을 본다</h3>
+<p><code>hypopg</code>는 <strong>존재하지 않는 인덱스</strong>를 옵티마이저에게 보여 준다. 카탈로그에 안 들어가고, 내 세션 메모리에만 있다. 그래서 테이블을 붓지 않고도 "이 인덱스가 있으면 계획이 어떻게 바뀌는가"를 볼 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> EXTENSION IF <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> hypopg;
+
+<span class="t-cm">-- 후보 1</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_create_index(
+  <span class="t-st">'CREATE INDEX ON orders (status, created_at DESC)'</span>);
+
+<span class="t-cm">-- 후보 2</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> hypopg_create_index(
+  <span class="t-st">'CREATE INDEX ON orders (customer_id, status, created_at DESC)'</span>);
+
+<span class="t-kw">SELECT</span> index_name, pg_size_pretty(hypopg_relation_size(indexrelid)) <span class="t-kw">AS</span> est_size
+<span class="t-kw">FROM</span>   hypopg_list_indexes;
+
+<span class="t-kw">EXPLAIN</span> (FORMAT JSON)
+<span class="t-kw">SELECT</span> id <span class="t-kw">FROM</span> orders
+<span class="t-kw">WHERE</span>  customer_id = <span class="t-num">42</span> <span class="t-kw">AND</span> status = <span class="t-st">'PAID'</span>
+<span class="t-kw">AND</span>    created_at &gt;= now() - <span class="t-kw">interval</span> <span class="t-st">'30 days'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">50</span>;
+
+<span class="t-kw">SELECT</span> hypopg_reset();</code></pre></div>
+<p>중요한 제약이 있다. <strong><code>hypopg</code>는 <code>EXPLAIN</code>(ANALYZE 없이)에서만 쓰인다.</strong> <code>EXPLAIN ANALYZE</code>를 붙이면 가상 인덱스는 무시되고 실제 계획이 나온다. 그리고 비용 모델만 흉내 내므로 <strong>실행 시간과 쓰기 비용은 알 수 없다.</strong> <code>hypopg_relation_size</code>로 크기만 추정한다.</p>
+<p>지원하는 접근 방식도 btree, brin, hash, bloom으로 한정된다. GIN/GiST 후보는 이 방법으로 검증할 수 없다.</p>
+<h3 id="52-인덱스는-공짜가-아니다">5.2 인덱스는 공짜가 아니다</h3>
+<p>조회가 빨라지는 만큼 쓰기가 느려진다. 인덱스 하나마다 INSERT 시 추가 페이지 쓰기, UPDATE 시 인덱스 갱신, WAL 증가가 붙는다. PostgreSQL에서는 인덱스 컬럼이 바뀌면 HOT update가 막혀서 새 버전을 다른 페이지에 써야 한다.</p>
+<p>판단에 쓰는 숫자:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> relname,
+       n_tup_ins, n_tup_upd, n_tup_hot_upd,
+       round(<span class="t-num">100.0</span> * n_tup_hot_upd / <span class="t-kw">GREATEST</span>(n_tup_upd,<span class="t-num">1</span>), <span class="t-num">1</span>) <span class="t-kw">AS</span> hot_pct,
+       n_live_tup, n_dead_tup
+<span class="t-kw">FROM</span>   pg_stat_user_tables
+<span class="t-kw">WHERE</span>  relname = <span class="t-st">'orders'</span>;</code></pre></div>
+<p><code>hot_pct</code>가 높은 테이블에 인덱스를 추가하면 HOT 비율이 떨어지고, 그만큼 bloat가 빨라진다. UPDATE가 많은 테이블일수록 인덱스 후보를 보수적으로 봐야 한다.</p>
+<h3 id="53-중복접두사-인덱스는-sql로-거른다">5.3 중복·접두사 인덱스는 SQL로 거른다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 같은 테이블에서 A의 컬럼이 B의 선행 컬럼과 같은 경우 (접두사 중복)</span>
+<span class="t-kw">SELECT</span> a.table_name,
+       a.index_name <span class="t-kw">AS</span> redundant,
+       b.index_name <span class="t-kw">AS</span> covering
+<span class="t-kw">FROM</span>  (<span class="t-kw">SELECT</span> c.relname <span class="t-kw">AS</span> index_name, t.relname <span class="t-kw">AS</span> table_name,
+              i.indrelid, i.indkey::text <span class="t-kw">AS</span> cols
+       <span class="t-kw">FROM</span>   pg_index i
+       <span class="t-kw">JOIN</span>   pg_class c <span class="t-kw">ON</span> c.oid = i.indexrelid
+       <span class="t-kw">JOIN</span>   pg_class t <span class="t-kw">ON</span> t.oid = i.indrelid
+       <span class="t-kw">JOIN</span>   pg_namespace n <span class="t-kw">ON</span> n.oid = t.relnamespace
+       <span class="t-kw">WHERE</span>  n.nspname = <span class="t-st">'public'</span>) a
+<span class="t-kw">JOIN</span>  (<span class="t-kw">SELECT</span> c.relname <span class="t-kw">AS</span> index_name, t.relname <span class="t-kw">AS</span> table_name,
+              i.indrelid, i.indkey::text <span class="t-kw">AS</span> cols
+       <span class="t-kw">FROM</span>   pg_index i
+       <span class="t-kw">JOIN</span>   pg_class c <span class="t-kw">ON</span> c.oid = i.indexrelid
+       <span class="t-kw">JOIN</span>   pg_class t <span class="t-kw">ON</span> t.oid = i.indrelid
+       <span class="t-kw">JOIN</span>   pg_namespace n <span class="t-kw">ON</span> n.oid = t.relnamespace
+       <span class="t-kw">WHERE</span>  n.nspname = <span class="t-st">'public'</span>) b
+  <span class="t-kw">ON</span>  a.indrelid = b.indrelid
+ <span class="t-kw">AND</span>  a.index_name &lt;&gt; b.index_name
+ <span class="t-kw">AND</span>  b.cols <span class="t-kw">LIKE</span> a.cols || <span class="t-st">' %'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>;</code></pre></div>
+<p>한 번도 안 쓰인 인덱스도 후보에서 뺀다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> relname, indexrelname, idx_scan, idx_tup_read,
+       pg_size_pretty(pg_relation_size(indexrelid)) <span class="t-kw">AS</span> size
+<span class="t-kw">FROM</span>   pg_stat_user_indexes
+<span class="t-kw">WHERE</span>  idx_scan = <span class="t-num">0</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> pg_relation_size(indexrelid) <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span>  <span class="t-num">20</span>;</code></pre></div>
+<p>단, <code>idx_scan = 0</code>은 <strong>통계 리셋 이후</strong> 기준이다. 통계를 리셋한 날짜를 모르면 "안 쓰인다"고 단정할 수 없다. unique 인덱스와 FK를 지탱하는 인덱스는 <code>idx_scan</code>이 0이어도 지우면 안 된다.</p>
+<h3 id="54-채택-기준을-미리-정한다">5.4 채택 기준을 미리 정한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>기준</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>계획 개선</td>
+<td>Seq Scan → Index Scan, 또는 cost 30% 이상 감소</td>
+</tr>
+<tr>
+<td>실측 개선</td>
+<td>p95 30% 이상 감소</td>
+</tr>
+<tr>
+<td>크기</td>
+<td>테이블 대비 10% 이하</td>
+</tr>
+<tr>
+<td>쓰기 영향</td>
+<td>배치 처리량 5% 이내 감소</td>
+</tr>
+<tr>
+<td>중복</td>
+<td>접두사 중복 없음</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 기준을 프롬프트에 넣으면, AI가 "개선됩니다"라고 말할 때 <strong>어떤 숫자로 증명해야 하는지</strong>를 함께 제안한다.</p>
+<hr />
+<h2 id="6-규칙-4--ddl은-락-계산서-없이-실행하지-않는다">6. 규칙 4 — DDL은 락 계산서 없이 실행하지 않는다</h2>
+<h3 id="61-postgresql-access-exclusive는-대기열까지-막는다">6.1 PostgreSQL: ACCESS EXCLUSIVE는 대기열까지 막는다</h3>
+<p><code>ALTER TABLE ... ALTER COLUMN TYPE</code>은 대개 테이블 전체를 다시 쓴다. 그동안 ACCESS EXCLUSIVE 락을 잡는다. 문제는 그 락을 <strong>기다리는 것 자체가 뒤따르는 모든 쿼리를 막는다</strong>는 점이다. DDL이 긴 트랜잭션 뒤에 줄을 서면, 그 뒤의 SELECT까지 전부 멈춘다.</p>
+<p>그래서 DDL 앞에는 항상 <code>lock_timeout</code>을 건다. 락을 못 잡으면 <strong>빨리 실패</strong>하는 게 낫다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> lock_timeout = <span class="t-st">'2s'</span>;
+<span class="t-kw">SET</span> statement_timeout = <span class="t-st">'0'</span>;   <span class="t-cm">-- VALIDATE처럼 오래 걸리는 작업은 따로</span>
+
+<span class="t-cm">-- 1) 인덱스는 CONCURRENTLY (트랜잭션 밖에서)</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> idx_orders_cust_status_created
+  <span class="t-kw">ON</span> orders (customer_id, status, created_at <span class="t-kw">DESC</span>);</code></pre></div>
+<p><code>CREATE INDEX CONCURRENTLY</code>의 대가도 알아야 한다.</p>
+<ul>
+<li>트랜잭션 블록 안에서 못 쓴다. <code>BEGIN</code> 없이 실행해야 한다.</li>
+<li>실패하면 <strong>INVALID 인덱스가 남는다.</strong> 그대로 두면 쓰기 비용만 먹고 조회에는 안 쓰인다. <code>DROP INDEX CONCURRENTLY</code>로 지워야 한다.</li>
+<li>테이블을 두 번 스캔하고, 오래된 트랜잭션이 있으면 끝나지 않는다.</li>
+<li>같은 테이블에 다른 DDL이 동시에 돌면 교착이 날 수 있다.</li>
+</ul>
+<p>제약 조건은 두 단계로 나눈다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 2) NOT NULL은 NOT VALID로 먼저 (짧은 락), 나중에 검증</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders
+  <span class="t-kw">ADD</span> CONSTRAINT orders_total_positive CHECK (total_amount &gt;= <span class="t-num">0</span>) <span class="t-kw">NOT</span> VALID;
+
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders VALIDATE CONSTRAINT orders_total_positive;</code></pre></div>
+<p><code>VALIDATE CONSTRAINT</code>는 ShareUpdateExclusive 락이라 읽기·쓰기를 막지 않는다. 대신 스캔 시간은 길다. <code>statement_timeout</code>을 걸어 두면 중간에 잘려서 처음부터 다시 해야 하니, 이 단계만 따로 늘린다.</p>
+<h3 id="62-mysql-metadata-lock-대기열이-같은-일을-한다">6.2 MySQL: metadata lock 대기열이 같은 일을 한다</h3>
+<p>MySQL도 DDL이 metadata lock(MDL)을 잡는다. 긴 트랜잭션이 있으면 DDL이 대기하고, <strong>그 뒤의 쿼리들이 DDL 뒤에 줄을 선다.</strong> 증상은 PostgreSQL과 똑같다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 지금 잡혀 있는 MDL</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> performance_schema.metadata_locks
+<span class="t-kw">WHERE</span>  OBJECT_TYPE = <span class="t-st">'TABLE'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> OBJECT_SCHEMA, OBJECT_NAME;
+
+<span class="t-cm">-- 알고리즘을 명시해서, 안 되면 실패하게 만든다</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> orders
+  <span class="t-kw">ADD</span> <span class="t-kw">COLUMN</span> channel varchar(<span class="t-num">32</span>) <span class="t-kw">DEFAULT</span> <span class="t-kw">NULL</span>,
+  ALGORITHM=INSTANT, <span class="t-kw">LOCK</span>=NONE;</code></pre></div>
+<p><code>ALGORITHM</code>과 <code>LOCK</code>을 명시하는 이유는 <strong>"조용히 COPY로 떨어지는 것"</strong> 을 막기 위해서다. MySQL 8.0.12 이후 <code>ADD COLUMN</code>은 기본이 INSTANT지만, 컬럼을 합치거나 타입을 바꾸면 INPLACE나 COPY로 내려간다. COPY는 동시 DML을 막는다.</p>
+<p>INSTANT도 무한하지 않다. 행 버전이 64개를 넘으면 더는 안 되고, FULLTEXT 인덱스가 있거나 압축 테이블이면 처음부터 불가능하다.</p>
+<h3 id="63-락-계산서-템플릿">6.3 락 계산서 템플릿</h3>
+<p>AI가 DDL을 제안하면, 아래 항목을 <strong>같이</strong> 내도록 요구한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>락 종류</td>
+<td>ACCESS EXCLUSIVE / ShareUpdateExclusive</td>
+</tr>
+<tr>
+<td>잡는 시간</td>
+<td>리라이트 4분 (1,200만 행)</td>
+</tr>
+<tr>
+<td>차단되는 것</td>
+<td>읽기·쓰기 전부</td>
+</tr>
+<tr>
+<td>동시 DDL 가능</td>
+<td>불가</td>
+</tr>
+<tr>
+<td>실패 시 상태</td>
+<td>INVALID 인덱스 남음</td>
+</tr>
+<tr>
+<td>롤백</td>
+<td><code>DROP INDEX CONCURRENTLY</code></td>
+</tr>
+<tr>
+<td>대안</td>
+<td>새 컬럼 추가 + 백필 + 교체</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표를 못 채우는 제안은 실행하지 않는다.</p>
+<hr />
+<h2 id="7-규칙-5--ai-출력은-제안으로만">7. 규칙 5 — AI 출력은 '제안'으로만</h2>
+<h3 id="71-금지-구문은-코드로-막는다">7.1 금지 구문은 코드로 막는다</h3>
+<p>프롬프트에 "위험한 SQL은 만들지 마"라고 쓰는 건 규칙이 아니다. 실행 직전에 기계적으로 거른다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">BLOCKED = re.compile(
+    r<span class="t-st">"\b(drop|truncate|delete|update|insert|alter\s+system|grant|revoke|"</span>
+    r<span class="t-st">"create\s+(role|user|extension)|copy\s+.*\bfrom\s+program|"</span>
+    r<span class="t-st">"set\s+search_path|vacuum\s+full)\b"</span>,
+    re.IGNORECASE,
+)
+
+<span class="t-kw">def</span> assert_readonly(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">None</span>:
+    body = strip_comments(sql).strip().rstrip(<span class="t-st">";"</span>)
+    <span class="t-kw">if</span> <span class="t-st">";"</span> <span class="t-kw">in</span> body:
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"다중 문장 금지"</span>)
+    <span class="t-kw">if</span> <span class="t-kw">not</span> re.match(r<span class="t-st">"^\s*(select|with|explain)\b"</span>, body, re.IGNORECASE):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"SELECT/WITH/EXPLAIN 외 실행 금지"</span>)
+    <span class="t-kw">if</span> BLOCKED.search(body):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"금지 구문 포함"</span>)</code></pre></div>
+<p><code>WITH ... DELETE</code> 같은 우회를 막으려면 첫 키워드만 보면 부족하다. 위 코드처럼 본문 전체를 검사하고, 그래도 <strong>권한이 최종 방어선</strong>이다(규칙 2).</p>
+<h3 id="72-승인-게이트">7.2 승인 게이트</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>누가</th>
+<th>무엇을</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>제안</td>
+<td>AI</td>
+<td>후보 SQL + 근거 + 예상 효과</td>
+</tr>
+<tr>
+<td>검증</td>
+<td>스크립트</td>
+<td>계획·실측·중복·비용</td>
+</tr>
+<tr>
+<td>승인</td>
+<td>사람</td>
+<td>채택/기각/보류</td>
+</tr>
+<tr>
+<td>실행</td>
+<td>사람 또는 배포 파이프라인</td>
+<td>운영 창구</td>
+</tr>
+</tbody>
+</table></div>
+<p>AI가 제안과 실행을 모두 하면 게이트가 아니다. 실행 권한은 <strong>다른 자격증명</strong>으로 분리한다.</p>
+<h3 id="73-근거를-남긴다">7.3 근거를 남긴다</h3>
+<p>채택된 SQL에는 주석으로 근거를 붙인다. 6개월 뒤에 "이 인덱스 왜 있지"를 막는 유일한 방법이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- idx_orders_cust_status_created</span>
+<span class="t-cm">-- 근거: 연구노트 07 / 제안 3 (2026-12-11)</span>
+<span class="t-cm">-- EXPLAIN before: Seq Scan, cost 184,220, actual 942,113 rows, 4,120 ms</span>
+<span class="t-cm">-- EXPLAIN after : Index Scan, cost 41, id 50 rows, 6 ms</span>
+<span class="t-cm">-- 크기: 312 MB / 테이블 8.4 GB (3.7%)</span>
+<span class="t-cm">-- 쓰기 영향: 배치 TPS 1,240 → 1,205 (-2.8%)</span>
+<span class="t-cm">-- 롤백: DROP INDEX CONCURRENTLY idx_orders_cust_status_created;</span></code></pre></div>
+<hr />
+<h2 id="8-자동-검증-워크플로우">8. 자동 검증 워크플로우</h2>
+<h3 id="81-전체-흐름">8.1 전체 흐름</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">느린 쿼리(digest)
+   ↓
+Claude Code: 후보 SQL/인덱스 생성  ← 스키마 + pg_stats + 기존 인덱스 + EXPLAIN JSON
+   ↓
+sql_guard.py: 문장 검사 → 읽기 전용 실행 → 계획 파싱 → 판정 JSON
+   ↓
+사람: 채택/기각 (기준표)
+   ↓
+배포 파이프라인: DDL 실행 (별도 권한, lock_timeout)</code></pre></div>
+<h3 id="82-sql_guardpy--판정-스크립트">8.2 <code>sql_guard.py</code> — 판정 스크립트</h3>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm">#!/usr/bin/env python3</span>
+<span class="t-st">"""제안된 SELECT를 읽기 전용으로 실행하고 계획을 판정한다."""</span>
+<span class="t-kw">import</span> json, re, sys
+<span class="t-kw">import</span> psycopg
+
+DSN = <span class="t-st">"postgresql://sql_agent@localhost:5433/appdb_sandbox"</span>
+TIMEOUT_MS = 30_000
+MISMATCH_LIMIT = <span class="t-num">10.0</span>
+
+BLOCKED = re.compile(
+    r<span class="t-st">"\b(drop|truncate|delete|update|insert|alter\s+system|grant|revoke|"</span>
+    r<span class="t-st">"create\s+(role|user|extension)|copy\s+.*\bfrom\s+program)\b"</span>,
+    re.IGNORECASE,
+)
+
+<span class="t-kw">def</span> strip_comments(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">str</span>:
+    sql = re.sub(r<span class="t-st">"/\*.*?\*/"</span>, <span class="t-st">" "</span>, sql, flags=re.S)
+    <span class="t-kw">return</span> re.sub(r<span class="t-st">"--[^\n]*"</span>, <span class="t-st">" "</span>, sql)
+
+<span class="t-kw">def</span> assert_readonly(sql: <span class="t-kw">str</span>) -&gt; <span class="t-kw">None</span>:
+    <span class="t-kw">if</span> <span class="t-st">";"</span> <span class="t-kw">in</span> sql:
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"다중 문장 금지"</span>)
+    <span class="t-kw">if</span> <span class="t-kw">not</span> re.match(r<span class="t-st">"^\s*(select|with|explain)\b"</span>, sql, re.IGNORECASE):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"SELECT/WITH/EXPLAIN 외 실행 금지"</span>)
+    <span class="t-kw">if</span> BLOCKED.search(sql):
+        <span class="t-kw">raise</span> ValueError(<span class="t-st">"금지 구문 포함"</span>)
+
+<span class="t-kw">def</span> parse_plan(node, out):
+    <span class="t-kw">if</span> <span class="t-kw">not</span> isinstance(node, <span class="t-kw">dict</span>):
+        <span class="t-kw">return</span>
+    plan = node.get(<span class="t-st">"Plan"</span>, node)
+    est, act = plan.get(<span class="t-st">"Plan Rows"</span>), plan.get(<span class="t-st">"Actual Rows"</span>)
+    loops = plan.get(<span class="t-st">"Actual Loops"</span>, <span class="t-num">1</span>) <span class="t-kw">or</span> <span class="t-num">1</span>
+    <span class="t-kw">if</span> est <span class="t-kw">and</span> act <span class="t-kw">is</span> <span class="t-kw">not</span> <span class="t-kw">None</span>:
+        out.append({
+            <span class="t-st">"node"</span>: plan.get(<span class="t-st">"Node Type"</span>),
+            <span class="t-st">"relation"</span>: plan.get(<span class="t-st">"Relation Name"</span>),
+            <span class="t-st">"est_rows"</span>: est,
+            <span class="t-st">"actual_rows"</span>: act * loops,
+            <span class="t-st">"mismatch"</span>: max(est, act * loops) / max(min(est, act * loops), <span class="t-num">1</span>),
+            <span class="t-st">"filtered"</span>: plan.get(<span class="t-st">"Rows Removed by Filter"</span>, <span class="t-num">0</span>),
+            <span class="t-st">"sort"</span>: plan.get(<span class="t-st">"Sort Method"</span>),
+        })
+    <span class="t-kw">for</span> child <span class="t-kw">in</span> plan.get(<span class="t-st">"Plans"</span>, []):
+        parse_plan(child, out)
+
+<span class="t-kw">def</span> main(sql: <span class="t-kw">str</span>):
+    body = strip_comments(sql).strip().rstrip(<span class="t-st">";"</span>)
+    <span class="t-kw">try</span>:
+        assert_readonly(body)
+    <span class="t-kw">except</span> ValueError <span class="t-kw">as</span> e:
+        sys.exit(json.dumps({<span class="t-st">"verdict"</span>: <span class="t-st">"reject"</span>, <span class="t-st">"reason"</span>: <span class="t-kw">str</span>(e)}))
+
+    <span class="t-kw">with</span> psycopg.connect(DSN, autocommit=<span class="t-kw">False</span>) <span class="t-kw">as</span> conn:
+        <span class="t-kw">with</span> conn.cursor() <span class="t-kw">as</span> cur:
+            cur.execute(<span class="t-st">"SET TRANSACTION READ ONLY"</span>)
+            cur.execute(f<span class="t-st">"SET LOCAL statement_timeout = {TIMEOUT_MS}"</span>)
+            cur.execute(<span class="t-st">"EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) "</span> + body)
+            plan = cur.fetchone()[<span class="t-num">0</span>][<span class="t-num">0</span>]
+        conn.rollback()
+
+    out = []
+    parse_plan(plan, out)
+
+    worst = max((n[<span class="t-st">"mismatch"</span>] <span class="t-kw">for</span> n <span class="t-kw">in</span> out), default=<span class="t-num">1.0</span>)
+    seq = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> out <span class="t-kw">if</span> n[<span class="t-st">"node"</span>] == <span class="t-st">"Seq Scan"</span> <span class="t-kw">and</span> n[<span class="t-st">"filtered"</span>] &gt; 100_000]
+    spill = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> out <span class="t-kw">if</span> n.get(<span class="t-st">"sort"</span>, <span class="t-st">""</span>).startswith(<span class="t-st">"external merge"</span>)]
+
+    reasons = []
+    <span class="t-kw">if</span> worst &gt;= MISMATCH_LIMIT:
+        reasons.append(f<span class="t-st">"row_estimate_mismatch_x{worst:.1f}"</span>)
+    <span class="t-kw">if</span> seq:
+        reasons.append(<span class="t-st">"seq_scan_with_large_filter"</span>)
+    <span class="t-kw">if</span> spill:
+        reasons.append(<span class="t-st">"sort_spill_to_disk"</span>)
+
+    <span class="t-kw">print</span>(json.dumps({
+        <span class="t-st">"verdict"</span>: <span class="t-st">"review"</span> <span class="t-kw">if</span> reasons <span class="t-kw">else</span> <span class="t-st">"pass"</span>,
+        <span class="t-st">"exec_ms"</span>: plan.get(<span class="t-st">"Execution Time"</span>),
+        <span class="t-st">"planning_ms"</span>: plan.get(<span class="t-st">"Planning Time"</span>),
+        <span class="t-st">"mismatch_max"</span>: round(worst, <span class="t-num">2</span>),
+        <span class="t-st">"reasons"</span>: reasons,
+        <span class="t-st">"nodes"</span>: out,
+    }, ensure_ascii=<span class="t-kw">False</span>, indent=<span class="t-num">2</span>))
+
+<span class="t-kw">if</span> __name__ == <span class="t-st">"__main__"</span>:
+    main(sys.argv[<span class="t-num">1</span>])</code></pre></div>
+<p>이 스크립트가 하는 일은 세 가지다. <strong>허용된 문장인지 확인하고, 읽기 전용으로 실행하고, 계획의 거짓말을 찾는다.</strong> 판정이 <code>review</code>면 사람이 본다. <code>pass</code>도 승인이 아니라 "기계적 위험 신호 없음"일 뿐이다.</p>
+<h3 id="83-pr-게이트">8.3 PR 게이트</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">name: sql-review
+on:
+  pull_request:
+    paths: ["migrations/**.sql", "queries/**.sql"]
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: sandbox }
+        ports: ["5433:5432"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install psycopg[binary]
+      - run: |
+          for f in $(git diff --name-only origin/main...HEAD -- 'queries/*.sql'); do
+            python sql_guard.py "$(cat "$f")" &gt;&gt; report.jsonl
+          done
+      - run: python -c "import json,sys; \
+          rows=[json.loads(l) for l in open('report.jsonl')]; \
+          sys.exit(1 if any(r['verdict']=='review' for r in rows) else 0)"</code></pre></div>
+<p>CI의 빈 Postgres는 데이터가 없어서 계획이 의미 없다. 실제로 쓰려면 <strong>마스킹된 스냅샷</strong>을 복원한 샌드박스를 붙여야 한다. CI는 "문장 규칙 위반"만 잡고, 계획 판정은 별도 샌드박스에서 하는 편이 낫다.</p>
+<hr />
+<h2 id="9-실제로-돌려-본-결과">9. 실제로 돌려 본 결과</h2>
+<p>5개 느린 쿼리에 대해 AI가 낸 제안 6개를 같은 기준으로 걸렀다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>제안</th>
+<th>판정</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>(customer_id, status, created_at DESC)</code></td>
+<td>채택</td>
+<td>cost 184,220 → 41, p95 840ms → 12ms, 크기 3.7%</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>(created_at)</code> 단독</td>
+<td>기각</td>
+<td>기존 <code>(created_at, id)</code>의 접두사 중복</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>(status, created_at, customer_id)</code></td>
+<td>기각</td>
+<td><code>status</code> 최빈값 94%, 범위 뒤 컬럼 무효. <code>hypopg</code> 비용 3.1배</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>lower(email)</code> 함수 인덱스</td>
+<td>보류</td>
+<td>조회 패턴 확인 필요. 정규화 저장이 먼저</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>ALTER COLUMN memo TYPE varchar(2000)</code></td>
+<td>기각</td>
+<td>1,200만 행 리라이트 + ACCESS EXCLUSIVE 4분</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>CREATE INDEX CONCURRENTLY</code> (12M)</td>
+<td>채택</td>
+<td>9분 소요, 1차 시도는 <code>lock_timeout</code>으로 INVALID → 재시도</td>
+</tr>
+</tbody>
+</table></div>
+<p>6번은 좋은 예다. AI는 "CONCURRENTLY를 쓰면 무중단"이라고 썼지만, 실제로는 오래된 트랜잭션 때문에 두 번 실패했고 INVALID 인덱스가 남았다. <strong>절차의 위험은 문서가 아니라 실행이 알려 준다.</strong></p>
+<p>전체 효과는 이랬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>전</th>
+<th>후</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 p95</td>
+<td>41분</td>
+<td>11분</td>
+</tr>
+<tr>
+<td>조회 p95</td>
+<td>840ms</td>
+<td>12ms</td>
+</tr>
+<tr>
+<td>쓰기 TPS</td>
+<td>1,240</td>
+<td>1,205 (-2.8%)</td>
+</tr>
+<tr>
+<td>인덱스 크기</td>
+<td>1.9GB</td>
+<td>2.2GB (+312MB)</td>
+</tr>
+</tbody>
+</table></div>
+<p>쓰기 2.8%를 내고 조회 98%를 얻었다. 이 교환비는 테이블마다 다르므로, <strong>숫자를 남겨 두고 다음 판단의 기준으로 쓴다.</strong></p>
+<hr />
+<h2 id="10-체크리스트">10. 체크리스트</h2>
+<h3 id="101-에이전트에-넘기기-전">10.1 에이전트에 넘기기 전</h3>
+<ul>
+<li>[ ] 스키마 DDL, 행 수, <code>pg_stats</code>(최빈값·빈도), 기존 인덱스 목록을 함께 줬다</li>
+<li>[ ] 느린 쿼리는 리터럴을 정규화한 digest로 줬다</li>
+<li>[ ] 운영 DSN·PII·전체 덤프는 주지 않았다</li>
+<li>[ ] 출력 형식(JSON: 제안·근거·위험·롤백)을 지정했다</li>
+</ul>
+<h3 id="102-제안을-받은-뒤">10.2 제안을 받은 뒤</h3>
+<ul>
+<li>[ ] <code>EXPLAIN ANALYZE</code> 전후 실측이 있는가</li>
+<li>[ ] 추정/실측 10배 이상 벌어진 노드가 없는가</li>
+<li>[ ] 인덱스가 기존 인덱스의 접두사 중복이 아닌가</li>
+<li>[ ] <code>hypopg</code> 비용과 예상 크기를 확인했는가</li>
+<li>[ ] 쓰기 영향(인덱스 수, HOT 비율, TPS)을 계산했는가</li>
+<li>[ ] DDL이면 락 종류·차단 시간·실패 시 상태·롤백이 적혀 있는가</li>
+<li>[ ] <code>lock_timeout</code>/<code>statement_timeout</code>을 걸었는가</li>
+<li>[ ] 실행 권한이 제안 권한과 분리돼 있는가</li>
+</ul>
+<h3 id="103-배포-후">10.3 배포 후</h3>
+<ul>
+<li>[ ] 계획이 실제로 바뀌었는가 (<code>pg_stat_user_indexes.idx_scan</code> 증가)</li>
+<li>[ ] p95가 기준만큼 줄었는가</li>
+<li>[ ] 배치 처리량이 허용 범위 안인가</li>
+<li>[ ] bloat·dead tuple 증가율이 정상인가</li>
+<li>[ ] 근거 주석과 롤백 절차를 남겼는가</li>
+</ul>
+<hr />
+<h2 id="11-정리--ai는-후보를-만들고-계획이-결정한다">11. 정리 — AI는 후보를 만들고, 계획이 결정한다</h2>
+<p>다섯 규칙을 한 문장으로 줄이면 이렇다.</p>
+<blockquote>
+<p><strong>AI의 문장은 근거가 아니다. <code>EXPLAIN ANALYZE</code>의 숫자와 <code>hypopg</code>의 비용, 그리고 락 계산서만 근거다.</strong></p>
+</blockquote>
+<p>AI를 쓰면서 좋아진 것은 속도가 아니라 <strong>후보의 수</strong>였다. 사람이 3개 떠올릴 시간에 30개를 받는다. 그중 29개를 버리는 일이 남지만, 버리는 판단을 자동화할 수 있어서 전체 시간은 줄었다.</p>
+<p>위험한 것은 AI가 틀리는 게 아니라, <strong>틀린 문장이 그럴듯해서 검증을 건너뛰는 것</strong>이다. 그래서 규칙은 프롬프트가 아니라 코드와 권한에 걸어 두었다.</p>
+<h3 id="남은-질문">남은 질문</h3>
+<ul>
+<li><code>hypopg</code>가 GIN/GiST를 지원하지 않는 공백을 어떻게 메울 것인가. 실제 인덱스를 만든 샌드박스에서 <code>pg_stat_statements</code>로 비교하는 방법을 정리해 볼 생각이다.</li>
+<li>MySQL에는 <code>hypopg</code> 같은 도구가 없다. <code>EXPLAIN</code> + <code>optimizer_trace</code>로 비용을 비교하는 절차를 만들어야겠다.</li>
+<li>AI가 낸 DDL의 락 영향을 미리 시뮬레이션하는 도구가 있을까. <code>pgroll</code>, <code>gh-ost</code>, <code>pt-online-schema-change</code>를 같은 조건에서 비교해 보고 싶다.</li>
+<li>에이전트가 스스로 검증 루프를 돌게 할 때, <strong>어디서 멈추게</strong> 할 것인가. 지금은 사람이 승인하지만, 반복 작업은 자동화할 여지가 있다.</li>
+</ul>
+<p>읽으면서 정리한 것 중 확실한 것만 적었다. 틀린 부분이나 "우리 시스템은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn next" href="/posts/2026-12-11-aurora-rds-failure-patterns/"><span>다음 글</span><strong>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "AI가 제안한 인덱스 6개를 그대로 만들었다가 야간 배치가 18% 느려졌다. 선택도 추정 검증, EXPLAIN 실측, hypopg 가상 인덱스, DDL 락 영향, 롤백 계획까지 — Claude Code에 운영 SQL 리뷰를 맡길 때 제안을 채택하기 전에 반드시 통과시켜야 하는 5가지 규칙과 검증 스크립트.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-sql-review-guardrails/", "keywords": "AI, Claude Code, SQL 리뷰, 인덱스, HypoPG, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

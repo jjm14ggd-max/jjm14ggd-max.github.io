@@ -729,7 +729,7 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.</em></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn next" href="/posts/2026-12-11-dummy-db-tuning-lab/"><span>다음 글</span><strong>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-aurora-rds-failure-patterns/"><span>이전 글</span><strong>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</strong></a><a class="pn next" href="/posts/2026-12-11-dummy-db-tuning-lab/"><span>다음 글</span><strong>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -> 23 -> 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합 테스트 12건을 재현하는 방법.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/", "keywords": "PostgreSQL, MySQL, 오픈소스, 진단·모니터링, 락, Bloat"}</script>
 </article></main>
 <footer class="site-foot">
