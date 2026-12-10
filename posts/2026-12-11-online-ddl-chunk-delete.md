@@ -8,7 +8,7 @@ source: 2026-12-11_무중단-ddl-대용량-삭제-아키텍처.md
 ---
 
 > **연구노트 03 · MySQL 8.0 InnoDB / PostgreSQL 16 · 대용량 삭제와 스키마 변경**
-> 환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 `db-doctor` 통합 픽스처(20,000행) 사용
+> 환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 [db-doctor](https://github.com/jjm14ggd-max/db-doctor) 통합 픽스처(20,000행) 사용
 > 읽은 것: MySQL 8.0 Reference(InnoDB MVCC·Purge Thread·Online DDL·Partitioning), PostgreSQL 문서(VACUUM, Explicit Locking, Partitioning), `db-doctor` 실측 리포트
 > 결론부터: 3천만 건 DELETE는 **"잘 지우는" 문제가 아니라 "지우지 않아도 되게 만드는" 문제**였고, DDL은 **"빠르게 하는" 문제가 아니라 "락을 오래 잡지 않는" 문제**였다.
 
@@ -398,7 +398,7 @@ ALTER TABLE app.orders ADD COLUMN memo text;
 | PostgreSQL | 복제 슬롯 지연 | 0 | 지연 → 슬롯 원인 조사 |
 | PostgreSQL | `pg_stat_activity` 락 대기 | 없음 | 발생 → 원인 세션 |
 
-앞 글의 `db-doctor`는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.
+앞 글의 [db-doctor](https://github.com/jjm14ggd-max/db-doctor)는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.
 
 ```bash
 db-doctor --dsn "$DSN" --checks bloat,locks --format markdown -o before.md

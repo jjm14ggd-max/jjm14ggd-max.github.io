@@ -11,6 +11,7 @@ source: "2026-12-11_k8s-cnpg-모니터링-게시본.md"
 > **연구노트 12 · Kubernetes 위의 PostgreSQL HA + DBA 모니터링**
 > 환경: CloudNativePG Operator v1.25+, PostgreSQL 16.6 (`ghcr.io/cloudnative-pg/postgresql:16.6`), kind 워커 3대, kube-prometheus-stack
 > 읽은 것: CloudNativePG 문서(백업/복구, 모니터링, anti-affinity, Barman Cloud Plugin), PostgreSQL 문서(Monitoring, Routine Vacuuming, Transaction ID Wraparound), Prometheus alerting rules, Grafana provisioning
+> 매니페스트·알람·대시보드·검증기: [github.com/jjm14ggd-max/k8s-db-monitoring-lab](https://github.com/jjm14ggd-max/k8s-db-monitoring-lab) (MIT)
 > 결론부터: 쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 세 개다. **무엇을 선언하고(1개), 무엇을 감시하고(10개), 알람이 울렸을 때 무엇을 먼저 보는가(3단계).** 이 글은 그 셋을 코드로 적어 본 기록이다.
 
 ---
@@ -366,7 +367,7 @@ $ python3 scripts/validate.py
 ✓ 검증 통과
 ```
 
-CI에서는 `.github/workflows/validate.yml`이 push/PR마다 같은 검사를 돌린다. 의존성은 `pyyaml` 하나, 런타임은 Python 3.12다. 여기에 대시보드 JSON 문법(`python -m json.tool`)과 전체 YAML 파싱을 한 줄씩 더 붙였다.
+CI에서는 [`.github/workflows/validate.yml`](https://github.com/jjm14ggd-max/k8s-db-monitoring-lab/blob/main/.github/workflows/validate.yml)이 push/PR마다 같은 검사를 돌린다. 의존성은 `pyyaml` 하나, 런타임은 Python 3.12다. 여기에 대시보드 JSON 문법(`python -m json.tool`)과 전체 YAML 파싱을 한 줄씩 더 붙였다.
 
 ---
 
@@ -454,5 +455,7 @@ insert into lab_deadlock values (1,0),(2,0) on conflict do nothing;
 읽으면서 정리한 것 중 **실제로 돌려 본 것과 아닌 것**을 구분해 적었다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.
 
 ---
+
+*매니페스트·알람·대시보드·검증기 전체: [github.com/jjm14ggd-max/k8s-db-monitoring-lab](https://github.com/jjm14ggd-max/k8s-db-monitoring-lab) (MIT). 클러스터를 실제로 띄우지 못한 범위까지 README에 그대로 적어 두었습니다.*
 
 *이 글에서 정리한 모니터링·백업 설계와 체크리스트는 실무 가이드 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다*

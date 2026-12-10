@@ -734,6 +734,7 @@ RULES = [
 <p><strong>연구노트 08 · PostgreSQL 16.2 · 스트리밍 복제 / Failover / RTO·RPO 실측</strong><br />
 환경: PostgreSQL 16.2 두 노드(같은 호스트, 포트만 다른 15432 / 15433) · 워커 4 × 트랜잭션당 INSERT 1건 × 12초 부하 · 5개 시나리오 23회 반복<br />
 읽은 것: PostgreSQL 16 문서(Log-Shipping Standby Servers, <code>pg_stat_replication</code>, <code>pg_ctl promote</code>, <code>synchronous_commit</code> 단계), <code>postgresql.auto.conf</code>·<code>standby.signal</code> 동작<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/ha-failover-lab">github.com/jjm14ggd-max/ha-failover-lab</a> — 하네스·Terraform·23회 실행 로그 (MIT)<br />
 결론부터: <strong>RTO는 promote가 지배한다(112~546ms). async 유실은 링크 RTT × 커밋 레이트 규모(0~25건)이고, sync는 8회 전부 0건 — 대신 커밋 지연이 12.5배가 된다.</strong></p>
 </blockquote>
 <hr />
@@ -1218,7 +1219,7 @@ python3 scripts/summary.py results/2026-12-11/runs.csv</code></pre></div>
 <li>RDS에서 같은 하네스로 <code>failover-db-instance</code> 시간과 DNS 반영 시간 측정.</li>
 <li><code>remote_write</code> / <code>remote_apply</code>로 sync의 세 단계를 각각 재기.</li>
 </ul>
-<p><em>원자료와 코드: <code>results/2026-12-11/</code>(runs.csv, 23개 실행 폴더), <code>scripts/</code>, <code>terraform/rds-aurora-minimal/</code></em></p>]]></content:encoded>
+<p><em>원자료와 코드: <a href="https://github.com/jjm14ggd-max/ha-failover-lab">github.com/jjm14ggd-max/ha-failover-lab</a> — <code>results/2026-12-11/</code>(runs.csv, 23개 실행 폴더), <code>scripts/</code>, <code>terraform/rds-aurora-minimal/</code></em></p>]]></content:encoded>
   </item>
   <item>
     <title>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</title>
@@ -3713,7 +3714,7 @@ DECLARE
     <description>3천만 건 DELETE의 진짜 비용은 실행 시간이 아니라 undo·purge·복제 지연이고, DDL의 진짜 위험은 알고리즘이 아니라 메타데이터 락 대기열이다. 파티션 드롭, PK 워터마크 청크 삭제, VACUUM·autovacuum 튜닝, Online DDL 선택표, lock_timeout 전략과 중단 기준표.</description>
     <content:encoded><![CDATA[<blockquote>
 <p><strong>연구노트 03 · MySQL 8.0 InnoDB / PostgreSQL 16 · 대용량 삭제와 스키마 변경</strong><br />
-환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 <code>db-doctor</code> 통합 픽스처(20,000행) 사용<br />
+환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 <a href="https://github.com/jjm14ggd-max/db-doctor">db-doctor</a> 통합 픽스처(20,000행) 사용<br />
 읽은 것: MySQL 8.0 Reference(InnoDB MVCC·Purge Thread·Online DDL·Partitioning), PostgreSQL 문서(VACUUM, Explicit Locking, Partitioning), <code>db-doctor</code> 실측 리포트<br />
 결론부터: 3천만 건 DELETE는 <strong>"잘 지우는" 문제가 아니라 "지우지 않아도 되게 만드는" 문제</strong>였고, DDL은 <strong>"빠르게 하는" 문제가 아니라 "락을 오래 잡지 않는" 문제</strong>였다.</p>
 </blockquote>
@@ -4395,7 +4396,7 @@ DECLARE
 </tr>
 </tbody>
 </table></div>
-<p>앞 글의 <code>db-doctor</code>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
+<p>앞 글의 <a href="https://github.com/jjm14ggd-max/db-doctor">db-doctor</a>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o before.md
 <span class="t-cm"># 작업</span>
 db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o after.md</code></pre></div>
@@ -4480,6 +4481,7 @@ db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format m
 <p><strong>연구노트 12 · Kubernetes 위의 PostgreSQL HA + DBA 모니터링</strong><br />
 환경: CloudNativePG Operator v1.25+, PostgreSQL 16.6 (<code>ghcr.io/cloudnative-pg/postgresql:16.6</code>), kind 워커 3대, kube-prometheus-stack<br />
 읽은 것: CloudNativePG 문서(백업/복구, 모니터링, anti-affinity, Barman Cloud Plugin), PostgreSQL 문서(Monitoring, Routine Vacuuming, Transaction ID Wraparound), Prometheus alerting rules, Grafana provisioning<br />
+매니페스트·알람·대시보드·검증기: <a href="https://github.com/jjm14ggd-max/k8s-db-monitoring-lab">github.com/jjm14ggd-max/k8s-db-monitoring-lab</a> (MIT)<br />
 결론부터: 쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 세 개다. <strong>무엇을 선언하고(1개), 무엇을 감시하고(10개), 알람이 울렸을 때 무엇을 먼저 보는가(3단계).</strong> 이 글은 그 셋을 코드로 적어 본 기록이다.</p>
 </blockquote>
 <hr />
@@ -4920,7 +4922,7 @@ max by (pod) (cnpg_pg_settings_setting{name="max_connections"})</code></pre></di
 · Dashboard: panels=27
 
 ✓ 검증 통과</code></pre></div>
-<p>CI에서는 <code>.github/workflows/validate.yml</code>이 push/PR마다 같은 검사를 돌린다. 의존성은 <code>pyyaml</code> 하나, 런타임은 Python 3.12다. 여기에 대시보드 JSON 문법(<code>python -m json.tool</code>)과 전체 YAML 파싱을 한 줄씩 더 붙였다.</p>
+<p>CI에서는 <a href="https://github.com/jjm14ggd-max/k8s-db-monitoring-lab/blob/main/.github/workflows/validate.yml"><code>.github/workflows/validate.yml</code></a>이 push/PR마다 같은 검사를 돌린다. 의존성은 <code>pyyaml</code> 하나, 런타임은 Python 3.12다. 여기에 대시보드 JSON 문법(<code>python -m json.tool</code>)과 전체 YAML 파싱을 한 줄씩 더 붙였다.</p>
 <hr />
 <h2 id="10-이-환경에서-확인한-것과-클러스터에서-확인할-것">10. 이 환경에서 확인한 것과, 클러스터에서 확인할 것</h2>
 <p>여기서 정직하게 적어야 할 부분이 있다. <strong>이 랩을 만든 환경에는 컨테이너 런타임이 없다.</strong> Docker도, kind도, kubectl도, promtool도 없다. 그래서 클러스터를 실제로 띄우지 못했고, 알람이 실제로 울리는 것도, <code>promtool check rules</code>도 돌리지 못했다.</p>
@@ -5060,6 +5062,7 @@ max by (pod) (cnpg_pg_settings_setting{name="max_connections"})</code></pre></di
 </ul>
 <p>읽으면서 정리한 것 중 <strong>실제로 돌려 본 것과 아닌 것</strong>을 구분해 적었다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
 <hr />
+<p><em>매니페스트·알람·대시보드·검증기 전체: <a href="https://github.com/jjm14ggd-max/k8s-db-monitoring-lab">github.com/jjm14ggd-max/k8s-db-monitoring-lab</a> (MIT). 클러스터를 실제로 띄우지 못한 범위까지 README에 그대로 적어 두었습니다.</em></p>
 <p><em>이 글에서 정리한 모니터링·백업 설계와 체크리스트는 실무 가이드 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다</em></p>]]></content:encoded>
   </item>
   <item>
@@ -6826,6 +6829,7 @@ $fn$;</code></pre></div>
 환경: Python 3.9+ (실행은 3.12), PostgreSQL 16.2, MySQL 8.0<br />
 규모: 패키지 <strong>3,829줄</strong> + 테스트 1,613줄, 검사 6종 · SQL 12문장<br />
 검증: 테스트 <strong>120 통과</strong>·11 skip(서버가 필요한 통합분) · 실제 PostgreSQL 16.2에서 통합 <strong>12건 통과</strong><br />
+코드·테스트: <a href="https://github.com/jjm14ggd-max/db-doctor">github.com/jjm14ggd-max/db-doctor</a> — v0.1.1 (MIT), 테스트 141개 = 단위 119 + PostgreSQL 16.2 통합 12 + MySQL 8.0.43 통합 10<br />
 결론부터: 장애 첫 5분에 필요한 건 대시보드가 아니라 <strong>읽기 전용 SELECT 여섯 개</strong>였고, 그걸 한 명령으로 묶는 데 필요한 건 기능이 아니라 <strong>안전장치</strong>였다.</p>
 </blockquote>
 <hr />
@@ -7486,13 +7490,14 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <li>복제 지연과 WAL·체크포인터 검사</li>
 <li><code>--watch N</code> — 장애 중 반복 샘플링</li>
 <li>YAML 임계값 파일로 여러 인스턴스에 같은 기준 적용</li>
-<li><strong>MySQL 8.0 통합 테스트</strong> — 지금 가장 큰 빈 곳</li>
+<li>~~MySQL 8.0 통합 테스트~~ — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다(<a href="https://github.com/jjm14ggd-max/db-doctor">저장소</a>)</li>
 </ul>
 <hr />
 <h2 id="18-정리--좋은-진단-도구는-지루하다">18. 정리 — 좋은 진단 도구는 지루하다</h2>
 <p>장애 대응에서 멋진 도구는 필요 없다. 필요한 건 <strong>같은 질문을 같은 순서로, 안전하게, 3초 안에</strong> 던지는 것이다. 그래서 이 도구는 일부러 지루하게 만들었다. 여섯 개의 <code>SELECT</code>, 하나의 읽기 전용 세션, 네 개의 시간 상한, 그리고 사람이 읽는 표.</p>
 <p>읽으면서 정리한 것 중 확실한 것만 적었습니다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
 <hr />
+<p><em>코드·테스트·샘플 리포트: <a href="https://github.com/jjm14ggd-max/db-doctor">github.com/jjm14ggd-max/db-doctor</a> (v0.1.1, MIT). 이 글의 설계와 검증 기록은 v0.1.0 시점이고, v0.1.1에서 MySQL 8.0.43 통합 테스트 10건과 그 실행에서 드러난 네 가지 차이를 반영했습니다.</em></p>
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.</em></p>]]></content:encoded>
   </item>
   <item>

@@ -11,6 +11,7 @@ source: 2026-12-11_db-doctor-오픈소스-진단툴.md
 > 환경: Python 3.9+ (실행은 3.12), PostgreSQL 16.2, MySQL 8.0
 > 규모: 패키지 **3,829줄** + 테스트 1,613줄, 검사 6종 · SQL 12문장
 > 검증: 테스트 **120 통과**·11 skip(서버가 필요한 통합분) · 실제 PostgreSQL 16.2에서 통합 **12건 통과**
+> 코드·테스트: [github.com/jjm14ggd-max/db-doctor](https://github.com/jjm14ggd-max/db-doctor) — v0.1.1 (MIT), 테스트 141개 = 단위 119 + PostgreSQL 16.2 통합 12 + MySQL 8.0.43 통합 10
 > 결론부터: 장애 첫 5분에 필요한 건 대시보드가 아니라 **읽기 전용 SELECT 여섯 개**였고, 그걸 한 명령으로 묶는 데 필요한 건 기능이 아니라 **안전장치**였다.
 
 ---
@@ -438,7 +439,7 @@ db-doctor --dsn "$DSN" --format json -o report.json || [ $? -ne 2 ]
 - 복제 지연과 WAL·체크포인터 검사
 - `--watch N` — 장애 중 반복 샘플링
 - YAML 임계값 파일로 여러 인스턴스에 같은 기준 적용
-- **MySQL 8.0 통합 테스트** — 지금 가장 큰 빈 곳
+- ~~MySQL 8.0 통합 테스트~~ — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다([저장소](https://github.com/jjm14ggd-max/db-doctor))
 
 ---
 
@@ -449,5 +450,7 @@ db-doctor --dsn "$DSN" --format json -o report.json || [ $? -ne 2 ]
 읽으면서 정리한 것 중 확실한 것만 적었습니다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.
 
 ---
+
+*코드·테스트·샘플 리포트: [github.com/jjm14ggd-max/db-doctor](https://github.com/jjm14ggd-max/db-doctor) (v0.1.1, MIT). 이 글의 설계와 검증 기록은 v0.1.0 시점이고, v0.1.1에서 MySQL 8.0.43 통합 테스트 10건과 그 실행에서 드러난 네 가지 차이를 반영했습니다.*
 
 *이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.*

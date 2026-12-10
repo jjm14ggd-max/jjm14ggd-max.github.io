@@ -45,7 +45,7 @@
     <div class="post-meta">
       <time datetime="2026-12-11">2026.12.11</time>
       <span class="dot"></span>
-      <span>22분 읽기</span>
+      <span>23분 읽기</span>
     </div>
     <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/MySQL/">#MySQL</a><a class="chip" href="/tags/%EC%98%A4%ED%94%88%EC%86%8C%EC%8A%A4/">#오픈소스</a><a class="chip" href="/tags/%EC%A7%84%EB%8B%A8%C2%B7%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#진단·모니터링</a><a class="chip" href="/tags/%EB%9D%BD/">#락</a><a class="chip" href="/tags/Bloat/">#Bloat</a></div>
   </header>
@@ -59,6 +59,7 @@
 환경: Python 3.9+ (실행은 3.12), PostgreSQL 16.2, MySQL 8.0<br />
 규모: 패키지 <strong>3,829줄</strong> + 테스트 1,613줄, 검사 6종 · SQL 12문장<br />
 검증: 테스트 <strong>120 통과</strong>·11 skip(서버가 필요한 통합분) · 실제 PostgreSQL 16.2에서 통합 <strong>12건 통과</strong><br />
+코드·테스트: <a href="https://github.com/jjm14ggd-max/db-doctor">github.com/jjm14ggd-max/db-doctor</a> — v0.1.1 (MIT), 테스트 141개 = 단위 119 + PostgreSQL 16.2 통합 12 + MySQL 8.0.43 통합 10<br />
 결론부터: 장애 첫 5분에 필요한 건 대시보드가 아니라 <strong>읽기 전용 SELECT 여섯 개</strong>였고, 그걸 한 명령으로 묶는 데 필요한 건 기능이 아니라 <strong>안전장치</strong>였다.</p>
 </blockquote>
 <hr />
@@ -719,13 +720,14 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <li>복제 지연과 WAL·체크포인터 검사</li>
 <li><code>--watch N</code> — 장애 중 반복 샘플링</li>
 <li>YAML 임계값 파일로 여러 인스턴스에 같은 기준 적용</li>
-<li><strong>MySQL 8.0 통합 테스트</strong> — 지금 가장 큰 빈 곳</li>
+<li>~~MySQL 8.0 통합 테스트~~ — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다(<a href="https://github.com/jjm14ggd-max/db-doctor">저장소</a>)</li>
 </ul>
 <hr />
 <h2 id="18-정리--좋은-진단-도구는-지루하다">18. 정리 — 좋은 진단 도구는 지루하다</h2>
 <p>장애 대응에서 멋진 도구는 필요 없다. 필요한 건 <strong>같은 질문을 같은 순서로, 안전하게, 3초 안에</strong> 던지는 것이다. 그래서 이 도구는 일부러 지루하게 만들었다. 여섯 개의 <code>SELECT</code>, 하나의 읽기 전용 세션, 네 개의 시간 상한, 그리고 사람이 읽는 표.</p>
 <p>읽으면서 정리한 것 중 확실한 것만 적었습니다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
 <hr />
+<p><em>코드·테스트·샘플 리포트: <a href="https://github.com/jjm14ggd-max/db-doctor">github.com/jjm14ggd-max/db-doctor</a> (v0.1.1, MIT). 이 글의 설계와 검증 기록은 v0.1.0 시점이고, v0.1.1에서 MySQL 8.0.43 통합 테스트 10건과 그 실행에서 드러난 네 가지 차이를 반영했습니다.</em></p>
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.</em></p>
     </div>
   </div>

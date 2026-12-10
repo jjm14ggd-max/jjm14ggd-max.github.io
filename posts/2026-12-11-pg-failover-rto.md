@@ -12,6 +12,7 @@ source: "2026-12-11_pg-failover-rto-실측.md"
 > **연구노트 08 · PostgreSQL 16.2 · 스트리밍 복제 / Failover / RTO·RPO 실측**
 > 환경: PostgreSQL 16.2 두 노드(같은 호스트, 포트만 다른 15432 / 15433) · 워커 4 × 트랜잭션당 INSERT 1건 × 12초 부하 · 5개 시나리오 23회 반복
 > 읽은 것: PostgreSQL 16 문서(Log-Shipping Standby Servers, `pg_stat_replication`, `pg_ctl promote`, `synchronous_commit` 단계), `postgresql.auto.conf`·`standby.signal` 동작
+> 코드·원자료: [github.com/jjm14ggd-max/ha-failover-lab](https://github.com/jjm14ggd-max/ha-failover-lab) — 하네스·Terraform·23회 실행 로그 (MIT)
 > 결론부터: **RTO는 promote가 지배한다(112~546ms). async 유실은 링크 RTT × 커밋 레이트 규모(0~25건)이고, sync는 8회 전부 0건 — 대신 커밋 지연이 12.5배가 된다.**
 
 ---
@@ -336,4 +337,4 @@ python3 scripts/summary.py results/2026-12-11/runs.csv
 - RDS에서 같은 하네스로 `failover-db-instance` 시간과 DNS 반영 시간 측정.
 - `remote_write` / `remote_apply`로 sync의 세 단계를 각각 재기.
 
-*원자료와 코드: `results/2026-12-11/`(runs.csv, 23개 실행 폴더), `scripts/`, `terraform/rds-aurora-minimal/`*
+*원자료와 코드: [github.com/jjm14ggd-max/ha-failover-lab](https://github.com/jjm14ggd-max/ha-failover-lab) — `results/2026-12-11/`(runs.csv, 23개 실행 폴더), `scripts/`, `terraform/rds-aurora-minimal/`*

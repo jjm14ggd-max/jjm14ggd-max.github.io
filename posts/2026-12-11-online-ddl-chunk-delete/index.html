@@ -56,7 +56,7 @@
     <div class="post-body">
       <blockquote>
 <p><strong>연구노트 03 · MySQL 8.0 InnoDB / PostgreSQL 16 · 대용량 삭제와 스키마 변경</strong><br />
-환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 <code>db-doctor</code> 통합 픽스처(20,000행) 사용<br />
+환경: MySQL 8.0 (InnoDB), PostgreSQL 16.2, 소규모 재현은 <a href="https://github.com/jjm14ggd-max/db-doctor">db-doctor</a> 통합 픽스처(20,000행) 사용<br />
 읽은 것: MySQL 8.0 Reference(InnoDB MVCC·Purge Thread·Online DDL·Partitioning), PostgreSQL 문서(VACUUM, Explicit Locking, Partitioning), <code>db-doctor</code> 실측 리포트<br />
 결론부터: 3천만 건 DELETE는 <strong>"잘 지우는" 문제가 아니라 "지우지 않아도 되게 만드는" 문제</strong>였고, DDL은 <strong>"빠르게 하는" 문제가 아니라 "락을 오래 잡지 않는" 문제</strong>였다.</p>
 </blockquote>
@@ -738,7 +738,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>앞 글의 <code>db-doctor</code>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
+<p>앞 글의 <a href="https://github.com/jjm14ggd-max/db-doctor">db-doctor</a>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o before.md
 <span class="t-cm"># 작업</span>
 db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o after.md</code></pre></div>
