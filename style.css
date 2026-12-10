@@ -516,9 +516,7 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   color: var(--muted);
 }
 .shots {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 68%;
+  display: flex;
   gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -533,6 +531,7 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   border-radius: 3px;
 }
 .shot {
+  flex: 0 0 70%;
   scroll-snap-align: center;
   padding: 0;
   border: 1px solid var(--line);
@@ -548,12 +547,15 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   aspect-ratio: 4 / 5;
   object-fit: cover;
 }
-@media (min-width: 820px) {
+@media (min-width: 680px) {
   .shots {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-    grid-auto-columns: auto;
+    flex-wrap: wrap;
     overflow: visible;
+    justify-content: center;
+  }
+  .shot {
+    flex: 0 1 calc(25% - 8px);
+    max-width: 230px;
   }
 }
 
