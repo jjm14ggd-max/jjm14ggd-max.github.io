@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#DMS — 미니데이터</title>
+<meta name="description" content="DMS 태그의 글 1편">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="#DMS — 미니데이터">
+<meta property="og:description" content="DMS 태그의 글 1편">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tags/DMS/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=4af0b053">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<section class="wrap-narrow page-head">
+  <a class="back" href="/tags/">← 전체 태그</a>
+  <h1>#DMS</h1>
+  <p class="lede">1편의 글</p>
+</section>
+<section class="wrap listing">
+  <div class="cards"><article class="card" data-tags="Oracle|AWS|DMS|Aurora|PostgreSQL|무중단 배포">
+  <a class="card-hit" href="/posts/2026-12-11-oracle-to-aws-dms-migration/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>25분</span>
+      <span class="series">연구노트 09 · AWS 마이그레이션</span>
+    </div>
+    <h2>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</h2>
+    <p class="card-desc">무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·'' vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.</p>
+    <div class="card-tags"><span class="tag">#Oracle</span><span class="tag">#AWS</span><span class="tag">#DMS</span><span class="tag">#Aurora</span><span class="tag">#PostgreSQL</span><span class="tag">#무중단 배포</span></div>
+  </a>
+</article></div>
+</section></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

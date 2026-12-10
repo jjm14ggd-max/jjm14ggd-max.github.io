@@ -571,7 +571,7 @@ EXEC DBMS_STATS.GATHER_TABLE_STATS(<span class="t-st">'SALES'</span>,<span class
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.2 Oracle 심화)에 케이스와 함께 묶어 두었습니다</em></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-online-ddl-chunk-delete/"><span>이전 글</span><strong>수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하는 법 (InnoDB Purge · 청크 삭제 · 파티션 DROP)</strong></a><a class="pn next" href="/posts/2026-12-11-pgvector-rag/"><span>다음 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-online-ddl-chunk-delete/"><span>이전 글</span><strong>수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하는 법 (InnoDB Purge · 청크 삭제 · 파티션 DROP)</strong></a><a class="pn next" href="/posts/2026-12-11-oracle-to-aws-dms-migration/"><span>다음 글</span><strong>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/", "keywords": "Oracle, 바인드피킹, ACS, 실행계획, SQL 튜닝, DBA"}</script>
 </article></main>
 <footer class="site-foot">

@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증) — 미니데이터</title>
+<meta name="description" content="무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·&#x27;&#x27; vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증) — 미니데이터">
+<meta property="og:description" content="무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·&#x27;&#x27; vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/">
+<meta property="og:site_name" content="미니데이터">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-oracle-dms/01.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=4af0b053">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 09 · AWS 마이그레이션</p>
+    <h1>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>25분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/Oracle/">#Oracle</a><a class="chip" href="/tags/AWS/">#AWS</a><a class="chip" href="/tags/DMS/">#DMS</a><a class="chip" href="/tags/Aurora/">#Aurora</a><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EB%B0%B0%ED%8F%AC/">#무중단 배포</a></div>
+  </header>
+  <div class="wrap-narrow"><div class="gallery" aria-label="카드뉴스"><div class="gallery-head"><span class="gallery-label">카드뉴스</span><span class="gallery-hint">5장 · 눌러서 크게 보기</span></div><div class="shots"><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-dms/01.png" aria-label="카드뉴스 1 크게 보기"><img src="/assets/2026-12-11-oracle-dms/01.png" alt="카드뉴스 1" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-dms/02.png" aria-label="카드뉴스 2 크게 보기"><img src="/assets/2026-12-11-oracle-dms/02.png" alt="카드뉴스 2" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-dms/03.png" aria-label="카드뉴스 3 크게 보기"><img src="/assets/2026-12-11-oracle-dms/03.png" alt="카드뉴스 3" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-dms/04.png" aria-label="카드뉴스 4 크게 보기"><img src="/assets/2026-12-11-oracle-dms/04.png" alt="카드뉴스 4" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-dms/05.png" aria-label="카드뉴스 5 크게 보기"><img src="/assets/2026-12-11-oracle-dms/05.png" alt="카드뉴스 5" loading="lazy" width="1080" height="1350"></button></div></div></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-실측-범위">0. 이 글의 실측 범위</a></li><li class="lvl-2"><a href="#1-다운타임은-복사-속도에서-오지-않는다">1. 다운타임은 복사 속도에서 오지 않는다</a></li><li class="lvl-2"><a href="#2-sct-자동-변환율은-할-수-있는-일이지-끝난-일이-아니다">2. SCT: 자동 변환율은 "할 수 있는 일"이지 "끝난 일"이 아니다</a></li><li class="lvl-2"><a href="#3-데이터-의미가-바뀌는-지점-실측">3. 데이터 의미가 바뀌는 지점 (실측)</a></li><li class="lvl-2"><a href="#4-dms-cdc-아키텍처">4. DMS CDC 아키텍처</a></li><li class="lvl-2"><a href="#5-컷오버-전-체크리스트">5. 컷오버 전 체크리스트</a></li><li class="lvl-2"><a href="#6-정합성-검증-3단으로-나눠서-양쪽에서-같은-기준으로">6. 정합성 검증: 3단으로 나눠서, 양쪽에서 같은 기준으로</a></li><li class="lvl-2"><a href="#7-런북과-5분-롤백">7. 런북과 5분 롤백</a></li><li class="lvl-2"><a href="#8-자주-하는-실수-7가지">8. 자주 하는 실수 7가지</a></li><li class="lvl-2"><a href="#9-정리">9. 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-실측-범위">0. 이 글의 실측 범위</a></li><li class="lvl-2"><a href="#1-다운타임은-복사-속도에서-오지-않는다">1. 다운타임은 복사 속도에서 오지 않는다</a></li><li class="lvl-2"><a href="#2-sct-자동-변환율은-할-수-있는-일이지-끝난-일이-아니다">2. SCT: 자동 변환율은 "할 수 있는 일"이지 "끝난 일"이 아니다</a></li><li class="lvl-2"><a href="#3-데이터-의미가-바뀌는-지점-실측">3. 데이터 의미가 바뀌는 지점 (실측)</a></li><li class="lvl-2"><a href="#4-dms-cdc-아키텍처">4. DMS CDC 아키텍처</a></li><li class="lvl-2"><a href="#5-컷오버-전-체크리스트">5. 컷오버 전 체크리스트</a></li><li class="lvl-2"><a href="#6-정합성-검증-3단으로-나눠서-양쪽에서-같은-기준으로">6. 정합성 검증: 3단으로 나눠서, 양쪽에서 같은 기준으로</a></li><li class="lvl-2"><a href="#7-런북과-5분-롤백">7. 런북과 5분 롤백</a></li><li class="lvl-2"><a href="#8-자주-하는-실수-7가지">8. 자주 하는 실수 7가지</a></li><li class="lvl-2"><a href="#9-정리">9. 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 09 · Oracle 19c → Amazon Aurora PostgreSQL / RDS for MySQL · SCT + DMS CDC</strong><br />
+환경: Oracle Database 19c(동작·문서 기준), Aurora PostgreSQL 16 호환 / RDS for PostgreSQL 16, 실측은 로컬 <strong>PostgreSQL 16.2</strong> + 50만 행 픽스처<br />
+읽은 것: AWS DMS 사용자 가이드(Oracle 소스, PostgreSQL 대상, 데이터 검증, LOB 지원, 지원 DDL, 태스크 설정), Oracle→Aurora PostgreSQL 마이그레이션 플레이북(데이터 타입 대응), AWS SCT 평가 보고서·CLI 문서, Oracle SQL Language Reference(Nulls, 연결 연산자)<br />
+결론부터: <strong>"무중단 이관"은 복사를 빨리 하는 문제가 아니라, 컷오버 5분 안에 되돌릴 수 있다는 것을 미리 증명해 두는 문제</strong>였다. 도구(SCT·DMS)는 80%를 옮겨 주고, 나머지 20%가 다운타임을 만든다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-실측-범위">0. 이 글의 실측 범위</h2>
+<p>솔직하게 먼저 적는다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle 19c 동작</td>
+<td><strong>문서로 확인한 동작</strong>만 서술. 이 환경에 Oracle 인스턴스가 없어 수치를 측정하지 않았다</td>
+</tr>
+<tr>
+<td>PostgreSQL 16.2 동작</td>
+<td><strong>직접 측정</strong>. 50만 행 <code>orders_mig</code> 픽스처(54MB)로 정합성 검증 쿼리 비용과 타입 함정을 실측</td>
+</tr>
+<tr>
+<td>AWS DMS·SCT 사양</td>
+<td>AWS 공식 문서 기준. 기본값과 제약은 문서에 적힌 그대로 인용</td>
+</tr>
+<tr>
+<td>다운타임 수치</td>
+<td><strong>설계 목표(RTO 5분, RPO 0)</strong> 이지 측정값이 아니다</td>
+</tr>
+</tbody>
+</table></div>
+<p>측정값을 지어내면 이직 면접에서 첫 질문에 무너진다. "내가 잰 것"과 "문서에 있는 것"을 끝까지 구분해서 쓴다.</p>
+<hr />
+<h2 id="1-다운타임은-복사-속도에서-오지-않는다">1. 다운타임은 복사 속도에서 오지 않는다</h2>
+<p>"Oracle 3TB를 Aurora로 옮긴다"고 하면 다들 복사 시간부터 계산한다. DMS 풀로드는 사실 병목이 아니다. 병목은 <strong>컷오버 창(window)</strong> 이다.</p>
+<p>실무에서 다운타임이 터지는 자리는 네 곳이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>자리</th>
+<th>증상</th>
+<th>실제 원인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>풀로드</td>
+<td>예상보다 오래 걸림</td>
+<td>LOB 2단계 쓰기, 2차 인덱스가 살아 있는 상태로 적재, FK 검사</td>
+</tr>
+<tr>
+<td>2</td>
+<td>풀로드 → CDC 전환</td>
+<td>"복제가 시작됐는데 40분째 밀림"</td>
+<td>풀로드 중 쌓인 <strong>cached changes</strong> 를 한꺼번에 적용</td>
+</tr>
+<tr>
+<td>3</td>
+<td>CDC 유지</td>
+<td>배치 시간대마다 <code>CDCLatencyTarget</code> 폭증</td>
+<td>PK 없는 테이블의 <code>ALL COLUMNS</code> 보조 로깅, LOB 조회, 대상 인덱스 부재</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>컷오버</strong></td>
+<td>"이관은 했는데 서비스가 안 뜬다"</td>
+<td>시퀀스 충돌, <code>''</code>/NULL, 대소문자, 잘린 식별자, 빠뜨린 GRANT — <strong>앞 단계에서 못 본 것</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>1~3번은 시간이 걸릴 뿐 서비스는 살아 있다. 4번은 다르다. 그리고 4번의 원인은 대부분 <strong>이관 전에 발견 가능한데 아무도 안 봤던 것</strong>이다.</p>
+<p>그래서 이 글의 순서는 이렇다.</p>
+<ol>
+<li>스키마가 자동으로 안 넘어가는 부분을 <strong>먼저 목록화</strong>하고(SCT 평가 보고서)</li>
+<li>데이터 의미가 바뀌는 곳을 <strong>컷오버 전에</strong> 잡고</li>
+<li>컷오버 직전·직후에 <strong>양쪽을 같은 기준으로 대조</strong>해서</li>
+<li>5분 안에 되돌릴 수 있는 상태로 전환한다.</li>
+</ol>
+<hr />
+<h2 id="2-sct-자동-변환율은-할-수-있는-일이지-끝난-일이-아니다">2. SCT: 자동 변환율은 "할 수 있는 일"이지 "끝난 일"이 아니다</h2>
+<p>AWS SCT(Schema Conversion Tool)의 첫 산출물은 변환 스크립트가 아니라 <strong>평가 보고서(assessment report)</strong> 다. 이걸 먼저 뽑지 않으면 공수를 못 잡는다.</p>
+<p>보고서가 주는 세 가지 숫자:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>의미</th>
+<th>실무 해석</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code object conversion %</td>
+<td>프로시저·함수·뷰 등이 자동/최소 수정으로 넘어가는 비율</td>
+<td><strong>낮으면 이관 일정이 여기서 늘어난다</strong></td>
+</tr>
+<tr>
+<td>Storage object conversion %</td>
+<td>테이블·인덱스·제약</td>
+<td>대개 높다. 낮으면 타입 매핑 문제</td>
+</tr>
+<tr>
+<td>Syntax elements conversion %</td>
+<td>SELECT/PARTITION BY 등 문법 요소</td>
+<td>애플리케이션 SQL 영향도</td>
+</tr>
+<tr>
+<td>Action items + conversion complexity</td>
+<td>수동 수정 항목, 1~10 가중 난이도</td>
+<td>견적의 근거</td>
+</tr>
+</tbody>
+</table></div>
+<p>GUI에서 <code>Create report</code> → <code>Save to PDF</code>로 뽑고, 여러 스키마를 한 번에 볼 때는 multiserver assessment로 CSV를 받는다. SCT CLI로도 같은 일을 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">CreateReport  -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
+SaveReportPDF -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
+              -file: <span class="t-st">'/home/sct/output/assessment.pdf'</span> /
+SaveReportCSV -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
+              -directory: <span class="t-st">'/home/sct/output'</span> /</code></pre></div>
+<h3 id="2-1-자동-변환이-안-되는-대표-지형">2-1. 자동 변환이 안 되는 대표 지형</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Oracle</th>
+<th>PostgreSQL</th>
+<th>판단</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PL/SQL 패키지</td>
+<td>스키마 + 함수 여러 개</td>
+<td><strong>패키지 변수(세션 상태)가 사라진다.</strong> 상태를 쓰는 패키지는 임시테이블·GUC로 재설계</td>
+</tr>
+<tr>
+<td><code>PRAGMA AUTONOMOUS_TRANSACTION</code></td>
+<td>없음</td>
+<td><code>dblink</code>, 별도 커넥션, 또는 애플리케이션 분리. 로그 테이블에 감사 로그를 남기는 패턴이면 여기서 막힌다</td>
+</tr>
+<tr>
+<td><code>CONNECT BY</code> 계층 쿼리</td>
+<td><code>WITH RECURSIVE</code></td>
+<td>자동 변환되지만 실행 계획이 완전히 달라진다. 깊이 제한(<code>LEVEL</code>)을 명시해야 한다</td>
+</tr>
+<tr>
+<td><code>ROWNUM</code></td>
+<td><code>LIMIT</code> / <code>row_number()</code></td>
+<td><code>ROWNUM = 1</code>(존재 확인)과 <code>ROWNUM &lt;= 10</code>(상위 N)을 섞어 쓰면 변환이 틀어진다</td>
+</tr>
+<tr>
+<td><code>SYSDATE</code></td>
+<td><code>now()</code> / <code>CURRENT_TIMESTAMP</code></td>
+<td><strong><code>SYSDATE</code>는 DB 서버 시각, <code>now()</code>는 트랜잭션 시작 시각(timestamptz)</strong>. 배치 트랜잭션이 길면 값이 다르다</td>
+</tr>
+<tr>
+<td><code>DECODE</code>, <code>NVL</code></td>
+<td><code>CASE</code>, <code>COALESCE</code></td>
+<td>자동. 단 <code>DECODE</code>의 NULL==NULL 동등 비교는 <code>CASE</code>에서 재현 안 됨</td>
+</tr>
+<tr>
+<td><code>MERGE</code></td>
+<td><code>INSERT ... ON CONFLICT</code> 또는 <code>MERGE</code>(15+)</td>
+<td>15 미만이면 <code>ON CONFLICT</code>로. 다중 매칭 시 동작 차이 확인</td>
+</tr>
+<tr>
+<td>함수 기반/비트맵 인덱스</td>
+<td>표현식/부분 인덱스</td>
+<td>비트맵 인덱스는 그대로 못 만든다. 저카디널리티 컬럼은 부분 인덱스·파티셔닝으로</td>
+</tr>
+<tr>
+<td><code>(+)</code> 외부 조인</td>
+<td><code>LEFT JOIN</code></td>
+<td>자동. 괄호 중첩이 깊으면 결과 집합이 달라질 수 있어 건수 대조 필수</td>
+</tr>
+<tr>
+<td>시노님(synonym)</td>
+<td>없음</td>
+<td><strong>경로를 스키마 한정 이름으로 바꾸거나 search_path로 흉내.</strong> 애플리케이션 SQL이 시노님에 의존하면 여기서 대량 수정</td>
+</tr>
+</tbody>
+</table></div>
+<p>SCT가 만든 결과는 <strong>바로 적용하지 않는다.</strong> <code>Apply to database</code> 대신 <code>Save as SQL</code>로 떨군 뒤, 검토·버전관리하고 apply한다. 이관에서 "자동 변환됐다"와 "운영에서 돈다"는 다른 문장이다.</p>
+<hr />
+<h2 id="3-데이터-의미가-바뀌는-지점-실측">3. 데이터 의미가 바뀌는 지점 (실측)</h2>
+<p>여기가 컷오버 사고의 본진이다. 아래는 전부 PostgreSQL 16.2에서 직접 돌려 확인한 결과다.</p>
+<h3 id="3-1-oracle-date는-날짜가-아니다">3-1. Oracle <code>DATE</code>는 날짜가 아니다</h3>
+<p>Oracle <code>DATE</code>는 <strong>연·월·일·시·분·초</strong>를 담는다. PostgreSQL <code>date</code>는 시각이 없다. SCT의 기본 매핑은 맞다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Oracle</th>
+<th>PostgreSQL(SCT 기본)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DATE</code></td>
+<td><code>TIMESTAMP(0)</code> — 초 단위까지 보존</td>
+</tr>
+<tr>
+<td><code>TIMESTAMP(p)</code></td>
+<td><code>TIMESTAMP(p)</code></td>
+</tr>
+<tr>
+<td><code>TIMESTAMP WITH TIME ZONE</code></td>
+<td><code>TIMESTAMP(p) WITH TIME ZONE</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>문제는 <strong>누군가 "날짜니까 date"라고 손으로 바꿀 때</strong> 생긴다. 실측:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> date_cut (d date);
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> date_cut <span class="t-kw">VALUES</span> (timestamp <span class="t-st">'2026-12-11 01:59:09'</span>);
+<span class="t-kw">SELECT</span> d <span class="t-kw">FROM</span> date_cut;
+<span class="t-cm">--     d</span>
+<span class="t-cm">-- ------------</span>
+<span class="t-cm">--  2026-12-11</span></code></pre></div>
+<p>시각이 조용히 사라진다. 에러도, 경고도 없다. 컷오버 뒤 "야간 배치가 새벽 0시 데이터를 안 잡는다"는 문의로 돌아온다.</p>
+<h3 id="3-2-number--double-precision은-반올림-사고를-만든다">3-2. <code>NUMBER</code> → <code>double precision</code>은 반올림 사고를 만든다</h3>
+<p>SCT 기본 규칙은 <code>NUMBER(p,s)</code> → <code>numeric(p,s)</code>, <strong>정밀도·스케일을 안 쓴 <code>NUMBER</code></strong> → <code>double precision</code>이다. 두 번째가 함정이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 10진 소수</span>
+<span class="t-kw">SELECT</span> <span class="t-num">0.1</span>::float8 + <span class="t-num">0.2</span>::float8 <span class="t-kw">AS</span> float_sum, (<span class="t-num">0.1</span>::float8 + <span class="t-num">0.2</span>::float8) = <span class="t-num">0.3</span>::float8 <span class="t-kw">AS</span> eq;
+<span class="t-cm">--  float_sum       | eq</span>
+<span class="t-cm">--  0.30000000000000004 | f</span>
+
+<span class="t-cm">-- 2) 19자리 정수</span>
+<span class="t-kw">SELECT</span> <span class="t-num">1234567890123456789</span>::bigint <span class="t-kw">AS</span> exact, <span class="t-num">1234567890123456789</span>::float8::bigint <span class="t-kw">AS</span> through_float;
+<span class="t-cm">--        exact         |    through_float</span>
+<span class="t-cm">--  1234567890123456789 | 1234567890123456768</span>
+
+<span class="t-cm">-- 3) 50만 행 합계</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">sum</span>(amount) <span class="t-kw">AS</span> numeric_sum, <span class="t-kw">sum</span>(amount::float8) <span class="t-kw">AS</span> float8_sum, <span class="t-kw">sum</span>(amount) = <span class="t-kw">sum</span>(amount::float8)::numeric <span class="t-kw">AS</span> same
+<span class="t-kw">FROM</span> orders_mig;
+<span class="t-cm">--  numeric_sum  |    float8_sum     | same</span>
+<span class="t-cm">--  275022540.85 | 275022540.8500028 | f</span></code></pre></div>
+<p>원장 금액이면 이건 사고다. 조치:</p>
+<ul>
+<li>정밀도·스케일 없는 <code>NUMBER</code>는 <strong>데이터를 읽어 실제 최대 자릿수를 구한 뒤</strong> <code>numeric(p,s)</code>나 <code>bigint</code>로 매핑한다. SCT 매핑 규칙 JSON으로 일괄 적용할 수 있다.</li>
+<li>PK/FK 컬럼만 <code>bigint</code>로 올리는 SCT 옵션(Convert NUMBER Primary\Foreign key to BIGINT)도 있다. 인덱스 크기와 조인 성능에 유리하다.</li>
+<li>매핑을 바꾼 뒤 <strong>컬럼을 참조하는 프로시저 변수·파라미터 타입까지 같이</strong> 바꾼다. 안 바꾸면 계획이 나빠진다.</li>
+</ul>
+<h3 id="3-3-와-null--oracle은-같고-postgresql은-다르다">3-3. <code>''</code>와 <code>NULL</code> — Oracle은 같고, PostgreSQL은 다르다</h3>
+<p>Oracle 문서는 명시한다.</p>
+<blockquote>
+<p>"The database treats a character value with a length of zero as null." — Oracle SQL Language Reference, Nulls</p>
+</blockquote>
+<p>PostgreSQL은 <code>''</code>를 <strong>길이 0인 문자열</strong>로 저장한다. 그래서 세 가지가 한꺼번에 어긋난다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- (1) NOT NULL 컬럼: Oracle에서 통과하던 ''가 PG에서는 그대로 들어간다</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> legacy_codes (code varchar(<span class="t-num">20</span>) <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>, label varchar(<span class="t-num">50</span>));
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> legacy_codes <span class="t-kw">VALUES</span> (<span class="t-st">''</span>, <span class="t-st">'empty'</span>);   <span class="t-cm">-- 성공</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) FILTER (<span class="t-kw">WHERE</span> code = <span class="t-st">''</span>) <span class="t-kw">AS</span> empty_rows, <span class="t-kw">count</span>(*) FILTER (<span class="t-kw">WHERE</span> code <span class="t-kw">IS</span> <span class="t-kw">NULL</span>) <span class="t-kw">AS</span> null_rows
+<span class="t-kw">FROM</span> legacy_codes;
+<span class="t-cm">--  empty_rows | null_rows</span>
+<span class="t-cm">--           1 |         0</span>
+
+<span class="t-cm">-- (2) 반대 방향: NULL은 막힌다 (DMS가 옮기면 여기서 태스크가 멈춘다)</span>
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> legacy_codes <span class="t-kw">VALUES</span> (<span class="t-kw">NULL</span>, <span class="t-st">'null'</span>);
+<span class="t-cm">-- ERROR: null value in column "code" violates not-null constraint</span>
+
+<span class="t-cm">-- (3) 유니크 인덱스: ''가 중복으로 취급된다 (Oracle에서는 둘 다 NULL이라 중복 아님)</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> legacy_uniq (code varchar(<span class="t-num">20</span>), UNIQUE (code));
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> legacy_uniq <span class="t-kw">VALUES</span> (<span class="t-st">''</span>), (<span class="t-st">''</span>);
+<span class="t-cm">-- ERROR: duplicate key value violates unique constraint "legacy_uniq_code_key"</span></code></pre></div>
+<p>가장 위험한 건 (3)이다. Oracle에서 "값이 없으면 빈 문자열"로 설계된 레거시 컬럼에 <code>''</code>가 여러 건 있으면, 이관 중 유니크 인덱스에서 충돌한다.</p>
+<p>대응 순서:</p>
+<ol>
+<li>이관 전에 <strong><code>''</code> 를 가진 컬럼을 전수 조사</strong>한다(아래 SQL).</li>
+<li>의미를 정한다: "없음"이면 <code>NULL</code>로 바꾸고, 진짜 빈 값이면 유니크 대상에서 빼거나 부분 유니크 인덱스(<code>WHERE code &lt;&gt; ''</code>)로 바꾼다.</li>
+<li>애플리케이션에서 <code>WHERE col = ''</code>로 조회하던 코드를 <code>col IS NULL OR col = ''</code>로 고친다. 안 고치면 조회가 0건이 된다.</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle: 빈 문자열이 'NULL'로 저장돼 있으므로, 반대로 "길이 0인 값"은 존재하지 않는다.</span>
+<span class="t-cm">-- 그래서 Oracle 쪽에서는 'CHAR' 컬럼의 공백 패딩과 'NULL 허용 여부'를 본다.</span>
+<span class="t-kw">SELECT</span> table_name, column_name, data_type, nullable
+<span class="t-kw">FROM</span>   user_tab_columns
+<span class="t-kw">WHERE</span>  data_type <span class="t-kw">IN</span> (<span class="t-st">'VARCHAR2'</span>,<span class="t-st">'CHAR'</span>,<span class="t-st">'NVARCHAR2'</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> table_name, column_name;
+
+<span class="t-cm">-- PostgreSQL 이관 후: ''가 실제로 들어왔는지</span>
+<span class="t-kw">SELECT</span> schemaname, relname, attname
+<span class="t-kw">FROM</span>   pg_stats
+<span class="t-kw">WHERE</span>  most_common_vals::text = <span class="t-st">'{""}'</span>;</code></pre></div>
+<h3 id="3-4-연결-연산자-의-null--체크섬이-조용히-행을-버린다">3-4. 연결 연산자 <code>||</code>의 NULL — 체크섬이 조용히 행을 버린다</h3>
+<p>이건 이관 자체보다 <strong>검증</strong>에서 사람을 잡는 함정이다. Oracle의 <code>||</code>는 NULL을 무시하고 다른 쪽 값을 돌려준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle</span>
+<span class="t-kw">SELECT</span> <span class="t-st">'A'</span> || <span class="t-kw">NULL</span> <span class="t-kw">FROM</span> dual;   <span class="t-cm">-- 'A'</span></code></pre></div>
+<p>PostgreSQL의 <code>||</code>는 NULL이 하나라도 있으면 NULL이다. 그래서 "컬럼을 다 이어 붙여 해시"하는 검증 쿼리를 Oracle 습관대로 쓰면, <strong>NULL이 있는 행이 전부 계산에서 빠진다.</strong> 실측(메모 컬럼 5%가 NULL인 50만 행):</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle식으로 쓴 체크섬 (PG에서는 틀린다)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> total,
+       <span class="t-kw">count</span>(order_id::text || cust_id::text || status || amount::text || created_at::text || memo) <span class="t-kw">AS</span> survived,
+       <span class="t-kw">count</span>(*) - <span class="t-kw">count</span>(order_id::text || cust_id::text || status || amount::text || created_at::text || memo) <span class="t-kw">AS</span> swallowed
+<span class="t-kw">FROM</span> orders_mig;
+<span class="t-cm">--  total  | survived | swallowed</span>
+<span class="t-cm">--  500000 |   475000 |     25000</span>
+
+<span class="t-cm">-- coalesce로 감싼 뒤</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> total,
+       <span class="t-kw">count</span>(order_id::text || cust_id::text || status || amount::text
+             || <span class="t-kw">to_char</span>(created_at,<span class="t-st">'YYYYMMDDHH24MISS'</span>) || <span class="t-kw">coalesce</span>(memo,<span class="t-st">''</span>)) <span class="t-kw">AS</span> survived
+<span class="t-kw">FROM</span> orders_mig;
+<span class="t-cm">--  total  | survived</span>
+<span class="t-cm">--  500000 |   500000</span></code></pre></div>
+<p><strong>50만 건 중 2만 5천 건이 검증에서 사라졌는데, 두 쿼리 모두 "성공"으로 끝난다.</strong> 검증 쿼리는 NULL이 하나도 안 섞이게 <code>coalesce</code>로 감싸고, <code>count(*)</code>와 반드시 같이 찍어야 한다.</p>
+<h3 id="3-5-nls_date_format에-기대는-코드">3-5. <code>NLS_DATE_FORMAT</code>에 기대는 코드</h3>
+<p>Oracle에서 <code>TO_DATE('2026-12-11')</code>은 세션 <code>NLS_DATE_FORMAT</code>에 의존한다. 개발 DB는 <code>YYYY-MM-DD</code>, 운영은 <code>RR/MM/DD</code>인 경우가 실제로 있다. PostgreSQL에는 세션 기본 포맷이 없어서 <code>to_date('2026-12-11')</code>은 <strong>에러</strong>다(모호하기 때문).</p>
+<ul>
+<li>이관 대상 코드에서 <strong>포맷을 생략한 <code>TO_DATE</code>/<code>TO_CHAR</code>를 전수 치환</strong>한다: <code>to_date(x,'YYYY-MM-DD')</code>, <code>to_char(d,'YYYYMMDDHH24MISS')</code>.</li>
+<li><code>DATE</code> 타입에 시각을 넣고 <code>TRUNC()</code>로 자르던 코드는 <code>date_trunc('day', ...)</code>로 바꾼다. <code>TRUNC(date)</code>와 <code>date_trunc</code>는 타임존 동작이 다르다.</li>
+</ul>
+<h3 id="3-6-대소문자와-식별자-63바이트">3-6. 대소문자와 식별자 63바이트</h3>
+<p>Oracle은 따옴표 없는 식별자를 <strong>대문자로 저장</strong>한다. PostgreSQL은 <strong>소문자로 접어 저장</strong>한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> "ORDERS_UPPER" (id int);
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> ORDERS_UPPER;      <span class="t-cm">-- ERROR: relation "orders_upper" does not exist</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> "ORDERS_UPPER";    <span class="t-cm">-- OK</span></code></pre></div>
+<p>DMS 테이블 매핑에 <code>convert-lowercase</code> 변환 규칙을 걸어 소스의 대문자 이름을 소문자로 내리는 게 표준 절차다. MySQL 대상이면 <code>lower_case_table_names</code> 설정까지 맞춰야 한다(플랫폼별 기본값이 다르고, 데이터 디렉터리 초기화 후에는 못 바꾼다).</p>
+<p>그리고 <strong>이름 길이</strong>다. PostgreSQL 식별자는 63바이트에서 잘린다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle에서 30자(또는 128자) 이름을 쓰던 인덱스가 PG에서 잘리면</span>
+<span class="t-cm">-- 서로 다른 두 인덱스가 같은 이름이 되어 "이미 존재" 에러가 난다</span>
+<span class="t-kw">SELECT</span> index_name, length(index_name)
+<span class="t-kw">FROM</span>   user_indexes
+<span class="t-kw">WHERE</span>  length(index_name) &gt; <span class="t-num">63</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> length(index_name) <span class="t-kw">DESC</span>;</code></pre></div>
+<p>잘린 이름 두 개가 충돌하면 SCT는 조용히 뒤에 접미사를 붙인다. 그러면 애플리케이션 힌트(<code>/*+ INDEX(...) */</code>)와 운영 문서가 전부 어긋난다. <strong>이관 전에 이름 매핑표를 만든다.</strong></p>
+<h3 id="3-7-그-밖에-문서로-확인한-것들">3-7. 그 밖에 문서로 확인한 것들</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>동작</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CHAR(n)</code> 공백 패딩</td>
+<td>양쪽 다 패딩하지만 비교 규칙이 다르다</td>
+<td>비교 컬럼은 <code>varchar</code> + <code>rtrim</code> 명시</td>
+</tr>
+<tr>
+<td><code>VARCHAR2(10 BYTE)</code></td>
+<td>PG의 <code>varchar(10)</code>은 <strong>문자 수</strong></td>
+<td>한글 컬럼은 바이트 기준으로 길이 재계산. 안 하면 적재 시 잘림</td>
+</tr>
+<tr>
+<td>NULL 문자(U+0000)</td>
+<td>DMS가 <strong>공백(0x20)으로 바꿔</strong> 넣는다(PostgreSQL 제약)</td>
+<td>원본에 U+0000이 있으면 이관 후 값이 달라진다. 사전 탐지</td>
+</tr>
+<tr>
+<td><code>LONG</code>, <code>LONG RAW</code></td>
+<td>deprecated, LOB로 변환</td>
+<td>2GB 제한·인라인 저장 차이 확인</td>
+</tr>
+<tr>
+<td>BOOLEAN 부재</td>
+<td>Oracle은 <code>CHAR(1)</code>/<code>NUMBER(1)</code>로 흉내</td>
+<td>PG <code>boolean</code>으로 바꾸면 앱의 <code>'Y'/'N'</code> 비교가 전부 깨진다. 의도적으로 <code>char(1)</code> 유지</td>
+</tr>
+<tr>
+<td>빈 문자열 PK</td>
+<td>Oracle은 NULL이라 PK 불가</td>
+<td>PG에서는 <code>''</code>가 PK가 될 수 있다. 데이터 의미 확인</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="4-dms-cdc-아키텍처">4. DMS CDC 아키텍처</h2>
+<h3 id="4-1-전체-그림">4-1. 전체 그림</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">[Oracle 19c 운영]                         [Aurora PostgreSQL / RDS]
+  ARCHIVELOG ── redo ──┐                     │
+  보조 로깅(필수)       │                     │
+                       ▼                     │
+              ┌──────────────────┐           │
+              │ DMS Replication  │  Full Load│ (COPY, 테이블 단위 병렬)
+              │ Instance         │──────────▶│
+              │  Source: LogMiner│           │
+              │  or Binary Reader│  CDC      │ (트랜잭션 단위 apply)
+              └──────────────────┘──────────▶│
+                       │                     │
+             CDCLatencySource                 │
+             CDCLatencyTarget ────────────────┘</code></pre></div>
+<p>구성요소는 네 개다: 소스 엔드포인트, 대상 엔드포인트, <strong>복제 인스턴스</strong>, 태스크(테이블 매핑 + 태스크 설정). 이관 설계에서 결정해야 하는 것도 네 개다.</p>
+<ol>
+<li><strong>redo를 어떻게 읽을 것인가</strong> — LogMiner(기본) vs Binary Reader(<code>useLogMinerReader=N;useBfile=Y;</code>)</li>
+<li><strong>무엇을 보조 로깅할 것인가</strong></li>
+<li><strong>풀로드와 CDC를 어떻게 나눌 것인가</strong></li>
+<li><strong>무엇으로 "같다"고 증명할 것인가</strong></li>
+</ol>
+<h3 id="4-2-소스-준비--여기서-90가-갈린다">4-2. 소스 준비 — 여기서 90%가 갈린다</h3>
+<p>DMS Oracle 소스의 전제조건은 문서에 명확하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) ARCHIVELOG 모드</span>
+<span class="t-kw">SELECT</span> log_mode <span class="t-kw">FROM</span> v$database;              <span class="t-cm">-- ARCHIVELOG 여야 한다</span>
+
+<span class="t-cm">-- 2) 데이터베이스 레벨 보조 로깅</span>
+<span class="t-kw">SELECT</span> supplemental_log_data_min <span class="t-kw">FROM</span> v$database;   <span class="t-cm">-- YES 또는 IMPLICIT</span>
+<span class="t-kw">ALTER</span> DATABASE <span class="t-kw">ADD</span> SUPPLEMENTAL LOG DATA;
+
+<span class="t-cm">-- 3) 테이블 레벨 (PK가 있는 경우)</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> app.orders <span class="t-kw">ADD</span> SUPPLEMENTAL LOG DATA (<span class="t-kw">PRIMARY</span> <span class="t-kw">KEY</span>) COLUMNS;
+
+<span class="t-cm">-- 4) PK도 유니크 인덱스도 없는 테이블 (있으면 반드시)</span>
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> app.audit_log <span class="t-kw">ADD</span> SUPPLEMENTAL LOG DATA (<span class="t-kw">ALL</span>) COLUMNS;</code></pre></div>
+<p>주의할 점 세 가지.</p>
+<ul>
+<li><strong><code>addSupplementalLogging</code> 기본값을 믿지 말 것.</strong> DMS 문서에는 "기본으로 PK 보조 로깅을 자동 추가한다"는 서술과 "기본은 꺼짐"이라는 서술이 버전별로 공존한다. 어느 쪽이든 <strong>컷오버 전에 <code>DBA_LOG_GROUPS</code>로 실제 로그 그룹을 직접 확인</strong>하는 게 답이다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">  <span class="t-kw">SELECT</span> owner, table_name, log_group_name, log_group_type
+  <span class="t-kw">FROM</span>   dba_log_groups
+  <span class="t-kw">WHERE</span>  owner = <span class="t-st">'APP'</span>
+  <span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> table_name;</code></pre></div>
+<ul>
+<li><strong>자동 추가를 켜려면 <code>ALTER ANY TABLE</code> 권한이 필요하다.</strong> 없으면 DMS가 태스크 시작 단계에서 에러를 낸다. DBA에게 요청할 목록: <code>SELECT ANY TRANSACTION</code>, <code>ALTER ANY TABLE</code>(보조 로깅), <code>EXECUTE ON DBMS_LOGMNR</code>, 관련 <code>V$</code> 뷰 조회.</li>
+<li><strong>PK 없는 테이블은 <code>ALL COLUMNS</code> 보조 로깅이 필요하고, 그만큼 redo가 커져 CDC 지연이 늘어난다.</strong> 이관 전에 PK를 붙일 수 있으면 붙이는 게 낫다. 못 붙이면 그 테이블만 별도 태스크로 분리한다.</li>
+</ul>
+<p>DMS는 <strong>premigration assessment(PMA)</strong> 로 ARCHIVELOG·아카이브 보존·권한·보조 로깅(부분)을 자동 점검한다. 태스크 만들기 전에 이걸 먼저 돌리는 습관이 좋다.</p>
+<h3 id="4-3-태스크-설정--기본값에서-바꿔야-하는-것">4-3. 태스크 설정 — 기본값에서 바꿔야 하는 것</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">{
+  "FullLoadSettings": {
+    "TargetTablePrepMode": "TRUNCATE_BEFORE_LOAD",
+    "StopTaskCachedChangesNotApplied": true,
+    "MaxFullLoadSubTasks": 8
+  },
+  "TargetMetadata": {
+    "SupportLobs": true,
+    "FullLobMode": false,
+    "LimitedSizeLobMode": true,
+    "LobMaxSize": 32,
+    "BatchApplyEnabled": false
+  },
+  "ValidationSettings": {
+    "EnableValidation": true,
+    "ValidationMode": "ROW_LEVEL",
+    "ValidationPartialLobSize": 32
+  },
+  "Logging": { "LogComponents": [{ "Id": "TARGET_APPLY", "Severity": "LOGGER_SEVERITY_DEFAULT" }] }
+}</code></pre></div>
+<p>설정마다 이유가 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>StopTaskCachedChangesNotApplied: true</code></td>
+<td>풀로드가 끝나면 <strong>CDC 적용 전에 태스크를 멈춘다.</strong> 이 틈에 2차 인덱스·FK·트리거를 만든다. 안 멈추면 인덱스 없는 테이블에 CDC가 붙어 매 변경이 풀스캔이 된다</td>
+</tr>
+<tr>
+<td><code>TargetTablePrepMode</code></td>
+<td>스키마를 SCT로 미리 만들었으면 <code>TRUNCATE_BEFORE_LOAD</code> 또는 <code>DO_NOTHING</code>. <code>DROP_AND_CREATE</code>는 SCT가 만든 제약·기본값을 날린다</td>
+</tr>
+<tr>
+<td><code>LimitedSizeLobMode</code> + <code>LobMaxSize</code></td>
+<td>기본이 제한 LOB 모드다. <strong>한도를 넘는 LOB는 잘리고 경고만 남는다.</strong> 사전에 최대 LOB 길이를 재야 한다</td>
+</tr>
+<tr>
+<td><code>ValidationPartialLobSize</code></td>
+<td>제한 LOB 모드로 검증할 때는 <code>LobMaxSize</code>와 <strong>같은 값</strong>으로 맞춰야 한다</td>
+</tr>
+<tr>
+<td><code>BatchApplyEnabled: false</code></td>
+<td>기본은 트랜잭션 단위 apply. 배치가 필요하면 켜되, <strong>PK/UK 없는 테이블은 insert만 배치되고 update/delete는 한 건씩</strong> 돈다</td>
+</tr>
+</tbody>
+</table></div>
+<p>PostgreSQL 대상에서 풀로드 중에 꼭 해야 하는 것:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- FK는 트리거로 구현된다. DMS는 테이블을 하나씩 적재하므로 FK가 켜져 있으면 실패한다.</span>
+<span class="t-kw">SET</span> session_replication_role = replica;   <span class="t-cm">-- 세션 레벨. RDS/Aurora는 파라미터 그룹으로도 제어</span></code></pre></div>
+<p>실측으로 확인한 동작:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> session_replication_role = replica;
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> child_t <span class="t-kw">VALUES</span> (<span class="t-num">1</span>, <span class="t-num">999</span>);        <span class="t-cm">-- 부모 없는 행, 통과</span>
+<span class="t-kw">SET</span> session_replication_role = origin;
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> child_t <span class="t-kw">VALUES</span> (<span class="t-num">2</span>, <span class="t-num">999</span>);        <span class="t-cm">-- ERROR: violates foreign key constraint</span></code></pre></div>
+<h3 id="4-4-lob-잘렸는지-아무도-모른다가-기본값">4-4. LOB: "잘렸는지 아무도 모른다"가 기본값</h3>
+<p>DMS의 LOB 처리는 세 모드다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>모드</th>
+<th>동작</th>
+<th>대가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Limited(기본)</td>
+<td><code>LobMaxSize</code>(기본 32KB)까지 인라인, 초과분은 <strong>잘림 + 경고</strong></td>
+<td>빠르다. 대신 <strong>데이터 손실이 조용히</strong> 일어난다</td>
+</tr>
+<tr>
+<td>Full</td>
+<td>조각 단위로 전부</td>
+<td>매우 느리고, <strong>CDC에는 PK/UK 필수</strong></td>
+</tr>
+<tr>
+<td>Inline</td>
+<td>작은 LOB은 인라인, 큰 것만 조회</td>
+<td>대부분 작을 때 최적</td>
+</tr>
+</tbody>
+</table></div>
+<p>그리고 LOB가 있는 테이블은 <strong>CDC 중 PK 또는 유니크 인덱스가 반드시 필요</strong>하다. DMS가 LOB 값을 소스에서 다시 조회해야 하기 때문이다. 대상 LOB 컬럼은 2단계 쓰기(값 제외 insert → update) 때문에 <strong>일시적으로 nullable이어야</strong> 한다.</p>
+<p>사전 점검:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle: LOB 최대 길이 (Limited 모드 한도 결정)</span>
+<span class="t-kw">SELECT</span> table_name, column_name, data_type
+<span class="t-kw">FROM</span>   user_tab_columns
+<span class="t-kw">WHERE</span>  data_type <span class="t-kw">IN</span> (<span class="t-st">'CLOB'</span>,<span class="t-st">'BLOB'</span>,<span class="t-st">'NCLOB'</span>,<span class="t-st">'LONG'</span>);
+
+<span class="t-kw">SELECT</span> <span class="t-kw">MAX</span>(DBMS_LOB.GETLENGTH(doc)) <span class="t-kw">FROM</span> app.documents;</code></pre></div>
+<h3 id="4-5-dms-검증validation의-한계">4-5. DMS 검증(Validation)의 한계</h3>
+<p>DMS 데이터 검증은 강력하지만, <strong>"검증됨"이 "정합"의 증명은 아니다.</strong></p>
+<ul>
+<li><strong>PK 또는 유니크 인덱스가 없으면 검증 자체를 못 한다.</strong> 테이블 상태가 <code>No primary key</code>로 남는다.</li>
+<li>Oracle 키가 <code>NOVALIDATE</code>로 만들어졌으면 키로 인정하지 않는다.</li>
+<li><strong>PostgreSQL 대상 PK 컬럼의 collation이 <code>C</code>가 아니면 정렬 순서가 달라 검증이 실패</strong>한다(Oracle은 바이너리 정렬).</li>
+<li>실패·정지 레코드가 <strong>10,000건을 넘으면 검증을 중단</strong>한다.</li>
+<li>검증 쿼리가 300초(<code>ValidationQueryWaitTimeout</code> 기본) 넘게 응답 없으면 그 테이블은 <code>Table error</code>로 끝난다.</li>
+<li>검증은 <strong>행 값 비교</strong>다. <code>''</code>→NULL, <code>float8</code> 반올림 같은 <em>의미</em> 변화는 "같다"고 판정될 수도, 다르다고 판정될 수도 있다. 그래서 아래 6장의 자체 대조가 필요하다.</li>
+<li>불일치는 대상의 <code>awsdms_validation_failures_v1</code> 테이블에 남는다. Oracle/MSSQL 소스 → PostgreSQL/Aurora PG 대상이면 <strong>Data resync</strong>로 자동 재동기화가 가능하다.</li>
+</ul>
+<h3 id="4-6-ddl은-동결한다">4-6. DDL은 동결한다</h3>
+<p>DMS는 일부 DDL을 복제한다(create/drop/rename table, add/drop/rename column, truncate 등). 하지만 이기종 이관에서 이걸 신뢰하면 안 된다.</p>
+<ul>
+<li>DMS는 <code>ALTER TABLE ... ADD column ... DEFAULT</code>의 <strong>기본값을 복제하지 않고 NULL로 넣는다.</strong></li>
+<li>연속된 DDL(DDL→DML→DDL)은 로그 파싱을 깨뜨려 데이터 유실로 이어진다.</li>
+<li>DDL이 대상에 적용되지 않으면 그 테이블은 복제에서 <strong>정지(suspend)</strong> 되고, 이후 변경이 조용히 안 들어간다.</li>
+</ul>
+<p>그래서 컷오버 2주 전부터 <strong>소스에 DDL 금지 공지 + 배포 캘린더 잠금</strong>을 건다. 이건 기술이 아니라 운영 절차이고, 이걸 못 지키는 조직은 무중단 이관을 하면 안 된다.</p>
+<hr />
+<h2 id="5-컷오버-전-체크리스트">5. 컷오버 전 체크리스트</h2>
+<p>이관 D-14에 이 표를 다 채우지 못하면 컷오버 날짜를 옮긴다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>항목</th>
+<th>확인 방법</th>
+<th>실패 시</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>ARCHIVELOG + 아카이브 보존</td>
+<td><code>v$database</code>, <code>v$archived_log</code></td>
+<td>CDC 시작 불가</td>
+</tr>
+<tr>
+<td>2</td>
+<td>DB/테이블 보조 로깅</td>
+<td><code>dba_log_groups</code></td>
+<td>update/delete 유실</td>
+</tr>
+<tr>
+<td>3</td>
+<td>PK·UK 없는 테이블 목록</td>
+<td>아래 SQL</td>
+<td>검증 불가, CDC 지연</td>
+</tr>
+<tr>
+<td>4</td>
+<td>LOB 최대 길이 vs <code>LobMaxSize</code></td>
+<td><code>DBMS_LOB.GETLENGTH</code></td>
+<td>조용한 잘림</td>
+</tr>
+<tr>
+<td>5</td>
+<td>시퀀스·IDENTITY 목록과 현재값</td>
+<td><code>user_sequences</code></td>
+<td>컷오버 직후 PK 충돌</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2차 인덱스·FK·트리거 생성 순서</td>
+<td>런북</td>
+<td>CDC가 풀스캔</td>
+</tr>
+<tr>
+<td>7</td>
+<td>GRANT·롤·DBLINK·시노님</td>
+<td><code>dba_sys_privs</code> 등</td>
+<td>앱 권한 오류</td>
+</tr>
+<tr>
+<td>8</td>
+<td>스케줄러 잡·크론</td>
+<td><code>dba_scheduler_jobs</code></td>
+<td>배치 미실행</td>
+</tr>
+<tr>
+<td>9</td>
+<td>식별자 63바이트 초과 목록</td>
+<td><code>length(index_name) &gt; 63</code></td>
+<td>이름 충돌</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>''</code>·U+0000·BOOL 흉내 컬럼</td>
+<td>3장 SQL</td>
+<td>제약 위반·값 변형</td>
+</tr>
+<tr>
+<td>11</td>
+<td>통계 갱신</td>
+<td>대상에서 <code>ANALYZE</code></td>
+<td>첫 쿼리 느림</td>
+</tr>
+<tr>
+<td>12</td>
+<td>애플리케이션 커넥션 문자열·드라이버</td>
+<td>앱팀</td>
+<td>전환 후 재연결 실패</td>
+</tr>
+</tbody>
+</table></div>
+<p>PK 없는 테이블 찾기:</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> t.owner, t.table_name, t.num_rows
+<span class="t-kw">FROM</span>   dba_tables t
+<span class="t-kw">WHERE</span>  t.owner = <span class="t-st">'APP'</span>
+<span class="t-kw">AND</span>    <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> (<span class="t-kw">SELECT</span> <span class="t-num">1</span> <span class="t-kw">FROM</span> dba_constraints c
+                   <span class="t-kw">WHERE</span>  c.owner = t.owner <span class="t-kw">AND</span> c.table_name = t.table_name
+                   <span class="t-kw">AND</span>    c.constraint_type <span class="t-kw">IN</span> (<span class="t-st">'P'</span>,<span class="t-st">'U'</span>))
+<span class="t-kw">AND</span>    <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> (<span class="t-kw">SELECT</span> <span class="t-num">1</span> <span class="t-kw">FROM</span> dba_indexes i
+                   <span class="t-kw">WHERE</span>  i.table_owner = t.owner <span class="t-kw">AND</span> i.table_name = t.table_name
+                   <span class="t-kw">AND</span>    i.uniqueness = <span class="t-st">'UNIQUE'</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> t.num_rows <span class="t-kw">DESC</span>;</code></pre></div>
+<p>시퀀스 현재값 덤프(컷오버 때 대상에 적용할 값):</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> sequence_owner, sequence_name, last_number, increment_by, cache_size
+<span class="t-kw">FROM</span>   dba_sequences
+<span class="t-kw">WHERE</span>  sequence_owner = <span class="t-st">'APP'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> sequence_name;</code></pre></div>
+<hr />
+<h2 id="6-정합성-검증-3단으로-나눠서-양쪽에서-같은-기준으로">6. 정합성 검증: 3단으로 나눠서, 양쪽에서 같은 기준으로</h2>
+<p>여기가 이 글의 핵심이다. "무중단"을 주장하려면 <strong>컷오버 직전에 RPO 0을 증명</strong>해야 한다. 전체 테이블을 한 번에 해시하면 느리고 메모리를 터뜨린다. 3단으로 쪼갠다.</p>
+<h3 id="6-1-실측-세-가지-방식의-비용-postgresql-162-50만-행-54mb">6-1. 실측: 세 가지 방식의 비용 (PostgreSQL 16.2, 50만 행 54MB)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>쿼리</th>
+<th>시간</th>
+<th>메모리</th>
+<th>잡는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1단 건수·합계</td>
+<td><code>count(*)</code>, <code>sum(amount)</code></td>
+<td><strong>29ms</strong></td>
+<td>-</td>
+<td>대량 유실, 잘린 적재</td>
+</tr>
+<tr>
+<td>2단 전체 해시</td>
+<td><code>md5(string_agg(... ORDER BY pk))</code></td>
+<td><strong>541ms</strong></td>
+<td><strong>테이블 전체 정렬</strong>(12M 행이면 GB 단위)</td>
+<td>모든 차이</td>
+</tr>
+<tr>
+<td>2단 버킷 해시</td>
+<td>64버킷 <code>sum(hashtextextended(...))</code></td>
+<td><strong>464ms</strong></td>
+<td>HashAgg 801kB <strong>고정</strong></td>
+<td>모든 차이 + 위치</td>
+</tr>
+<tr>
+<td>3단 최근 변경</td>
+<td><code>WHERE updated_at &gt; watermark</code></td>
+<td><strong>28ms</strong>(4.5만 행)</td>
+<td>-</td>
+<td>CDC 구간 유실</td>
+</tr>
+</tbody>
+</table></div>
+<p>전체 해시는 50만 행에서는 쓸 만하지만, 1,200만 행이면 <code>string_agg</code>가 정렬용 메모리를 GB 단위로 잡고 디스크로 흘러넘친다. 반면 <strong>버킷 해시는 버킷 수만큼만 메모리를 쓴다.</strong> 테이블이 10배가 되어도 메모리는 그대로다.</p>
+<p>그래서 표준 절차는 이렇게 된다.</p>
+<ol>
+<li><strong>1단(29ms)</strong>: 테이블마다 건수·숫자 합계·키 min/max. 여기서 어긋나면 2단은 의미 없다.</li>
+<li><strong>2단(464ms)</strong>: 64버킷 해시로 "어느 구간이 다른지" 좁힌다.</li>
+<li><strong>3단</strong>: 다른 버킷만 행 단위로 <code>EXCEPT</code>/<code>MINUS</code> 해서 실제 행을 뽑는다.</li>
+</ol>
+<p>실측으로 확인한 2→3단 동작: 50만 행 사본에서 <strong>한 행만</strong> 금액과 메모를 바꿔 놓고 돌렸다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 2단: 불일치 버킷 찾기</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> mismatched_buckets, <span class="t-kw">min</span>(b) <span class="t-kw">AS</span> first_bucket
+<span class="t-kw">FROM</span> (
+  <span class="t-kw">SELECT</span> a.b, a.h <span class="t-kw">AS</span> src, c.h <span class="t-kw">AS</span> tgt
+  <span class="t-kw">FROM</span> (<span class="t-kw">SELECT</span> order_id % <span class="t-num">64</span> b, <span class="t-kw">sum</span>(hashtextextended(order_id::text||cust_id::text||status||<span class="t-st">'|'</span>||
+                 <span class="t-kw">to_char</span>(amount,<span class="t-st">'FM999999999999990.00'</span>)||<span class="t-st">'|'</span>||
+                 <span class="t-kw">to_char</span>(created_at,<span class="t-st">'YYYYMMDDHH24MISS'</span>)||<span class="t-st">'|'</span>||<span class="t-kw">coalesce</span>(memo,<span class="t-st">''</span>),<span class="t-num">0</span>)) h
+        <span class="t-kw">FROM</span> orders_mig <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>) a
+  <span class="t-kw">JOIN</span> (<span class="t-kw">SELECT</span> order_id % <span class="t-num">64</span> b, <span class="t-kw">sum</span>(hashtextextended(order_id::text||cust_id::text||status||<span class="t-st">'|'</span>||
+                 <span class="t-kw">to_char</span>(amount,<span class="t-st">'FM999999999999990.00'</span>)||<span class="t-st">'|'</span>||
+                 <span class="t-kw">to_char</span>(created_at,<span class="t-st">'YYYYMMDDHH24MISS'</span>)||<span class="t-st">'|'</span>||<span class="t-kw">coalesce</span>(memo,<span class="t-st">''</span>),<span class="t-num">0</span>)) h
+        <span class="t-kw">FROM</span> orders_copy <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>) c <span class="t-kw">USING</span> (b)
+  <span class="t-kw">WHERE</span> a.h &lt;&gt; c.h) d;
+<span class="t-cm">--  mismatched_buckets | first_bucket</span>
+<span class="t-cm">--                   1 |            1        (815ms)</span>
+
+<span class="t-cm">-- 3단: 그 버킷만 행 단위로</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">count</span>(*) <span class="t-kw">FROM</span> (
+  <span class="t-kw">SELECT</span> order_id::text||<span class="t-st">'|'</span>||<span class="t-kw">to_char</span>(amount,<span class="t-st">'FM999999999999990.00'</span>)||<span class="t-st">'|'</span>||<span class="t-kw">coalesce</span>(memo,<span class="t-st">''</span>) <span class="t-kw">AS</span> t
+  <span class="t-kw">FROM</span> orders_mig <span class="t-kw">WHERE</span> order_id % <span class="t-num">64</span> = <span class="t-num">1</span>
+  EXCEPT
+  <span class="t-kw">SELECT</span> order_id::text||<span class="t-st">'|'</span>||<span class="t-kw">to_char</span>(amount,<span class="t-st">'FM999999999999990.00'</span>)||<span class="t-st">'|'</span>||<span class="t-kw">coalesce</span>(memo,<span class="t-st">''</span>) <span class="t-kw">AS</span> t
+  <span class="t-kw">FROM</span> orders_copy <span class="t-kw">WHERE</span> order_id % <span class="t-num">64</span> = <span class="t-num">1</span>) x;
+<span class="t-cm">-- 1        (250ms)</span></code></pre></div>
+<p>64버킷 중 정확히 1개가 다르다고 나오고, 그 안에서 1행이 나온다. <strong>"어딘가 다르다"가 아니라 "123457번 행의 amount와 memo가 다르다"까지 3초 안에 좁힌다.</strong></p>
+<h3 id="6-2-교차-엔진-대조-양쪽에서-같은-함수를-쓸-수는-없다">6-2. 교차 엔진 대조: 양쪽에서 같은 함수를 쓸 수는 없다</h3>
+<p>여기서 대부분의 런북이 무너진다. PostgreSQL에는 <code>hashtextextended</code>가 있고 Oracle에는 없다. Oracle의 <code>ORA_HASH</code>는 PG에 없다. <strong>양쪽 해시 함수가 다르면 결과를 비교할 수 없다.</strong></p>
+<p>해결은 <strong>표준 MD5로 통일</strong>하는 것이다. Oracle 12c+ <code>STANDARD_HASH(x,'MD5')</code>와 PostgreSQL <code>md5(x)</code>는 <strong>입력 바이트가 같으면 결과가 같다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle: 정규화 문자열 → MD5 → 앞 15자리(60비트)를 숫자로 → 버킷 합계</span>
+<span class="t-kw">SELECT</span> MOD(order_id, <span class="t-num">64</span>) <span class="t-kw">AS</span> bucket,
+       <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> cnt,
+       <span class="t-kw">SUM</span>(amount) <span class="t-kw">AS</span> amt,
+       <span class="t-kw">SUM</span>(TO_NUMBER(SUBSTR(RAWTOHEX(STANDARD_HASH(
+             order_id || <span class="t-st">'|'</span> || cust_id || <span class="t-st">'|'</span> || status || <span class="t-st">'|'</span> ||
+             <span class="t-kw">TO_CHAR</span>(amount,  <span class="t-st">'FM999999999999990.00'</span>) || <span class="t-st">'|'</span> ||
+             <span class="t-kw">TO_CHAR</span>(created_at, <span class="t-st">'YYYYMMDDHH24MISS'</span>) || <span class="t-st">'|'</span> ||
+             NVL(memo, <span class="t-st">' '</span>), <span class="t-st">'MD5'</span>)), <span class="t-num">1</span>, <span class="t-num">15</span>), <span class="t-st">'XXXXXXXXXXXXXXXX'</span>)) <span class="t-kw">AS</span> digest
+<span class="t-kw">FROM</span>   app.orders
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> MOD(order_id, <span class="t-num">64</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> <span class="t-num">1</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 같은 정규화 문자열 → md5 → 앞 15자리(60비트)를 bigint로 → 버킷 합계</span>
+<span class="t-kw">SELECT</span> order_id % <span class="t-num">64</span> <span class="t-kw">AS</span> bucket,
+       <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> cnt,
+       <span class="t-kw">sum</span>(amount) <span class="t-kw">AS</span> amt,
+       <span class="t-kw">sum</span>((<span class="t-st">'x'</span> || substr(md5(
+             order_id::text || <span class="t-st">'|'</span> || cust_id::text || <span class="t-st">'|'</span> || status || <span class="t-st">'|'</span> ||
+             <span class="t-kw">to_char</span>(amount, <span class="t-st">'FM999999999999990.00'</span>) || <span class="t-st">'|'</span> ||
+             <span class="t-kw">to_char</span>(created_at, <span class="t-st">'YYYYMMDDHH24MISS'</span>) || <span class="t-st">'|'</span> ||
+             <span class="t-kw">coalesce</span>(memo, <span class="t-st">' '</span>)), <span class="t-num">1</span>, <span class="t-num">15</span>))::bit(<span class="t-num">60</span>)::bigint) <span class="t-kw">AS</span> digest
+<span class="t-kw">FROM</span>   orders
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> <span class="t-num">1</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> <span class="t-num">1</span>;</code></pre></div>
+<p>정규화 규칙을 지켜야 결과가 맞는다.</p>
+<ol>
+<li><strong>NULL을 같은 문자로</strong> — Oracle <code>NVL(memo,' ')</code>, PG <code>coalesce(memo,' ')</code>. <code>''</code>를 쓰면 Oracle에서는 NULL이 되고 PG에서는 빈 문자열이 되어 또 갈린다.</li>
+<li><strong>숫자는 같은 포맷 모델로</strong> — <code>TO_CHAR(x,'FM999999999999990.00')</code>. 끝자리를 <code>9</code>가 아니라 <strong><code>0</code></strong> 으로 둬야 0이 <code>0.00</code>으로 나온다. <code>9</code>로 두면 PG는 <code>.00</code>을 돌려준다(실측).</li>
+<li><strong>날짜는 24시간 포맷으로</strong> — <code>'YYYYMMDDHH24MISS'</code>. 시간대가 다르면 <code>TIMESTAMP WITH TIME ZONE</code>은 반드시 <code>AT TIME ZONE 'UTC'</code>로 고정.</li>
+<li><strong>정렬은 PK로만, 양쪽이 같은 순서</strong> — 문자열 정렬(COLLATE)에 기대면 안 된다. DMS 검증도 PG 대상 PK collation이 <code>C</code>가 아니면 실패한다.</li>
+<li><strong>바이트가 같아야 한다</strong> — Oracle DB 캐릭터셋이 <code>AL32UTF8</code>이면 <code>STANDARD_HASH</code>가 UTF-8 바이트를 해시하므로 PG <code>md5</code>와 일치한다. <code>KO16MSWIN949</code>이면 <strong>일치하지 않는다.</strong> 그 경우 한글 컬럼은 해시 대상에서 빼고 길이·건수로만 대조한다.</li>
+<li><strong>60비트로 자르는 이유</strong> — MD5 16바이트를 64비트 정수로 캐스팅하면 PG에서 부호 있는 음수가 나온다(실측: <code>-8070080442485551184</code>). 앞 15자리(60비트)로 자르면 Oracle <code>TO_NUMBER(...,'XXXX...')</code>로도 안전하게 숫자가 된다.</li>
+</ol>
+<p>비용은 정직하게 말하면 <strong><code>hashtextextended</code>보다 약 4배 느리다</strong>(50만 행 1.6초 vs 0.46초). 교차 엔진 대조에 쓸 최종 확인은 MD5로, 반복 튜닝용 내부 비교는 엔진 전용 함수로 쓰는 게 현실적이다.</p>
+<h3 id="6-3-컷오버-직전직후에-실제로-찍는-순서">6-3. 컷오버 직전/직후에 실제로 찍는 순서</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">T-30m  [1] 애플리케이션 쓰기 차단 (소스 읽기 전용 전환 또는 라우터에서 write 차단)
+T-25m  [2] DMS CDCLatencyTarget == 0 이 될 때까지 대기 (CloudWatch)
+T-24m  [3] DMS ValidationState 확인 + awsdms_validation_failures_v1 조회
+T-20m  [4] 1단 대조: 테이블별 count/sum/min/max  (양쪽 동시 실행)
+T-15m  [5] 2단 대조: 64버킷 MD5 digest
+T-10m  [6] 3단 대조: 불일치 버킷만 EXCEPT/MINUS → 0건 확인
+T-8m   [7] 시퀀스 setval 점프 (소스의 last_number + 여유)
+T-6m   [8] 2차 인덱스·FK·트리거 활성화, ANALYZE
+T-4m   [9] 스모크 테스트 (핵심 5개 경로, 읽기/쓰기)
+T-0    [10] 커넥션 문자열 전환 → 쓰기 허용
+T+5m   [11] 판정: 계속 / 롤백 (§7)</code></pre></div>
+<p>시퀀스는 반드시 <strong>여유를 두고 점프</strong>한다. DMS는 CDC 중 시퀀스 값을 복제하지 않는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL: 적재된 최대값 + 여유(동시 쓰기 대비)로 점프</span>
+<span class="t-kw">SELECT</span> setval(<span class="t-st">'orders_order_id_seq'</span>, (<span class="t-kw">SELECT</span> <span class="t-kw">max</span>(order_id) <span class="t-kw">FROM</span> orders) + <span class="t-num">100000</span>);</code></pre></div>
+<p>실측으로 확인한 사고 방식(1,000건 풀로드 후):</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> <span class="t-kw">max</span>(ticket_id), (<span class="t-kw">SELECT</span> last_value <span class="t-kw">FROM</span> tickets2_ticket_id_seq),
+       (<span class="t-kw">SELECT</span> is_called <span class="t-kw">FROM</span> tickets2_ticket_id_seq) <span class="t-kw">FROM</span> tickets2;
+<span class="t-cm">--  max  | last_value | is_called</span>
+<span class="t-cm">--  1000 |          1 | f</span>
+
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> tickets2 (title) <span class="t-kw">VALUES</span> (<span class="t-st">'first after cutover'</span>);
+<span class="t-cm">-- ERROR: duplicate key value violates unique constraint "tickets2_pkey"</span>
+<span class="t-cm">-- DETAIL: Key (ticket_id)=(1) already exists.</span></code></pre></div>
+<p><code>setval(seq, max)</code>은 <code>is_called=true</code>로 세워져 다음 값이 <code>max+1</code>이 된다. 그런데 <strong>소스가 아직 쓰고 있었다면 그 max도 이미 낡았다.</strong> 컷오버 창이 길수록 여유 폭을 키운다(수만~수십만). 시퀀스 번호가 띄엄띄엄해도 대부분의 업무에는 영향이 없다. <strong>연속성이 꼭 필요한 업무(회계 전표번호 등)만 별도 설계</strong>한다.</p>
+<hr />
+<h2 id="7-런북과-5분-롤백">7. 런북과 5분 롤백</h2>
+<h3 id="7-1-무중단의-정의를-먼저-합의한다">7-1. "무중단"의 정의를 먼저 합의한다</h3>
+<p>같은 말을 다르게 이해하면 프로젝트가 끝나고 싸운다. 문서에 이렇게 적고 시작한다.</p>
+<ul>
+<li><strong>RTO 5분</strong>: 쓰기 차단부터 서비스 정상까지 5분</li>
+<li><strong>RPO 0</strong>: 컷오버 시점 이전 커밋은 100% 대상에 존재</li>
+<li><strong>허용 데이터 차이</strong>: 없음(업무 규칙상 <code>''</code>→NULL 같은 명시적 변환은 제외하고 목록화)</li>
+<li><strong>롤백 판정 기준</strong>: 아래 3개 중 하나라도 5분 내 충족 안 되면 즉시 롤백</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>판정 지표</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>핵심 경로 에러율</td>
+<td>5분간 1% 초과</td>
+</tr>
+<tr>
+<td>p95 응답시간</td>
+<td>이관 전 대비 3배 초과</td>
+</tr>
+<tr>
+<td>쓰기 실패</td>
+<td>PK 충돌·제약 위반 1건 이상</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="7-2-5분-롤백이-가능한-이유--소스를-죽이지-않았기-때문">7-2. 5분 롤백이 가능한 이유 — 소스를 죽이지 않았기 때문</h3>
+<p>롤백이 5분인 건 마법이 아니라 <strong>컷오버 후에도 Oracle을 읽기 전용으로 살려 두기</strong> 때문이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">T+0:00  이상 감지
+T+0:30  커넥션 문자열을 Oracle로 되돌림 (DNS TTL 30초 이하 / 라우터 규칙 / 앱 재시작 없이)
+T+1:30  Oracle 쓰기 재허용 (ALTER DATABASE READ WRITE 또는 라우터 write 해제)
+T+2:00  대상(Aurora)에만 들어간 쓰기 목록 추출
+T+4:00  그 행들을 Oracle에 MERGE로 재적용 (또는 업무적으로 폐기 승인)
+T+5:00  롤백 완료 선언, 원인 분석 착수</code></pre></div>
+<p>핵심은 <strong>T+0~T+2 사이에 대상에만 쓰인 행</strong>이다. 이걸 세지 못하면 롤백이 아니라 데이터 분실이다. 대비책 3개:</p>
+<ol>
+<li><strong>애플리케이션 타임스탬프 컬럼을 이용</strong>한다(<code>updated_at &gt;= cutover_ts</code>). 이관 전에 모든 대상 테이블에 이 컬럼이 있는지 확인해 둔다.</li>
+<li>없으면 <strong>역방향 DMS 태스크(PostgreSQL → Oracle)</strong> 를 T+0에 미리 띄워 둔다. 이기종 역방향도 태스크로 구성 가능하다. 단, 역방향은 대상 스키마가 Oracle 문법으로 살아 있어야 하고, 컷오버 창 동안만 돌린다.</li>
+<li>둘 다 안 되면 <strong>쓰기 차단을 T+0까지 유지</strong>하고, 서비스는 읽기 전용으로 5분 버틴다. 이게 가장 흔한 타협이다.</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 컷오버 후 대상에만 쓰인 행 추출 (cutover_ts 이전 데이터는 Oracle에 이미 있음)</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> updated_at &gt;= timestamp <span class="t-st">'2026-12-11 02:00:00'</span>;
+
+<span class="t-cm">-- Oracle로 되돌릴 때 (행 단위 재적용)</span>
+MERGE <span class="t-kw">INTO</span> app.orders t
+<span class="t-kw">USING</span> (<span class="t-kw">SELECT</span> :order_id <span class="t-kw">AS</span> order_id, :amount <span class="t-kw">AS</span> amount, :updated_at <span class="t-kw">AS</span> updated_at <span class="t-kw">FROM</span> dual) s
+<span class="t-kw">ON</span>    (t.order_id = s.order_id)
+<span class="t-kw">WHEN</span> MATCHED <span class="t-kw">THEN</span> <span class="t-kw">UPDATE</span> <span class="t-kw">SET</span> t.amount = s.amount, t.updated_at = s.updated_at
+<span class="t-kw">WHEN</span> <span class="t-kw">NOT</span> MATCHED <span class="t-kw">THEN</span> <span class="t-kw">INSERT</span> (order_id, amount, updated_at) <span class="t-kw">VALUES</span> (s.order_id, s.amount, s.updated_at);</code></pre></div>
+<h3 id="7-3-롤백을-안-하는-선택지도-준비한다">7-3. 롤백을 안 하는 선택지도 준비한다</h3>
+<p>5분이 지나고 에러율이 1% 아래로 떨어졌으면 <strong>롤백하지 않는다.</strong> 대신 이렇게 처리한다.</p>
+<ul>
+<li>성능 문제면: 대상에서 <code>ANALYZE</code>, 누락 인덱스 생성(<code>CREATE INDEX CONCURRENTLY</code>), 파라미터 조정. 컷오버 직후 느린 건 대부분 <strong>통계와 인덱스</strong> 문제다.</li>
+<li>데이터 문제면: 해당 테이블만 DMS <code>ReloadTables</code>(<code>data-reload</code> 또는 <code>validate-only</code>)로 다시 적재한다. <strong>태스크를 멈추지 않고 최대 10개 테이블까지</strong> 재적재할 수 있다.</li>
+<li>Oracle은 <strong>최소 2주는 읽기 전용으로 유지</strong>한다. 그 사이 문제가 나오면 위 7-2 절차가 그대로 다시 쓰인다. 2주 뒤에 계정 잠금·백업·아카이브 순으로 정리한다.</li>
+</ul>
+<hr />
+<h2 id="8-자주-하는-실수-7가지">8. 자주 하는 실수 7가지</h2>
+<ol>
+<li><strong>SCT 결과를 검토 없이 그대로 적용.</strong> 자동 변환된 패키지가 컴파일은 되는데 로직이 다른 경우가 흔하다. <code>Save as SQL</code> → 리뷰 → 적용.</li>
+<li><strong>보조 로깅을 기본값에 맡김.</strong> <code>dba_log_groups</code> 확인 없이 태스크를 시작하면 update/delete가 조용히 유실된다.</li>
+<li><strong>PK 없는 테이블을 그냥 포함.</strong> 검증 불가(<code>No primary key</code>) + CDC 지연 + 배치 apply에서 update/delete가 한 건씩. 이관 전에 PK를 붙이거나 태스크를 분리.</li>
+<li><strong>Limited LOB 모드 기본값(32KB) 그대로.</strong> 잘린 값은 경고만 남고 태스크는 성공으로 끝난다.</li>
+<li><strong><code>count(*)</code>만 맞춰 보고 "정합 확인"이라고 보고.</strong> 건수가 같아도 값이 바뀐 경우(<code>''</code>→NULL, float 반올림, 0.01원 차이)는 못 잡는다.</li>
+<li><strong>컷오버 창에 DDL·배치·통계 수집을 같이 돌림.</strong> 창이 길어지고, 롤백 판정이 흐려진다.</li>
+<li><strong>컷오버 후 Oracle을 바로 내림.</strong> 5분 롤백이 불가능해진다. 2주 유지가 롤백 비용을 가장 싸게 만든다.</li>
+</ol>
+<hr />
+<h2 id="9-정리">9. 정리</h2>
+<ul>
+<li>무중단 이관의 본질은 <strong>"옮기는 기술"이 아니라 "같다는 것을 증명하는 기술"</strong> 이다. DMS는 80%를 해 주고, 나머지 20%가 컷오버를 죽인다.</li>
+<li>그 20%는 대부분 <strong>이관 전에 목록으로 만들 수 있는 것</strong>이다: PK 없는 테이블, LOB 길이, 시퀀스, <code>''</code>, 63바이트 이름, <code>NUMBER</code> 정밀도, NLS 의존 코드.</li>
+<li>검증은 <strong>1단 건수·합계(29ms) → 2단 버킷 해시(464ms) → 3단 행 단위 diff</strong> 로 나눈다. 전체 해시 한 방은 큰 테이블에서 메모리로 터진다.</li>
+<li>교차 엔진 대조는 <strong>정규화 문자열 + MD5 60비트</strong>로 통일한다. 해시 함수가 다르면 비교 자체가 성립하지 않는다.</li>
+<li>롤백은 기술이 아니라 <strong>상태 유지</strong>다. Oracle을 2주 살려 두면 5분 롤백은 그냥 커넥션 문자열 되돌리기가 된다.</li>
+</ul>
+<h3 id="다음-노트-예고">다음 노트 예고</h3>
+<ul>
+<li>연구노트 10: <strong>Oracle → Aurora MySQL 실전 차이</strong>(<code>lower_case_table_names</code>, <code>sql_mode</code>, AUTO_INCREMENT 락 모드, <code>utf8mb4</code> 정렬)</li>
+<li>연구노트 11: <strong>이관 후 첫 2주 성능 튜닝</strong> — 통계·인덱스·파라미터, 그리고 이관 전후 실행계획 비교표</li>
+</ul>
+<hr />
+<p><em>이 글의 점검 쿼리와 런북은 실무 치트시트 시리즈(Vol.2 Oracle 심화, Vol.3 MySQL·PostgreSQL 심화)에 케이스로 묶어 두었습니다.</em></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-bind-peeking/"><span>이전 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a><a class="pn next" href="/posts/2026-12-11-pgvector-rag/"><span>다음 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·'' vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/", "keywords": "Oracle, AWS, DMS, Aurora, PostgreSQL, 무중단 배포"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>
