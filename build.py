@@ -345,8 +345,19 @@ def blockquote_linebreaks(text: str) -> str:
     return "\n".join(out)
 
 
+def numbered_linebreaks(text: str) -> str:
+    """`1) ...` `2) ...` 처럼 번호를 붙여 줄바꿈한 줄은 의도된 줄나눔이다.
+    마크다운이 한 문단으로 붙이기 전에 줄 끝에 공백 두 개를 붙인다."""
+    lines = text.split("\n")
+    for i in range(1, len(lines)):
+        if re.match(r"^\d\)\s", lines[i]) and lines[i - 1].strip() and not lines[i - 1].rstrip().endswith("  "):
+            lines[i - 1] = lines[i - 1].rstrip() + "  "
+    return "\n".join(lines)
+
+
 def markdown_to_html(text: str):
-    text, blocks = extract_fences(blockquote_linebreaks(text))
+    text, blocks = extract_fences(text)
+    text = numbered_linebreaks(blockquote_linebreaks(text))
     try:
         import markdown  # type: ignore
 
@@ -743,6 +754,7 @@ def render_post(p, prev_p, next_p):
     <div class="post-tags">{tags}</div>
   </header>
   <div class="wrap-narrow">{gallery}</div>
+  <div class="wrap-narrow">{('<details class="toc-inline"><summary>목차 열기</summary>' + toc_html + '</details>') if toc_html else ''}</div>
   <div class="post-body-wrap wrap">
     <aside class="post-side">{toc_html}</aside>
     <div class="post-body">

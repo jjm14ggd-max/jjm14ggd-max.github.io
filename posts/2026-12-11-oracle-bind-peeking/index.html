@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=6f336d22">
+<link rel="stylesheet" href="/style.css?v=72eb929b">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -50,6 +50,7 @@
     <div class="post-tags"><a class="chip" href="/tags/Oracle/">#Oracle</a><a class="chip" href="/tags/%EB%B0%94%EC%9D%B8%EB%93%9C%ED%94%BC%ED%82%B9/">#바인드피킹</a><a class="chip" href="/tags/ACS/">#ACS</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
   </header>
   <div class="wrap-narrow"><div class="gallery" aria-label="카드뉴스"><div class="gallery-head"><span class="gallery-label">카드뉴스</span><span class="gallery-hint">5장 · 눌러서 크게 보기</span></div><div class="shots"><button class="shot" type="button" data-full="/assets/2026-12-11-oracle/01.png" aria-label="카드뉴스 1 크게 보기"><img src="/assets/2026-12-11-oracle/01.png" alt="카드뉴스 1" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle/02.png" aria-label="카드뉴스 2 크게 보기"><img src="/assets/2026-12-11-oracle/02.png" alt="카드뉴스 2" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle/03.png" aria-label="카드뉴스 3 크게 보기"><img src="/assets/2026-12-11-oracle/03.png" alt="카드뉴스 3" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle/04.png" aria-label="카드뉴스 4 크게 보기"><img src="/assets/2026-12-11-oracle/04.png" alt="카드뉴스 4" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle/05.png" aria-label="카드뉴스 5 크게 보기"><img src="/assets/2026-12-11-oracle/05.png" alt="카드뉴스 5" loading="lazy" width="1080" height="1350"></button></div></div></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-문제-상황--어제까지-3분이던-배치가-41분">1. 문제 상황 — "어제까지 3분이던 배치가 41분"</a></li><li class="lvl-2"><a href="#2-원리-1--바인드-피킹-옵티마이저는-첫-손님의-값을-기억한다">2. 원리 1 — 바인드 피킹: 옵티마이저는 첫 손님의 값을 기억한다</a></li><li class="lvl-2"><a href="#3-랩에서-다시-재현해-본-것">3. 랩에서 다시 재현해 본 것</a></li><li class="lvl-2"><a href="#4-그날-밤-실제로-한-조치">4. 그날 밤 실제로 한 조치</a></li><li class="lvl-2"><a href="#5-정리--다음에-같은-냄새가-나면-이-순서로-본다">5. 정리 — 다음에 같은 냄새가 나면 이 순서로 본다</a></li><li class="lvl-2"><a href="#6-남은-질문-다음-노트-예고">6. 남은 질문 (다음 노트 예고)</a></li></ol></nav></details></div>
   <div class="post-body-wrap wrap">
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-문제-상황--어제까지-3분이던-배치가-41분">1. 문제 상황 — "어제까지 3분이던 배치가 41분"</a></li><li class="lvl-2"><a href="#2-원리-1--바인드-피킹-옵티마이저는-첫-손님의-값을-기억한다">2. 원리 1 — 바인드 피킹: 옵티마이저는 첫 손님의 값을 기억한다</a></li><li class="lvl-2"><a href="#3-랩에서-다시-재현해-본-것">3. 랩에서 다시 재현해 본 것</a></li><li class="lvl-2"><a href="#4-그날-밤-실제로-한-조치">4. 그날 밤 실제로 한 조치</a></li><li class="lvl-2"><a href="#5-정리--다음에-같은-냄새가-나면-이-순서로-본다">5. 정리 — 다음에 같은 냄새가 나면 이 순서로 본다</a></li><li class="lvl-2"><a href="#6-남은-질문-다음-노트-예고">6. 남은 질문 (다음 노트 예고)</a></li></ol></nav></aside>
     <div class="post-body">
@@ -232,8 +233,8 @@ SQL&gt; <span class="t-cm">-- 바인드 선택도 구간별로 만들어진 자�
 <p><code>v$sql_cs_selectivity</code>는 "어느 선택도 구간을 어떤 자식 커서가 담당하는가"를 보여준다. 자식 커서가 3~5개까지 늘어나는 것은 정상 동작이다. 수십 개가 되면 파싱 부하와 <code>V$SQL</code> 메모리가 늘고, 관리도 어려워진다.</p>
 <h3 id="25-acs가-만능이-아닌-이유">2.5 ACS가 만능이 아닌 이유</h3>
 <p>ACS를 만능으로 기대하면 또 사고가 난다. 실무에서 ACS가 잘 동작하지 않는 경우는 세 가지다.</p>
-<p>1) <strong>통계가 틀리면 판단 근거도 틀린다.</strong> ACS는 "예상과 실제가 다르다"는 사실만 본다. 카디널리티 추정 자체가 엉망이면, 엉망인 추정을 기준으로 계획을 고른다.
-2) <strong>바인드가 리터럴로 들어오면 ACS 이전에 하드파싱이 터진다.</strong> 동적 SQL이나 <code>cursor_sharing = FORCE</code>가 대표적이다. 리터럴마다 커서가 생기니 피킹이 매번 일어나고, 라이브러리 캐시가 밀려난다.
+<p>1) <strong>통계가 틀리면 판단 근거도 틀린다.</strong> ACS는 "예상과 실제가 다르다"는 사실만 본다. 카디널리티 추정 자체가 엉망이면, 엉망인 추정을 기준으로 계획을 고른다.<br />
+2) <strong>바인드가 리터럴로 들어오면 ACS 이전에 하드파싱이 터진다.</strong> 동적 SQL이나 <code>cursor_sharing = FORCE</code>가 대표적이다. 리터럴마다 커서가 생기니 피킹이 매번 일어나고, 라이브러리 캐시가 밀려난다.<br />
 3) <strong>파티션 프루닝이 바인드 값에 의존하는 경우.</strong> 실행 시점에 프루닝이 안 되면 ACS와 무관하게 전체 파티션을 읽는다.</p>
 <p>그리고 가장 중요한 한계. <strong>ACS는 "다른 계획"을 줄 뿐 "좋은 계획"을 주지 않는다.</strong> 계획이 여러 개 생겼는데 그중 하나가 여전히 나쁘면, 나쁜 계획도 계속 쓰인다.</p>
 <hr />
@@ -457,8 +458,8 @@ SQL&gt; EXEC DBMS_SPM.ALTER_SQL_PLAN_BASELINE(
        attribute_value=&gt; <span class="t-st">'YES'</span>);</code></pre></div>
 <p>복원 후 배치는 11분으로 돌아왔다. 41분이 아니라 11분인 이유는, 그 사이 데이터가 늘고 인덱스 통계가 조금 달라진 탓이다. 어쨌든 정상 범위였다.</p>
 <p>재발 방지는 세 가지를 했다.</p>
-<p>1) <strong>핫 테이블 통계 잠금 + 갱신 시점 통제.</strong> 새벽 배치 도중에 통계가 바뀌는 것이 근본 원인이었다.
-2) <strong>정상 계획 SPM 고정.</strong> 통계·패치·업그레이드로 계획이 흔들려도 승인된 계획만 쓴다.
+<p>1) <strong>핫 테이블 통계 잠금 + 갱신 시점 통제.</strong> 새벽 배치 도중에 통계가 바뀌는 것이 근본 원인이었다.<br />
+2) <strong>정상 계획 SPM 고정.</strong> 통계·패치·업그레이드로 계획이 흔들려도 승인된 계획만 쓴다.<br />
 3) <strong>배치 SQL의 바인드 분리.</strong> 상태 코드는 리터럴로, 날짜만 바인드로.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SQL&gt; EXEC DBMS_STATS.LOCK_TABLE_STATS(<span class="t-st">'SALES'</span>,<span class="t-st">'ORDERS'</span>);
 

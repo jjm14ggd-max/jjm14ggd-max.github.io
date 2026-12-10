@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=6f336d22">
+<link rel="stylesheet" href="/style.css?v=72eb929b">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -50,6 +50,7 @@
     <div class="post-tags"><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/MySQL/">#MySQL</a><a class="chip" href="/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/">#데이터 모델링</a><a class="chip" href="/tags/%EC%8B%A4%EC%8A%B5%C2%B7%EA%B0%95%EC%9D%98/">#실습·강의</a></div>
   </header>
   <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-요구사항-다섯-개를-먼저-적었다">1. 요구사항 다섯 개를 먼저 적었다</a></li><li class="lvl-2"><a href="#2-재현성-난수를-해시로-바꾼다">2. 재현성: 난수를 '해시'로 바꾼다</a></li><li class="lvl-2"><a href="#3-편향은-일부러-넣는다">3. 편향은 '일부러' 넣는다</a></li><li class="lvl-2"><a href="#4-스키마는-개선-전-상태로-시작한다">4. 스키마는 '개선 전' 상태로 시작한다</a></li><li class="lvl-2"><a href="#5-스크립트가-스스로-채점하게-만든다">5. 스크립트가 스스로 채점하게 만든다</a></li><li class="lvl-2"><a href="#6-실측-390배는-어떻게-나왔나">6. 실측: 390배는 어떻게 나왔나</a></li><li class="lvl-2"><a href="#7-데드락은-말로-설명할-수-없다">7. 데드락은 '말로' 설명할 수 없다</a></li><li class="lvl-2"><a href="#8-검증한-것과-아직-못-한-것">8. 검증한 것과, 아직 못 한 것</a></li><li class="lvl-2"><a href="#9-만들면서-배운-것">9. 만들면서 배운 것</a></li><li class="lvl-2"><a href="#10-다음에-붙일-것">10. 다음에 붙일 것</a></li></ol></nav></details></div>
   <div class="post-body-wrap wrap">
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-요구사항-다섯-개를-먼저-적었다">1. 요구사항 다섯 개를 먼저 적었다</a></li><li class="lvl-2"><a href="#2-재현성-난수를-해시로-바꾼다">2. 재현성: 난수를 '해시'로 바꾼다</a></li><li class="lvl-2"><a href="#3-편향은-일부러-넣는다">3. 편향은 '일부러' 넣는다</a></li><li class="lvl-2"><a href="#4-스키마는-개선-전-상태로-시작한다">4. 스키마는 '개선 전' 상태로 시작한다</a></li><li class="lvl-2"><a href="#5-스크립트가-스스로-채점하게-만든다">5. 스크립트가 스스로 채점하게 만든다</a></li><li class="lvl-2"><a href="#6-실측-390배는-어떻게-나왔나">6. 실측: 390배는 어떻게 나왔나</a></li><li class="lvl-2"><a href="#7-데드락은-말로-설명할-수-없다">7. 데드락은 '말로' 설명할 수 없다</a></li><li class="lvl-2"><a href="#8-검증한-것과-아직-못-한-것">8. 검증한 것과, 아직 못 한 것</a></li><li class="lvl-2"><a href="#9-만들면서-배운-것">9. 만들면서 배운 것</a></li><li class="lvl-2"><a href="#10-다음에-붙일-것">10. 다음에 붙일 것</a></li></ol></nav></aside>
     <div class="post-body">

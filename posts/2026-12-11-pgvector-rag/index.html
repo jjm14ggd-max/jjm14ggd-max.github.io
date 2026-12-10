@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=6f336d22">
+<link rel="stylesheet" href="/style.css?v=72eb929b">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -50,6 +50,7 @@
     <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/pgvector/">#pgvector</a><a class="chip" href="/tags/RAG/">#RAG</a><a class="chip" href="/tags/Text-to-SQL/">#Text-to-SQL</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a></div>
   </header>
   <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</a></li><li class="lvl-2"><a href="#2-용량부터-손으로-계산했다">2. 용량부터 손으로 계산했다</a></li><li class="lvl-2"><a href="#3-ivfflat인가-hnsw인가--파라미터는-측정으로만">3. IVFFlat인가 HNSW인가 — 파라미터는 측정으로만</a></li><li class="lvl-2"><a href="#4-필터를-붙이는-순간-recall이-무너진다">4. 필터를 붙이는 순간 Recall이 무너진다</a></li><li class="lvl-2"><a href="#5-키워드-검색은-bm25가-아니라-fts부터">5. 키워드 검색은 BM25가 아니라 FTS부터</a></li><li class="lvl-2"><a href="#6-적재삭제-동기화--rag에서-가장-사고가-나는-지점">6. 적재·삭제 동기화 — RAG에서 가장 사고가 나는 지점</a></li><li class="lvl-2"><a href="#7-text-to-sql-가드레일--프롬프트가-아니라-권한">7. Text-to-SQL 가드레일 — 프롬프트가 아니라 권한</a></li><li class="lvl-2"><a href="#8-ai에게-무엇을-넘기고-무엇을-빼는가">8. AI에게 무엇을 넘기고 무엇을 빼는가</a></li><li class="lvl-2"><a href="#9-배포-전-체크리스트">9. 배포 전 체크리스트</a></li><li class="lvl-2"><a href="#10-정리--벡터는-결국-데이터다">10. 정리 — 벡터는 결국 데이터다</a></li></ol></nav></details></div>
   <div class="post-body-wrap wrap">
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</a></li><li class="lvl-2"><a href="#2-용량부터-손으로-계산했다">2. 용량부터 손으로 계산했다</a></li><li class="lvl-2"><a href="#3-ivfflat인가-hnsw인가--파라미터는-측정으로만">3. IVFFlat인가 HNSW인가 — 파라미터는 측정으로만</a></li><li class="lvl-2"><a href="#4-필터를-붙이는-순간-recall이-무너진다">4. 필터를 붙이는 순간 Recall이 무너진다</a></li><li class="lvl-2"><a href="#5-키워드-검색은-bm25가-아니라-fts부터">5. 키워드 검색은 BM25가 아니라 FTS부터</a></li><li class="lvl-2"><a href="#6-적재삭제-동기화--rag에서-가장-사고가-나는-지점">6. 적재·삭제 동기화 — RAG에서 가장 사고가 나는 지점</a></li><li class="lvl-2"><a href="#7-text-to-sql-가드레일--프롬프트가-아니라-권한">7. Text-to-SQL 가드레일 — 프롬프트가 아니라 권한</a></li><li class="lvl-2"><a href="#8-ai에게-무엇을-넘기고-무엇을-빼는가">8. AI에게 무엇을 넘기고 무엇을 빼는가</a></li><li class="lvl-2"><a href="#9-배포-전-체크리스트">9. 배포 전 체크리스트</a></li><li class="lvl-2"><a href="#10-정리--벡터는-결국-데이터다">10. 정리 — 벡터는 결국 데이터다</a></li></ol></nav></aside>
     <div class="post-body">
