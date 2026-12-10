@@ -1080,7 +1080,7 @@ def render_portfolio(posts):
     <p class="lede">
       Oracle·PostgreSQL·MySQL 을 운영하며 겪은 문제를 그대로 두지 않고, 다시 만들어 재고 기록합니다.
       문서에 적힌 RTO 대신 내 환경의 RTO 를 재고, AI 가 제안한 인덱스를 계획과 실측으로 검증합니다.
-      아래 세 프로젝트는 코드·원자료·재현 절차가 모두 공개 저장소에 있습니다.
+      아래 {len(PF_PROJECTS)}개 프로젝트는 코드·원자료·재현 절차가 모두 공개 저장소에 있습니다.
     </p>
     <ul class="pf-metrics">{metrics}</ul>
     <p class="pf-hero-links">
