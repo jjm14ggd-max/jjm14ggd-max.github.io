@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계 — 미니데이터</title>
+<meta name="description" content="AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계 — 미니데이터">
+<meta property="og:description" content="AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-awr-ora01555/">
+<meta property="og:site_name" content="미니데이터">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-oracle-awr/01.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=4af0b053">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 11 · Oracle 심화</p>
+    <h1>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>30분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/Oracle/">#Oracle</a><a class="chip" href="/tags/AWR/">#AWR</a><a class="chip" href="/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">#장애대응</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"><div class="gallery" aria-label="카드뉴스"><div class="gallery-head"><span class="gallery-label">카드뉴스</span><span class="gallery-hint">5장 · 눌러서 크게 보기</span></div><div class="shots"><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-awr/01.png" aria-label="카드뉴스 1 크게 보기"><img src="/assets/2026-12-11-oracle-awr/01.png" alt="카드뉴스 1" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-awr/02.png" aria-label="카드뉴스 2 크게 보기"><img src="/assets/2026-12-11-oracle-awr/02.png" alt="카드뉴스 2" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-awr/03.png" aria-label="카드뉴스 3 크게 보기"><img src="/assets/2026-12-11-oracle-awr/03.png" alt="카드뉴스 3" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-awr/04.png" aria-label="카드뉴스 4 크게 보기"><img src="/assets/2026-12-11-oracle-awr/04.png" alt="카드뉴스 4" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-oracle-awr/05.png" aria-label="카드뉴스 5 크게 보기"><img src="/assets/2026-12-11-oracle-awr/05.png" alt="카드뉴스 5" loading="lazy" width="1080" height="1350"></button></div></div></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-새벽-3시-5분-리포트가-죽었다">1. 새벽 3시 5분, 리포트가 죽었다</a></li><li class="lvl-2"><a href="#2-먼저-db-time을-읽는다--이벤트보다-위에-있는-숫자">2. 먼저 DB Time을 읽는다 — 이벤트보다 위에 있는 숫자</a></li><li class="lvl-2"><a href="#3-top-5-대기-이벤트-해부--원인별-진단-sql">3. Top 5 대기 이벤트 해부 — 원인별 진단 SQL</a></li><li class="lvl-2"><a href="#4-ora-01555--undo는-왜-사라지는가">4. ORA-01555 — Undo는 왜 사라지는가</a></li><li class="lvl-2"><a href="#5-undo_retention-vs-retention-guarantee--트레이드오프">5. UNDO_RETENTION vs RETENTION GUARANTEE — 트레이드오프</a></li><li class="lvl-2"><a href="#6-vundostat로-undo-크기-계산하기">6. V$UNDOSTAT로 Undo 크기 계산하기</a></li><li class="lvl-2"><a href="#7-배치-쿼리-리팩토링-체크리스트">7. 배치 쿼리 리팩토링 체크리스트</a></li><li class="lvl-2"><a href="#8-그날-밤-조치와-다음-달">8. 그날 밤 조치와 다음 달</a></li><li class="lvl-2"><a href="#9-정리--다음에-같은-냄새가-나면-이-순서로-본다">9. 정리 — 다음에 같은 냄새가 나면 이 순서로 본다</a></li><li class="lvl-2"><a href="#10-남은-질문-다음-노트-예고">10. 남은 질문 (다음 노트 예고)</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-새벽-3시-5분-리포트가-죽었다">1. 새벽 3시 5분, 리포트가 죽었다</a></li><li class="lvl-2"><a href="#2-먼저-db-time을-읽는다--이벤트보다-위에-있는-숫자">2. 먼저 DB Time을 읽는다 — 이벤트보다 위에 있는 숫자</a></li><li class="lvl-2"><a href="#3-top-5-대기-이벤트-해부--원인별-진단-sql">3. Top 5 대기 이벤트 해부 — 원인별 진단 SQL</a></li><li class="lvl-2"><a href="#4-ora-01555--undo는-왜-사라지는가">4. ORA-01555 — Undo는 왜 사라지는가</a></li><li class="lvl-2"><a href="#5-undo_retention-vs-retention-guarantee--트레이드오프">5. UNDO_RETENTION vs RETENTION GUARANTEE — 트레이드오프</a></li><li class="lvl-2"><a href="#6-vundostat로-undo-크기-계산하기">6. V$UNDOSTAT로 Undo 크기 계산하기</a></li><li class="lvl-2"><a href="#7-배치-쿼리-리팩토링-체크리스트">7. 배치 쿼리 리팩토링 체크리스트</a></li><li class="lvl-2"><a href="#8-그날-밤-조치와-다음-달">8. 그날 밤 조치와 다음 달</a></li><li class="lvl-2"><a href="#9-정리--다음에-같은-냄새가-나면-이-순서로-본다">9. 정리 — 다음에 같은 냄새가 나면 이 순서로 본다</a></li><li class="lvl-2"><a href="#10-남은-질문-다음-노트-예고">10. 남은 질문 (다음 노트 예고)</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 11 · Oracle 19c AWR/ASH · Undo와 Consistent Read</strong><br />
+환경: Oracle Database 19c (19.21), Linux x86-64, 16 core / SGA 96GB, 단일 인스턴스<br />
+대상: <code>settle.txn_hist</code> 1억 2,000만 건(340GB), <code>settle.txn_item</code> 4억 건<br />
+읽은 것: Oracle Database Reference(<code>V$UNDOSTAT</code>, <code>V$ACTIVE_SESSION_HISTORY</code>, <code>V$SESSION</code>), Database Administrator's Guide 16장(Managing Undo), Performance Tuning Guide(DB Time·Wait Event)<br />
+결론부터: 그날의 <code>ORA-01555</code>는 <strong>Undo가 모자라서 난 게 아니라, 조회가 Undo 보존 시간보다 오래 걸려서</strong> 났다. 대기 이벤트 Top 5는 원인이 아니라 그 사실을 알려주는 지문이었다.</p>
+</blockquote>
+<hr />
+<h2 id="1-새벽-3시-5분-리포트가-죽었다">1. 새벽 3시 5분, 리포트가 죽었다</h2>
+<p>월 마감일 새벽. 02:00에 정산 보정 배치가 시작되고, 02:10에 월간 리포트가 따라 붙었다. 리포트는 1년치 거래 1,200만 건과 품목 4억 건을 조인해 정산 대사용 CSV를 만드는 작업이다. 평소 40분이면 끝난다.</p>
+<p>03:05, 배치 알림이 울렸다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">ORA-01555: snapshot too old: rollback segment number 7 with name "_SYSSMU7_1234567890$" too small
+ORA-06512: at "SETTLE.PKG_MONTHLY_RPT", line 412</code></pre></div>
+<p>리포트는 55분을 돌다가 죽었다. 보정 배치는 02:52에 막 끝나 있었다. 평시 45분짜리 배치가 그날은 52분 걸렸고, 그사이 정산 API 세션들이 같은 행에서 줄을 서 있었다. 새벽이라 서비스 트래픽은 낮았고, 서버 CPU 사용률은 60% 남짓이었다. "바쁘지 않은데 왜?"가 그날의 출발점이었다.</p>
+<p>먼저 그 시간대 AWR을 열었다. 스냅샷은 02:00과 03:00, 두 개.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Elapsed        59.98 (mins)
+DB Time     1,440.6 (mins)
+DB CPU        620.3 (mins)   43.1%</code></pre></div>
+<p>DB Time이 1,440분이다. 60분짜리 구간에서 24시간 분량의 DB 작업이 있었다는 뜻이고, 평균 Active Session(AAS)은 24다. 코어가 16개니까 <strong>평균적으로 코어의 1.5배가 일을 기다리고 있었다</strong>. 서버 CPU 사용률 60%와 모순처럼 보이지만 모순이 아니다. 일하는 시간보다 <strong>기다리는 시간</strong>이 더 많았다는 뜻이기 때문이다.</p>
+<p>Top 5 대기 이벤트는 이랬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Event</th>
+<th>Wait Class</th>
+<th>Waits</th>
+<th>Time (s)</th>
+<th>%DB Time</th>
+<th>Avg (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>log file sync</code></td>
+<td>Commit</td>
+<td>1,080,000</td>
+<td>15,120</td>
+<td>17.5</td>
+<td>14.0</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>db file sequential read</code></td>
+<td>User I/O</td>
+<td>3,841,200</td>
+<td>10,800</td>
+<td>12.5</td>
+<td>2.8</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>enq: TX - row lock contention</code></td>
+<td>Application</td>
+<td>1,860</td>
+<td>7,560</td>
+<td>8.7</td>
+<td>4,064.5</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>latch: cache buffers chains</code></td>
+<td>Concurrency</td>
+<td>2,140,000</td>
+<td>3,960</td>
+<td>4.6</td>
+<td>1.9</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>direct path read</code></td>
+<td>User I/O</td>
+<td>96,400</td>
+<td>2,880</td>
+<td>3.3</td>
+<td>29.9</td>
+</tr>
+</tbody>
+</table></div>
+<p>다섯 개를 더하면 DB Time의 46.6%. 나머지 43.1%가 DB CPU, 나머지 약 10%가 잡다한 대기다. 이 표를 처음 봤을 때 "다섯 개나 되네"라고 생각했다. 그런데 실제로 원인은 <strong>하나도 이 목록에 없었다</strong>. 목록은 증상이고, 원인은 4장에 나온다. 이 글은 그 사이를 어떻게 건너갔는지의 기록이다.</p>
+<blockquote>
+<p>AWR·ASH는 Diagnostics Pack 라이선스 대상이다. 라이선스가 없는 환경이라면 같은 값을 <code>V$SYSTEM_EVENT</code>, <code>V$SESSION</code>, <code>V$ACTIVE_SESSION_HISTORY</code>에서 실시간으로 볼 수 있다. 아래 SQL은 실시간 뷰를 기본으로 쓰고, 과거 구간이 필요할 때만 <code>DBA_HIST_*</code>를 병기했다.</p>
+</blockquote>
+<hr />
+<h2 id="2-먼저-db-time을-읽는다--이벤트보다-위에-있는-숫자">2. 먼저 DB Time을 읽는다 — 이벤트보다 위에 있는 숫자</h2>
+<p>대기 이벤트 표부터 보는 습관은 위험하다. 다섯 줄 중 어느 것이 중요한지는 <strong>그 표 위의 세 숫자</strong>가 정한다.</p>
+<h3 id="21-db-time--cpu-time--wait-time의-관계">2.1 DB Time · CPU Time · Wait Time의 관계</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">DB Time = DB CPU + non-idle wait time (foreground 세션 기준)
+AAS     = DB Time / 구간 경과 시간</code></pre></div>
+<ul>
+<li><strong>DB Time</strong>은 "사용자가 기다린 시간"이 아니라 <strong>"DB가 전경 세션의 호출을 처리하느라 쓴 총시간"</strong> 이다. 여러 세션이 동시에 일하면 경과 시간보다 커진다.</li>
+<li><strong>DB CPU</strong>는 그중 실제로 CPU를 쓴 시간. AWR의 Time Model에서 <code>DB CPU</code> 항목이다.</li>
+<li><strong>Wait Time</strong>은 전경 세션이 non-idle 이벤트를 기다린 시간. Idle 대기(<code>SQL*Net message from client</code> 같은 것)는 DB Time에 들어가지 않는다.</li>
+<li><strong>AAS</strong>는 이 셋을 한 줄로 요약하는 값이다. 코어 수와 비교해야 의미가 생긴다.</li>
+</ul>
+<p>한 구간의 값을 SQL로 직접 계산하면 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 최근 1시간: DB Time, DB CPU, AAS, CPU 비중</span>
+<span class="t-kw">WITH</span> snap <span class="t-kw">AS</span> (
+  <span class="t-kw">SELECT</span> s.snap_id,
+         s.begin_interval_time,
+         (<span class="t-kw">CAST</span>(s.end_interval_time <span class="t-kw">AS</span> DATE) - <span class="t-kw">CAST</span>(s.begin_interval_time <span class="t-kw">AS</span> DATE)) * <span class="t-num">86400</span> <span class="t-kw">AS</span> elapsed_s
+  <span class="t-kw">FROM</span>   dba_hist_snapshot s
+  <span class="t-kw">WHERE</span>  s.dbid = (<span class="t-kw">SELECT</span> dbid <span class="t-kw">FROM</span> v$database)
+  <span class="t-kw">AND</span>    s.begin_interval_time &gt;= <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'2'</span> HOUR
+),
+tm <span class="t-kw">AS</span> (
+  <span class="t-kw">SELECT</span> m.snap_id,
+         <span class="t-kw">SUM</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> m.stat_name = <span class="t-st">'DB time'</span> <span class="t-kw">THEN</span> m.value <span class="t-kw">END</span>) <span class="t-kw">AS</span> db_time_us,
+         <span class="t-kw">SUM</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> m.stat_name = <span class="t-st">'DB CPU'</span>  <span class="t-kw">THEN</span> m.value <span class="t-kw">END</span>) <span class="t-kw">AS</span> db_cpu_us
+  <span class="t-kw">FROM</span>   dba_hist_sys_time_model m
+  <span class="t-kw">WHERE</span>  m.dbid = (<span class="t-kw">SELECT</span> dbid <span class="t-kw">FROM</span> v$database)
+  <span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> m.snap_id
+)
+<span class="t-kw">SELECT</span> <span class="t-kw">TO_CHAR</span>(s.begin_interval_time, <span class="t-st">'MM-DD HH24:MI'</span>) snap_time,
+       ROUND((tm.db_time_us - LAG(tm.db_time_us) <span class="t-kw">OVER</span> (<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> s.snap_id)) / 1e6 / s.elapsed_s, <span class="t-num">1</span>) <span class="t-kw">AS</span> aas,
+       ROUND((tm.db_cpu_us  - LAG(tm.db_cpu_us)  <span class="t-kw">OVER</span> (<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> s.snap_id)) / 1e6 / s.elapsed_s, <span class="t-num">1</span>) <span class="t-kw">AS</span> cpu_aas,
+       ROUND(<span class="t-num">100</span> * (tm.db_cpu_us - LAG(tm.db_cpu_us) <span class="t-kw">OVER</span> (<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> s.snap_id))
+                 / NULLIF(tm.db_time_us - LAG(tm.db_time_us) <span class="t-kw">OVER</span> (<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> s.snap_id), <span class="t-num">0</span>), <span class="t-num">1</span>) <span class="t-kw">AS</span> cpu_pct
+<span class="t-kw">FROM</span>   snap s
+<span class="t-kw">JOIN</span>   tm   <span class="t-kw">ON</span> tm.snap_id = s.snap_id
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> s.snap_id;</code></pre></div>
+<p><code>dba_hist_sys_time_model</code>은 누적값이라 이웃 스냅샷과의 차이를 써야 한다. 실시간으로는 <code>v$sysmetric</code>이 더 간단하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> metric_name, ROUND(value, <span class="t-num">1</span>) value
+<span class="t-kw">FROM</span>   v$sysmetric
+<span class="t-kw">WHERE</span>  metric_name <span class="t-kw">IN</span> (<span class="t-st">'Average Active Sessions'</span>, <span class="t-st">'Database CPU Time Ratio'</span>, <span class="t-st">'Database Wait Time Ratio'</span>)
+<span class="t-kw">AND</span>    group_id = <span class="t-num">2</span>;   <span class="t-cm">-- 2 = 60초 구간</span></code></pre></div>
+<h3 id="22-세-숫자를-조합해-방향을-정한다">2.2 세 숫자를 조합해 방향을 정한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>관찰</th>
+<th>해석</th>
+<th>다음에 볼 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AAS ≈ 코어 수, CPU 비중 80%↑</td>
+<td>CPU 포화. 튜닝은 SQL 논리 읽기 감소</td>
+<td>SQL 통계(Gets/Reads 상위), 실행계획</td>
+</tr>
+<tr>
+<td>AAS ≫ 코어 수, CPU 비중 30~50%</td>
+<td>대기가 지배. 병목 이벤트를 좁혀야 함</td>
+<td>Top 이벤트 → ASH로 세션·SQL·오브젝트</td>
+</tr>
+<tr>
+<td>AAS ≪ 1, DB Time &lt; 경과</td>
+<td>DB는 놀고 있음. 문제는 앱·네트워크·큐</td>
+<td>앱 로그, 커넥션 풀, <code>v$session</code> 상태</td>
+</tr>
+<tr>
+<td>DB Time ≈ 경과, 단일 세션만 활동</td>
+<td>직렬화된 단일 작업</td>
+<td>배치 병렬화·청크 분할</td>
+</tr>
+</tbody>
+</table></div>
+<p>그날은 두 번째 줄이었다. AAS 24, CPU 43%, 즉 <strong>대기 지배</strong>다. 그래서 Top 이벤트를 봐야 했고, 볼 때는 총시간만 보면 안 된다.</p>
+<h3 id="23-top-5를-읽는-순서--총시간-횟수-평균">2.3 Top 5를 읽는 순서 — 총시간, 횟수, 평균</h3>
+<p>같은 표를 세 가지로 읽으면 의미가 완전히 달라진다.</p>
+<ul>
+<li><strong>총시간(Time)</strong> 이 큰 항목 = 개선하면 가장 많이 벌 수 있는 항목. 하지만 원인이 아니라 <strong>증상의 크기</strong>다.</li>
+<li><strong>횟수(Waits)</strong> 가 큰 항목 = 자주 일어나는 일. 구조적 문제(설계·루프)일 가능성이 높다.</li>
+<li><strong>평균(Avg)</strong> 이 큰 항목 = 한 번 걸릴 때 오래 걸리는 일. 경합·락·직렬화일 가능성이 높다.</li>
+</ul>
+<p>그날 표를 이 기준으로 다시 읽으면 이렇게 갈린다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>총시간</th>
+<th>횟수</th>
+<th>평균</th>
+<th>지문이 말하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>log file sync</code></td>
+<td>1위</td>
+<td>108만 회</td>
+<td>14ms</td>
+<td>커밋이 <strong>너무 많다</strong>(건당 비용 × 108만)</td>
+</tr>
+<tr>
+<td><code>db file sequential read</code></td>
+<td>2위</td>
+<td>384만 회</td>
+<td>2.8ms</td>
+<td>건별 랜덤 읽기 = <strong>행 단위 처리</strong></td>
+</tr>
+<tr>
+<td><code>enq: TX</code></td>
+<td>3위</td>
+<td>1,860회</td>
+<td><strong>4.1초</strong></td>
+<td>특정 행에서 <strong>직렬화</strong></td>
+</tr>
+<tr>
+<td><code>latch: CBC</code></td>
+<td>4위</td>
+<td>214만 회</td>
+<td>1.9ms</td>
+<td>같은 블록을 <strong>동시에</strong> 두드림</td>
+</tr>
+<tr>
+<td><code>direct path read</code></td>
+<td>5위</td>
+<td>9.6만 회</td>
+<td>30ms</td>
+<td>큰 스캔(정상일 수도 있음)</td>
+</tr>
+</tbody>
+</table></div>
+<p>평균 4.1초짜리 락 대기 1,860건은 "가끔"이 아니라 "매일 그 시간에 반복"이었다. 그리고 여기서 중요한 사실 하나. <strong><code>ORA-01555</code>는 이 표에 없다.</strong> 에러는 대기 이벤트가 아니라 <strong>실패</strong>이기 때문이다. 대기 이벤트 표만 보고 있으면 그날의 진짜 사건을 놓친다.</p>
+<h3 id="24-instance-efficiency는-읽지-않는다">2.4 Instance Efficiency는 읽지 않는다</h3>
+<p>AWR 첫 페이지의 Buffer Cache Hit Ratio, Library Hit %, Soft Parse %는 비율이다. 비율은 분모가 커지면 좋아 보인다. 그날 Buffer Hit는 99.6%였고, 그 0.4%가 384만 번의 물리 읽기였다. 비율이 아니라 <strong>절대량과 평균</strong>을 본다. 이 항목들은 "이상하게 낮을 때 원인 후보를 지우는 용도"로만 쓴다.</p>
+<hr />
+<h2 id="3-top-5-대기-이벤트-해부--원인별-진단-sql">3. Top 5 대기 이벤트 해부 — 원인별 진단 SQL</h2>
+<p>이제 각 이벤트를 하나씩 연다. 공통 순서는 같다.</p>
+<ol>
+<li><strong>무엇을 기다리는가</strong>(이벤트 정의와 p1/p2/p3 의미)</li>
+<li><strong>누가 기다리는가</strong>(ASH: 세션·SQL·오브젝트·블로커)</li>
+<li><strong>그게 정상인가</strong>(횟수·평균·동시성으로 판정)</li>
+<li><strong>무엇을 바꿀 것인가</strong>(구조 변경 우선, 파라미터는 마지막)</li>
+</ol>
+<p>ASH는 1초에 한 번 세션 상태를 샘플링한다. 즉 <strong>표본 수 ≈ 대기 초</strong>다. 그래서 "누가"를 물을 때 AWR보다 정확하다. <code>DBA_HIST_ACTIVE_SESS_HISTORY</code>에는 기본적으로 10번 중 1번만 저장되므로, 과거 분석에서는 표본 수를 10배로 읽어야 한다.</p>
+<h3 id="31-log-file-sync--커밋이-너무-많거나-로그-디스크가-느리거나">3.1 <code>log file sync</code> — 커밋이 너무 많거나, 로그 디스크가 느리거나</h3>
+<p><strong>정의</strong>: 세션이 <code>COMMIT</code>(또는 <code>ROLLBACK</code>)을 걸고, LGWR이 해당 커밋 SCN까지 redo를 디스크에 내려놓을 때까지 기다리는 시간. p1 = redo buffer# , p3 = 플래그.</p>
+<p>핵심은 <strong>두 단계로 쪼개 보는 것</strong>이다.</p>
+<ul>
+<li>세션이 기다리는 시간 = <code>log file sync</code></li>
+<li>LGWR이 실제로 쓰는 시간 = <code>log file parallel write</code>(백그라운드 대기)</li>
+</ul>
+<p>앞은 크고 뒤는 작다면 → <strong>커밋 횟수가 문제</strong>다. 둘 다 크다면 → <strong>스토리지가 문제</strong>다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 전경 vs 백그라운드: 커밋 대기와 로그 쓰기 시간을 나란히</span>
+<span class="t-kw">SELECT</span> event,
+       total_waits,
+       ROUND(time_waited_micro / 1e6)                 <span class="t-kw">AS</span> sec,
+       ROUND(time_waited_micro / <span class="t-kw">GREATEST</span>(total_waits,<span class="t-num">1</span>) / <span class="t-num">1000</span>, <span class="t-num">2</span>) <span class="t-kw">AS</span> avg_ms
+<span class="t-kw">FROM</span>   v$system_event
+<span class="t-kw">WHERE</span>  event <span class="t-kw">IN</span> (<span class="t-st">'log file sync'</span>, <span class="t-st">'log file parallel write'</span>, <span class="t-st">'log file single write'</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> time_waited_micro <span class="t-kw">DESC</span>;
+
+<span class="t-cm">-- 2) 커밋 속도와 커밋당 redo 크기</span>
+<span class="t-kw">SELECT</span> name, value
+<span class="t-kw">FROM</span>   v$sysstat
+<span class="t-kw">WHERE</span>  name <span class="t-kw">IN</span> (<span class="t-st">'user commits'</span>, <span class="t-st">'redo synch writes'</span>, <span class="t-st">'redo size'</span>, <span class="t-st">'redo writes'</span>, <span class="t-st">'redo blocks written'</span>);
+
+<span class="t-cm">-- 3) 지금 기다리는 세션 (누가 커밋을 많이 하는가)</span>
+<span class="t-kw">SELECT</span> s.sid, s.serial#, s.username, s.program, s.machine, s.sql_id,
+       s.seconds_in_wait, s.state
+<span class="t-kw">FROM</span>   v$session s
+<span class="t-kw">WHERE</span>  s.event = <span class="t-st">'log file sync'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> s.seconds_in_wait <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">20</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p>과거 구간에서 "어느 프로그램이 커밋을 만들었나"는 ASH로 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> ash.program, ash.module,
+       <span class="t-kw">COUNT</span>(*)                                        <span class="t-kw">AS</span> samples,
+       ROUND(<span class="t-kw">COUNT</span>(*) * <span class="t-num">100</span> / <span class="t-kw">SUM</span>(<span class="t-kw">COUNT</span>(*)) <span class="t-kw">OVER</span> (), <span class="t-num">1</span>) <span class="t-kw">AS</span> pct
+<span class="t-kw">FROM</span>   v$active_session_history ash
+<span class="t-kw">WHERE</span>  ash.event = <span class="t-st">'log file sync'</span>
+<span class="t-kw">AND</span>    ash.sample_time &gt; <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'30'</span> MINUTE
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> ash.program, ash.module
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> samples <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p>그날 값: <code>log file sync</code> 108만 회 / 평균 14ms, <code>log file parallel write</code> 평균 0.8ms.</p>
+<p>계산이 바로 답을 준다. 1시간에 108만 커밋 = <strong>초당 300 커밋</strong>. 커밋 하나에 14ms면 한 세션은 초당 71건밖에 못 한다. 커밋이 몰리면 group commit으로 묶여야 하는데, 묶이는 폭보다 <strong>들어오는 커밋 수가 많은</strong> 상태였다. 즉 스토리지가 아니라 <strong>커밋 설계</strong>가 문제였다.</p>
+<p>ASH를 열어 보니 표본의 71%가 정산 API 프로세스였다. 초당 300건의 정산 요청이 <strong>요청당 1커밋</strong>으로 처리되고 있었다.</p>
+<blockquote>
+<p><code>log file sync</code> 평균이 한 자릿수 ms면 대체로 정상 범위로 본다. 다만 절대 기준은 스토리지에 따라 다르므로, <strong>자기 시스템의 평시 값</strong>을 기준선으로 잡아야 한다. <code>v$event_histogram</code>으로 분포를 보면 "대부분 1ms, 일부 200ms"처럼 꼬리가 보인다. 평균만 보면 꼬리를 놓친다.</p>
+</blockquote>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> event, wait_time_milli, wait_count
+<span class="t-kw">FROM</span>   v$event_histogram
+<span class="t-kw">WHERE</span>  event <span class="t-kw">IN</span> (<span class="t-st">'log file sync'</span>, <span class="t-st">'log file parallel write'</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> event, wait_time_milli;</code></pre></div>
+<p><strong>첫 조치(구조)</strong>: 커밋 단위를 업무 단위로 묶는다. 정산 API는 요청 1건 = 커밋 1건이 아니라, 같은 배치 구간의 요청을 모아 커밋한다. 파라미터(<code>COMMIT WRITE NOWAIT</code>, <code>log_buffer</code> 확대)는 그다음이다. <code>COMMIT WRITE IMMEDIATE NOWAIT</code>는 커밋 응답을 기다리지 않는 대신, 인스턴스 장애 시 <strong>마지막 커밋이 유실될 수 있다</strong>. 금전 정산에는 쓸 수 없다.</p>
+<h3 id="32-db-file-sequential-read--한-블록씩-읽는다는-뜻">3.2 <code>db file sequential read</code> — 한 블록씩 읽는다는 뜻</h3>
+<p><strong>정의</strong>: 단일 블록 물리 읽기. p1 = 파일 번호, p2 = 블록 번호, p3 = 블록 수(보통 1). 인덱스 range scan, rowid로 테이블 접근, undo 블록 읽기가 전부 이 이벤트다.</p>
+<p>이 이벤트 자체는 <strong>정상 동작</strong>이다. 문제는 <strong>횟수</strong>다. 384만 번을 1시간에 했다면, 무언가를 <strong>한 건씩</strong> 처리하고 있다는 뜻이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 어느 SQL이 어느 오브젝트에서 단일 블록을 읽는가</span>
+<span class="t-kw">SELECT</span> ash.sql_id,
+       (<span class="t-kw">SELECT</span> <span class="t-kw">MAX</span>(o.owner || <span class="t-st">'.'</span> || o.object_name)
+          <span class="t-kw">FROM</span> dba_objects o <span class="t-kw">WHERE</span> o.object_id = ash.current_obj#) <span class="t-kw">AS</span> object_name,
+       <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> samples
+<span class="t-kw">FROM</span>   v$active_session_history ash
+<span class="t-kw">WHERE</span>  ash.event = <span class="t-st">'db file sequential read'</span>
+<span class="t-kw">AND</span>    ash.sample_time &gt; <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'30'</span> MINUTE
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> ash.sql_id, ash.current_obj#
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> samples <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">15</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p>과거 구간은 같은 쿼리의 <code>dba_hist_active_sess_history</code>에 <code>dbid</code>, <code>instance_number</code> 조건을 붙여 쓴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 2) SQL 단위 논리 읽기 vs 물리 읽기 비율 (계획이 랜덤 읽기를 만드는지)</span>
+<span class="t-kw">SELECT</span> sql_id,
+       executions_delta                                   <span class="t-kw">AS</span> execs,
+       ROUND(buffer_gets_delta   / <span class="t-kw">GREATEST</span>(executions_delta,<span class="t-num">1</span>)) <span class="t-kw">AS</span> gets_per_exec,
+       ROUND(disk_reads_delta    / <span class="t-kw">GREATEST</span>(executions_delta,<span class="t-num">1</span>)) <span class="t-kw">AS</span> reads_per_exec,
+       ROUND(elapsed_time_delta / 1e6 / <span class="t-kw">GREATEST</span>(executions_delta,<span class="t-num">1</span>), <span class="t-num">2</span>) <span class="t-kw">AS</span> sec_per_exec
+<span class="t-kw">FROM</span>   dba_hist_sqlstat
+<span class="t-kw">WHERE</span>  snap_id <span class="t-kw">BETWEEN</span> &amp;snap_begin <span class="t-kw">AND</span> &amp;snap_end
+<span class="t-kw">AND</span>    executions_delta &gt; <span class="t-num">0</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> disk_reads_delta <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">15</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p>그날 ASH에서 1위는 보정 배치의 청크 UPDATE(약 240만 표본), 2위가 리포트의 조인 구동 쿼리(약 144만 표본)였다. 청크 UPDATE는 <code>txn_id</code> 100,000건 범위로 인덱스를 타고, 테이블을 rowid로 다시 읽었다. 행 하나에 단일 블록 읽기 두 번(인덱스·테이블)이면 120만 행에 240만 번이다. <strong>2.8ms × 240만 회 ≈ 6,700초</strong> — 이 이벤트 시간의 절반 이상이 행 단위 처리에서 나왔다.</p>
+<p><strong>첫 조치(구조)</strong>: 랜덤 읽기를 줄이는 방법은 세 가지뿐이다. ① 읽는 행 수를 줄인다(조건 강화) ② 한 번에 더 많이 읽는다(멀티블록·해시 조인·파티션 프루닝) ③ 같은 블록을 다시 읽지 않는다(버퍼 캐시·클러스터링 팩터).</p>
+<p>여기서 흔한 실수가 "인덱스를 추가하면 빨라진다"다. 인덱스를 추가하면 <code>db file sequential read</code>는 <strong>늘어난다</strong>. 인덱스는 소량 조회를 위한 도구이고, 대량 처리에서는 랜덤 I/O를 늘리는 도구가 되기도 한다.</p>
+<h3 id="33-enq-tx---row-lock-contention--평균-4초는-경합이-아니라-설계다">3.3 <code>enq: TX - row lock contention</code> — 평균 4초는 경합이 아니라 설계다</h3>
+<p><strong>정의</strong>: 다른 세션이 잡고 있는 행(또는 ITL 슬롯)을 갱신하려고 기다린다. p1 = undo segment 번호·슬롯, p2 = 시퀀스, p3 = 요청 모드(4=share, 6=exclusive). 같은 이벤트 이름으로 <code>enq: TX - index contention</code>, <code>enq: TX - allocate ITL entry</code>도 있는데 원인이 전혀 다르다. <strong>이름을 끝까지 읽어야 한다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 지금 누가 누구를 막고 있는가 (블로커까지 한 줄에)</span>
+<span class="t-kw">SELECT</span> s.sid, s.serial#, s.username, s.program, s.sql_id,
+       s.p3                                   <span class="t-kw">AS</span> request_mode,
+       s.row_wait_obj#, s.row_wait_file#, s.row_wait_block#, s.row_wait_row#,
+       s.blocking_session, s.blocking_session_serial#,
+       b.username <span class="t-kw">AS</span> blocker_user, b.sql_id <span class="t-kw">AS</span> blocker_sql, b.status <span class="t-kw">AS</span> blocker_status
+<span class="t-kw">FROM</span>   v$session s
+<span class="t-kw">LEFT</span>   <span class="t-kw">JOIN</span> v$session b <span class="t-kw">ON</span> b.sid = s.blocking_session
+<span class="t-kw">WHERE</span>  s.event = <span class="t-st">'enq: TX - row lock contention'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> s.seconds_in_wait <span class="t-kw">DESC</span>;
+
+<span class="t-cm">-- 2) 기다리는 행의 실제 ROWID</span>
+<span class="t-kw">SELECT</span> dbms_rowid.rowid_create(<span class="t-num">1</span>, row_wait_obj#, row_wait_file#,
+                               row_wait_block#, row_wait_row#) <span class="t-kw">AS</span> waiting_rowid
+<span class="t-kw">FROM</span>   v$session
+<span class="t-kw">WHERE</span>  sid = &amp;sid;</code></pre></div>
+<p>ASH로 보면 "몇 개 세션이 한 세션을 기다렸는가"(fan-in)가 보인다. 이게 3장의 표에 없던 정보다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 3) 블로커별 대기 세션 수와 최장 대기 (최근 1시간)</span>
+<span class="t-kw">SELECT</span> ash.blocking_session,
+       <span class="t-kw">COUNT</span>(<span class="t-kw">DISTINCT</span> ash.session_id)  <span class="t-kw">AS</span> waiters,
+       <span class="t-kw">COUNT</span>(*)                        <span class="t-kw">AS</span> samples,
+       <span class="t-kw">MIN</span>(ash.sample_time)            <span class="t-kw">AS</span> first_seen,
+       <span class="t-kw">MAX</span>(ash.sample_time)            <span class="t-kw">AS</span> last_seen
+<span class="t-kw">FROM</span>   v$active_session_history ash
+<span class="t-kw">WHERE</span>  ash.event = <span class="t-st">'enq: TX - row lock contention'</span>
+<span class="t-kw">AND</span>    ash.sample_time &gt; <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'60'</span> MINUTE
+<span class="t-kw">AND</span>    ash.blocking_session <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> ash.blocking_session
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> samples <span class="t-kw">DESC</span>;</code></pre></div>
+<p>그날은 대기 세션 12개가 한 세션을 기다리고 있었다. 블로커는 보정 배치였고, 대상은 <strong>같은 계정의 정산 상태 행 4,000개</strong>였다. 정산 API가 그 4,000행을 계속 갱신하고, 배치가 같은 행을 청크 단위로 갱신했다. 배치는 청크 100,000건을 한 트랜잭션으로 잡고 있었으니, 그 안에 든 인기 행은 <strong>청크가 끝날 때까지</strong> 잠겨 있었다.</p>
+<p>여기서 배운 것: <code>enq: TX</code> 대기 시간은 <strong>락을 잡은 쪽 트랜잭션이 남은 시간</strong>이 결정한다. 그날 최장 대기는 3분 50초 — 청크 하나가 끝날 때까지였다. 평균 4.1초는 그 사이에 들어온 세션들이 나눠 가진 값이다. <strong>락 대기를 줄이는 유일한 방법은 트랜잭션을 짧게 만드는 것</strong>이고, 그다음이 "같은 키를 같은 세션에서 처리"다.</p>
+<p><strong>첫 조치(구조)</strong>: ① 인기 키를 별도 배치로 분리 ② 청크 크기를 줄여 트랜잭션을 짧게 ③ 큐 성격 테이블은 <code>SELECT ... FOR UPDATE SKIP LOCKED</code>로 잡기 ④ FK 인덱스가 없어 자식 테이블에 TM 락이 걸리는 경우가 많으므로 FK 인덱스 확인.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- FK 제약조건 중 인덱스가 없는 것 (자식 갱신 시 TM 락 원인)</span>
+<span class="t-kw">SELECT</span> c.table_name, c.constraint_name, cc.column_name
+<span class="t-kw">FROM</span>   dba_constraints c
+<span class="t-kw">JOIN</span>   dba_cons_columns cc
+       <span class="t-kw">ON</span> cc.owner = c.owner <span class="t-kw">AND</span> cc.constraint_name = c.constraint_name
+<span class="t-kw">WHERE</span>  c.constraint_type = <span class="t-st">'R'</span>
+<span class="t-kw">AND</span>    c.owner = <span class="t-st">'SETTLE'</span>
+<span class="t-kw">AND</span>    <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> (
+         <span class="t-kw">SELECT</span> <span class="t-num">1</span>
+         <span class="t-kw">FROM</span>   dba_ind_columns ic
+         <span class="t-kw">WHERE</span>  ic.table_owner = c.owner
+         <span class="t-kw">AND</span>    ic.table_name  = c.table_name
+         <span class="t-kw">AND</span>    ic.column_name = cc.column_name
+         <span class="t-kw">AND</span>    ic.column_position = <span class="t-num">1</span>);</code></pre></div>
+<h3 id="34-latch-cache-buffers-chains--같은-블록을-여러-세션이-동시에-만질-때">3.4 <code>latch: cache buffers chains</code> — 같은 블록을 여러 세션이 동시에 만질 때</h3>
+<p><strong>정의</strong>: 버퍼 캐시의 해시 체인을 보호하는 latch. 특정 블록을 동시에 읽거나 바꾸려는 세션이 많으면 그 체인의 latch를 잡기 위해 스핀한다. p1 = latch 주소, p2 = latch 번호, p3 = 시도 횟수.</p>
+<p>CBC latch 대기는 <strong>원인이 아니라 결과</strong>인 경우가 대부분이다. 같은 블록을 많이 두드리는 이유는 따로 있다: 인기 소형 테이블 풀스캔, 단조 증가 키의 오른쪽 인덱스 리프 블록, 시퀀스 대체 테이블, freelist 블록.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 어떤 latch 주소에서 몰리는가</span>
+<span class="t-kw">SELECT</span> ash.p1 <span class="t-kw">AS</span> latch_addr, <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> samples
+<span class="t-kw">FROM</span>   v$active_session_history ash
+<span class="t-kw">WHERE</span>  ash.event = <span class="t-st">'latch: cache buffers chains'</span>
+<span class="t-kw">AND</span>    ash.sample_time &gt; <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'30'</span> MINUTE
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> ash.p1
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> samples <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">5</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 2) 그 latch가 보호하는 블록 = 뜨거운 블록 (SYS 권한 필요)</span>
+<span class="t-kw">SELECT</span> (<span class="t-kw">SELECT</span> <span class="t-kw">MAX</span>(o.owner || <span class="t-st">'.'</span> || o.object_name)
+          <span class="t-kw">FROM</span> dba_objects o <span class="t-kw">WHERE</span> o.object_id = bh.obj) <span class="t-kw">AS</span> object_name,
+       bh.dbablk  <span class="t-kw">AS</span> block_no,
+       bh.tch     <span class="t-kw">AS</span> touch_count,
+       bh.class   <span class="t-kw">AS</span> block_class
+<span class="t-kw">FROM</span>   x$bh bh
+<span class="t-kw">WHERE</span>  bh.hladdr = <span class="t-st">'&amp;latch_addr'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> bh.tch <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p><code>x$bh</code>는 내부 뷰라 지원 대상이 아니다. 조회만 하고, 튜닝 근거는 <code>v$segment_statistics</code>의 <code>buffer busy waits</code>로 보강하는 편이 안전하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 3) 오브젝트 단위 버퍼 경합 (지원되는 뷰)</span>
+<span class="t-kw">SELECT</span> owner, object_name, object_type, statistic_name, value
+<span class="t-kw">FROM</span>   v$segment_statistics
+<span class="t-kw">WHERE</span>  statistic_name <span class="t-kw">IN</span> (<span class="t-st">'buffer busy waits'</span>, <span class="t-st">'buffer wait time'</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> value <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">15</span> <span class="t-kw">ROWS</span> ONLY;</code></pre></div>
+<p>그날 1위는 <code>settle.acct_master</code>(2,400 블록짜리)였다. 정산 API가 요청마다 이 테이블을 풀스캔했고, 모든 세션이 <strong>같은 첫 블록들</strong>을 읽었다. latch 자체를 늘리는 파라미터(<code>_db_block_hash_latches</code>)를 먼저 만지면 이 문제는 그대로 남는다. <strong>논리 읽기를 줄이는 것</strong>이 먼저다.</p>
+<p><strong>첫 조치(구조)</strong>: ① 소형 코드 테이블은 PGA 캐시(<code>RESULT_CACHE</code> 또는 앱 캐시) ② 인덱스로 접근 경로 분산 ③ 단조 증가 키는 해시 파티셔닝·역순 인덱스 ④ 그다음에 latch 개수.</p>
+<h3 id="35-direct-path-read--나쁘지-않을-수도-아주-나쁠-수도">3.5 <code>direct path read</code> — 나쁘지 않을 수도, 아주 나쁠 수도</h3>
+<p><strong>정의</strong>: 버퍼 캐시를 건너뛰고 PGA로 직접 읽는다. p1 = 파일 번호, p2 = 시작 블록, p3 = 블록 수. 병렬 쿼리, direct load(<code>APPEND</code>), 그리고 11g 이후에는 <strong>버퍼 캐시보다 큰 세그먼트의 직렬 스캔</strong>에서도 발생한다. <code>direct path read temp</code>는 정렬·해시 조인의 temp 세그먼트 읽기다.</p>
+<p>판정 기준은 하나다. <strong>그 블록을 다시 읽을 것인가.</strong></p>
+<ul>
+<li>한 번 쓰고 버릴 대량 스캔(배치 집계) → direct path가 정상. 캐시를 오염시키지 않는다.</li>
+<li>같은 테이블을 하루에 여러 번 스캔 → direct path가 손해. 매번 디스크를 다시 읽는다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) direct path를 만든 SQL과 읽은 블록 수</span>
+<span class="t-kw">SELECT</span> ash.sql_id, ash.event, <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> samples, <span class="t-kw">SUM</span>(ash.p3) <span class="t-kw">AS</span> blocks
+<span class="t-kw">FROM</span>   v$active_session_history ash
+<span class="t-kw">WHERE</span>  ash.event <span class="t-kw">IN</span> (<span class="t-st">'direct path read'</span>, <span class="t-st">'direct path read temp'</span>, <span class="t-st">'direct path write temp'</span>)
+<span class="t-kw">AND</span>    ash.sample_time &gt; <span class="t-kw">SYSTIMESTAMP</span> - <span class="t-kw">INTERVAL</span> <span class="t-st">'60'</span> MINUTE
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> ash.sql_id, ash.event
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> blocks <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;
+
+<span class="t-cm">-- 2) 병렬 수행 여부와 병렬도</span>
+<span class="t-kw">SELECT</span> qcsid, sid, degree, req_degree, server_group
+<span class="t-kw">FROM</span>   v$px_session
+<span class="t-kw">WHERE</span>  qcsid <span class="t-kw">IN</span> (<span class="t-kw">SELECT</span> qcsid <span class="t-kw">FROM</span> v$px_session <span class="t-kw">WHERE</span> sid = &amp;sid);</code></pre></div>
+<p>그날 <code>direct path read</code> 2,880초는 01:30~02:20에 돈 일별 집계 배치(병렬 8)였다. <strong>정상 동작</strong>이었고, 원인 후보에서 지웠다. Top 5에 있다고 다 고칠 대상이 아니다. 이걸 확인하지 않고 "direct path를 줄이자"며 <code>_serial_direct_read</code> 같은 히든 파라미터를 만지면, 다른 배치의 버퍼 캐시를 밀어내 성능이 더 나빠진다.</p>
+<p><code>direct path read temp</code>가 크다면 PGA·정렬 문제다. <code>pga_aggregate_target</code>과 실제 사용량을 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> name, value/<span class="t-num">1024</span>/<span class="t-num">1024</span> <span class="t-kw">AS</span> mb
+<span class="t-kw">FROM</span>   v$pgastat
+<span class="t-kw">WHERE</span>  name <span class="t-kw">IN</span> (<span class="t-st">'aggregate PGA target parameter'</span>, <span class="t-st">'aggregate PGA auto target'</span>,
+                <span class="t-st">'total PGA allocated'</span>, <span class="t-st">'total PGA inuse'</span>,
+                <span class="t-st">'extra bytes read/written'</span>, <span class="t-st">'cache hit percentage'</span>);</code></pre></div>
+<h3 id="36-다섯-개를-한-장으로">3.6 다섯 개를 한 장으로</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>이벤트</th>
+<th>먼저 의심할 것</th>
+<th>확인 뷰</th>
+<th>구조적 첫 조치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>log file sync</code></td>
+<td>커밋 과다 vs 로그 디스크</td>
+<td><code>v$system_event</code>(sync vs parallel write), <code>v$sysstat</code>(user commits)</td>
+<td>커밋 단위 통합</td>
+</tr>
+<tr>
+<td><code>db file sequential read</code></td>
+<td>행 단위 처리·랜덤 I/O</td>
+<td>ASH(<code>current_obj#</code>), <code>dba_hist_sqlstat</code></td>
+<td>읽는 행 수·방식 변경</td>
+</tr>
+<tr>
+<td><code>enq: TX - row lock contention</code></td>
+<td>긴 트랜잭션·인기 키</td>
+<td><code>v$session</code>(blocking_session), ASH fan-in</td>
+<td>트랜잭션 축소·키 분리</td>
+</tr>
+<tr>
+<td><code>latch: cache buffers chains</code></td>
+<td>뜨거운 블록</td>
+<td>ASH(<code>p1</code>), <code>v$segment_statistics</code></td>
+<td>논리 읽기 감소</td>
+</tr>
+<tr>
+<td><code>direct path read</code></td>
+<td>정상인지부터 판정</td>
+<td>ASH(<code>p3</code>), <code>v$px_session</code>, <code>v$pgastat</code></td>
+<td>필요할 때만 손댐</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표로 그날 상황을 다시 읽으면 이렇게 정리된다. <strong>커밋이 많고(1위, 정산 API), 행 단위로 읽고(2위, 배치와 리포트), 인기 행에서 줄을 서고(3위, 배치 청크), 같은 블록을 두드렸다(4위, API의 풀스캔).</strong> 넷 중 셋은 "건별 처리"라는 같은 습관에서 나왔다. 그러나 다섯 번째 사건 — 리포트의 죽음 — 은 이 넷과 다른 곳에서 왔다. 이벤트가 아니라 <strong>시간</strong>의 문제였다. 다음 장이다.</p>
+<hr />
+<h2 id="4-ora-01555--undo는-왜-사라지는가">4. <code>ORA-01555</code> — Undo는 왜 사라지는가</h2>
+<h3 id="41-consistent-read는-과거-블록을-만든다">4.1 Consistent Read는 "과거 블록"을 만든다</h3>
+<p>Oracle의 조회는 문장이 시작될 때의 SCN을 기준으로 <strong>읽기 일관성(Consistent Read)</strong> 을 보장한다.</p>
+<ol>
+<li>조회가 SCN 1000에서 시작한다. 이후 이 문장은 SCN 1000의 데이터베이스를 본다.</li>
+<li>그사이 다른 세션이 블록을 바꾸고 커밋한다(SCN 1050).</li>
+<li>조회가 그 블록을 읽으면, 블록 헤더의 SCN이 1050이라 그대로 쓸 수 없다.</li>
+<li>Undo에서 <strong>SCN 1000 시점의 값</strong>을 찾아 블록을 재구성(CR 블록)한 뒤 읽는다.</li>
+</ol>
+<p>여기서 4번이 실패하면 <code>ORA-01555</code>다. 즉 <strong>"내가 봐야 할 과거 버전이 Undo에서 이미 지워졌다"</strong> 는 뜻이다. 조회는 틀린 값을 돌려주는 대신 죽는다. 이게 Oracle의 선택이고, 그래서 1555는 데이터 정합성 사고가 아니라 <strong>가용성 사고</strong>다.</p>
+<h3 id="42-첫-번째-얼굴--커밋된-undo의-덮어쓰기">4.2 첫 번째 얼굴 — 커밋된 Undo의 덮어쓰기</h3>
+<p>Undo 블록의 수명은 세 상태로 나뉜다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th>의미</th>
+<th>재사용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ACTIVE</td>
+<td>진행 중인 트랜잭션이 쓰는 중</td>
+<td>불가</td>
+</tr>
+<tr>
+<td>UNEXPIRED</td>
+<td>커밋됐지만 보존 기간이 남음</td>
+<td>공간이 급하면 가능(보장 없을 때)</td>
+</tr>
+<tr>
+<td>EXPIRED</td>
+<td>보존 기간이 지남</td>
+<td>즉시</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>UNDO_RETENTION</code>은 <strong>최소 보존 시간</strong>이다. 자동 Undo 관리에서는 DB가 이 값을 더 크게 자동 조정한다(최근 <code>MAXQUERYLEN</code>을 목표로). 하지만 공간이 부족하면 <strong>보장(RETENTION GUARANTEE)이 없는 한 보존 시간을 줄여서</strong> 공간을 확보한다. 그 순간 긴 조회의 과거 버전이 사라진다.</p>
+<p>여기서 흔한 오해. "<code>undo_retention</code>을 900에서 3,600으로 올렸으니 1시간짜리 조회는 안전하다." 아니다. <strong>보장이 없으면 그 값은 목표일 뿐</strong>이고, 실제 보존 시간은 <code>V$UNDOSTAT.TUNED_UNDORETENTION</code>이다. 이 값을 봐야 한다.</p>
+<h3 id="43-두-번째-얼굴--delayed-block-cleanout">4.3 두 번째 얼굴 — Delayed Block Cleanout</h3>
+<p>1555에는 덜 알려진 두 번째 경로가 있다. 에러 메시지가 다르다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">ORA-01555: snapshot too old: rollback segment number 7 with name "_SYSSMU7_..." too small</code></pre></div>
+<p><code>...rollback segment ... too small</code> 쪽이 이 경로다. 상황은 이렇다.</p>
+<ol>
+<li>대량 UPDATE가 100만 블록을 바꾸고 커밋한다. 커밋 시점에 Oracle은 <strong>모든 블록의 ITL 슬롯에 커밋 SCN을 적지 않는다.</strong> 시간이 오래 걸리기 때문이다(fast commit / delayed block cleanout).</li>
+<li>블록의 ITL에는 "이 트랜잭션은 커밋됨"이라는 표시만 남고, 실제 커밋 SCN은 <strong>Undo 세그먼트 헤더의 트랜잭션 테이블</strong>에 있다.</li>
+<li>나중에 다른 세션이 그 블록을 처음 읽으면 <strong>block cleanout</strong>을 수행한다. 이때 Undo 헤더를 읽어 커밋 SCN을 확인해야 한다.</li>
+<li>그사이 그 트랜잭션의 Undo 슬롯이 <strong>다른 트랜잭션에 의해 재사용</strong>됐다면, 커밋 SCN을 알 수 없다 → 1555.</li>
+</ol>
+<p>이 경로의 무서운 점은 <strong>조회가 짧아도 걸린다</strong>는 것이다. 조회는 방금 시작했는데, 몇 시간 전 대량 커밋이 남긴 블록을 처음 읽는 순간 실패한다. 실제로 "배치가 끝나고 30분 뒤에 도는 짧은 리포트가 1555로 죽는" 패턴이 여기서 나온다.</p>
+<p>대응은 두 가지다.</p>
+<ul>
+<li><strong>대량 커밋 직후 cleanout을 미리 유도한다.</strong> 배치 마지막에 대상 테이블을 한 번 풀스캔하면(예: <code>SELECT COUNT(*)</code>), Undo가 아직 남아 있을 때 cleanout이 끝난다.</li>
+<li><strong>대량 트랜잭션을 쪼갠다.</strong> 청크 커밋은 Undo 슬롯 재사용 압력을 낮춘다. 단, 쪼개는 단위가 조회 창보다 짧아야 의미가 있다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 대량 커밋 직후: 블록 cleanout 유도 (통계 갱신 겸)</span>
+<span class="t-kw">BEGIN</span>
+  <span class="t-kw">EXECUTE</span> IMMEDIATE <span class="t-st">'SELECT COUNT(*) FROM settle.txn_hist WHERE settle_ym = ''202611'''</span>;
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<h3 id="44-세-번째-얼굴--fetch-across-commit">4.4 세 번째 얼굴 — Fetch across commit</h3>
+<p>커서를 열어 두고 <strong>루프 안에서 커밋</strong>하는 코드가 만드는 문제다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 하지 말아야 할 형태</span>
+<span class="t-kw">BEGIN</span>
+  <span class="t-kw">FOR</span> r <span class="t-kw">IN</span> (<span class="t-kw">SELECT</span> txn_id, fee <span class="t-kw">FROM</span> settle.txn_hist <span class="t-kw">WHERE</span> settle_ym = <span class="t-st">'202611'</span>) LOOP
+    <span class="t-kw">UPDATE</span> settle.txn_hist <span class="t-kw">SET</span> fee = ROUND(r.fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>) <span class="t-kw">WHERE</span> txn_id = r.txn_id;
+    <span class="t-kw">COMMIT</span>;   <span class="t-cm">-- 커서는 열려 있고, 스냅샷은 계속 유지되어야 한다</span>
+  <span class="t-kw">END</span> LOOP;
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p>커서의 읽기 일관성 스냅샷은 <strong>커서가 닫힐 때까지</strong> 유지된다. 루프 안의 커밋은 Undo를 계속 만들어 내고, 그 Undo가 보존 시간을 넘기면 열려 있는 커서가 필요로 하는 과거 버전이 사라진다. "커밋을 자주 하면 Undo가 줄어서 안전하다"는 통념이 <strong>여기서는 정확히 반대</strong>로 작동한다.</p>
+<h3 id="45-그날의-산수">4.5 그날의 산수</h3>
+<p>그날 값을 <code>V$UNDOSTAT</code>으로 확인했다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> <span class="t-kw">TO_CHAR</span>(begin_time, <span class="t-st">'HH24:MI'</span>) <span class="t-kw">AS</span> t,
+       undoblks,
+       txncount,
+       maxquerylen,
+       tuned_undoretention,
+       ssoldercnt,
+       activeblks, unexpiredblks, expiredblks
+<span class="t-kw">FROM</span>   v$undostat
+<span class="t-kw">WHERE</span>  begin_time &gt;= TRUNC(<span class="t-kw">SYSDATE</span>) - <span class="t-num">1</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> begin_time;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구간</th>
+<th>UNDOBLKS</th>
+<th>MAXQUERYLEN(초)</th>
+<th>TUNED_UNDORETENTION(초)</th>
+<th>SSOLDERRCNT</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>02:00~02:10</td>
+<td>96,400</td>
+<td>720</td>
+<td>2,180</td>
+<td>0</td>
+</tr>
+<tr>
+<td>02:10~02:20</td>
+<td>112,800</td>
+<td>600</td>
+<td>2,150</td>
+<td>0</td>
+</tr>
+<tr>
+<td>02:20~02:30</td>
+<td>108,600</td>
+<td>1,200</td>
+<td>2,120</td>
+<td>0</td>
+</tr>
+<tr>
+<td>02:30~02:40</td>
+<td>105,200</td>
+<td>1,800</td>
+<td>2,090</td>
+<td>0</td>
+</tr>
+<tr>
+<td>02:40~02:50</td>
+<td>102,400</td>
+<td>2,400</td>
+<td>2,060</td>
+<td>3</td>
+</tr>
+<tr>
+<td>02:50~03:00</td>
+<td>99,800</td>
+<td>3,000</td>
+<td>2,040</td>
+<td>9</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 하나다. <strong><code>TUNED_UNDORETENTION &lt; MAXQUERYLEN</code>이면 그 구간은 위험 구간</strong>이다. <code>MAXQUERYLEN</code>은 커서가 열린 뒤 지난 시간이므로, 02:10에 시작한 리포트를 따라 조금씩 커진다. 02:40 구간에서 조회 길이(2,400초)가 보존 시간(2,060초)을 넘었고, 바로 그 구간에서 <code>SSOLDERRCNT</code>가 올라가기 시작했다. 03:05에 죽은 리포트는 3,312초를 살아 있었고, Undo는 2,040초까지만 보존되고 있었다. <strong>1,270초 차이</strong>가 55분짜리 리포트를 죽였다.</p>
+<p>Undo 테이블스페이스는 4GB 고정, 사용량은 3.9GB였다. 70% 기준(2.8GB)으로 자동 튜닝이 돌았고, 그 결과가 2,040~2,180초였다. 즉 <strong>공간이 없어서가 아니라, 4GB로는 그 시간대의 Undo 발생량을 55분간 붙잡아 둘 수 없어서</strong> 생긴 일이다.</p>
+<p>계산해 보면 명확하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 최근 4일의 Undo 발생 속도(블록/초)와 조회 길이, 1555 횟수</span>
+<span class="t-kw">SELECT</span> ROUND(<span class="t-kw">MAX</span>(undoblks / ((end_time - begin_time) * <span class="t-num">86400</span>)), <span class="t-num">0</span>) <span class="t-kw">AS</span> ups_peak,
+       ROUND(<span class="t-kw">AVG</span>(undoblks / ((end_time - begin_time) * <span class="t-num">86400</span>)), <span class="t-num">0</span>) <span class="t-kw">AS</span> ups_avg,
+       <span class="t-kw">MAX</span>(maxquerylen)                                           <span class="t-kw">AS</span> max_query_s,
+       <span class="t-kw">MIN</span>(tuned_undoretention)                                   <span class="t-kw">AS</span> min_retention_s,
+       <span class="t-kw">SUM</span>(ssoldercnt)                                            <span class="t-kw">AS</span> ora1555
+<span class="t-kw">FROM</span>   v$undostat
+<span class="t-kw">WHERE</span>  begin_time &gt; <span class="t-kw">SYSDATE</span> - <span class="t-num">4</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>UPS(최대)</th>
+<th>UPS(평균)</th>
+<th>최장 조회</th>
+<th>최소 보존</th>
+<th>1555</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>188 블록/초</td>
+<td>24 블록/초</td>
+<td>3,312초</td>
+<td>2,040초</td>
+<td>12회</td>
+</tr>
+</tbody>
+</table></div>
+<p>최대 188 블록/초 × 8KB = <strong>1.5MB/초</strong>의 Undo가 마감 시간대에 생성됐다. 고작 1.5MB/초인데도 4GB를 45분 만에 채웠다. 1시간(3,600초)을 보존하려면 188 × 8,192 × 3,600 ≈ <strong>5.5GB</strong>, 여유 1.5배를 두면 <strong>8.3GB</strong>다. 4GB로는 애초에 불가능한 요구였다.</p>
+<hr />
+<h2 id="5-undo_retention-vs-retention-guarantee--트레이드오프">5. <code>UNDO_RETENTION</code> vs <code>RETENTION GUARANTEE</code> — 트레이드오프</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th><code>UNDO_RETENTION = N</code> (기본)</th>
+<th><code>RETENTION GUARANTEE</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>성격</td>
+<td><strong>최소</strong> 보존 시간(목표)</td>
+<td>보존 시간 <strong>엄격 보장</strong></td>
+</tr>
+<tr>
+<td>자동 조정</td>
+<td>공간이 되면 <code>MAXQUERYLEN</code>까지 늘림</td>
+<td>늘리지 않음. 설정값 그대로</td>
+</tr>
+<tr>
+<td>공간 부족 시</td>
+<td>보존 시간을 <strong>줄여서</strong> 공간 확보 → 1555 가능</td>
+<td>Undo 재사용 금지 → <strong>DML이 ORA-30036으로 실패</strong></td>
+</tr>
+<tr>
+<td>실패가 옮겨 가는 곳</td>
+<td>조회(리포트·배치)</td>
+<td>갱신(UPDATE·INSERT)</td>
+</tr>
+<tr>
+<td>필요한 사전 조건</td>
+<td>없음</td>
+<td>테이블스페이스 크기 산정이 먼저</td>
+</tr>
+<tr>
+<td>적합한 곳</td>
+<td>단발성·유연한 환경</td>
+<td>마감 배치처럼 실패 시 재작업 비용이 큰 환경</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 현재 설정 확인</span>
+<span class="t-kw">SELECT</span> tablespace_name, retention, status
+<span class="t-kw">FROM</span>   dba_tablespaces
+<span class="t-kw">WHERE</span>  contents = <span class="t-st">'UNDO'</span>;
+
+SHOW PARAMETER undo_retention
+SHOW PARAMETER undo_tablespace</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 보장 켜기 (Undo 테이블스페이스에서만 가능)</span>
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> undo_retention = <span class="t-num">3600</span> SCOPE = BOTH;
+
+<span class="t-kw">ALTER</span> TABLESPACE undotbs1 RETENTION GUARANTEE;
+
+<span class="t-cm">-- 되돌리기</span>
+<span class="t-cm">-- ALTER TABLESPACE undotbs1 RETENTION NOGUARANTEE;</span></code></pre></div>
+<p>중요한 순서가 있다. <strong>크기를 먼저 늘리고, 보장을 나중에 켠다.</strong> 반대로 하면 다음 마감에서 <code>ORA-30036: unable to extend segment by ... in undo tablespace</code>가 터진다. 실패가 조회에서 갱신으로 옮겨 갈 뿐이다.</p>
+<p>그리고 보장을 켜도 <strong>무한정 버티지는 못한다.</strong> 보장은 "지우지 않는다"는 약속이고, 공간이 없으면 DML이 죽는다. 그래서 보장과 함께 반드시 필요한 것이 ① 테이블스페이스 <code>AUTOEXTEND</code> + <code>MAXSIZE</code> ② 사용량 경보(70%/85%) ③ <code>ORA-30036</code> 알림이다.</p>
+<hr />
+<h2 id="6-vundostat로-undo-크기-계산하기">6. <code>V$UNDOSTAT</code>로 Undo 크기 계산하기</h2>
+<p>공식은 단순하다. 실무에서 쓰는 형태는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">UndoSpace(bytes) = UR × UPS × DBS + (DBS × 24)
+  UR  = 목표 보존 시간(초)
+  UPS = 초당 Undo 블록 생성량(최대)
+  DBS = DB_BLOCK_SIZE</code></pre></div>
+<p><code>+ (DBS × 24)</code>는 트랜잭션 테이블·비트맵 같은 메타데이터 오버헤드다. 실무에서는 여기에 <strong>피크 여유율 1.3~1.5</strong>를 더 곱한다. 마감일 값이 평시의 7배였던 것처럼, 평균으로 계산하면 반드시 부족해진다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 목표 보존 시간(&amp;ur)에 필요한 Undo 크기(GB)를 최근 4일 피크 기준으로 계산</span>
+<span class="t-kw">SELECT</span> ROUND((ur * ups * dbs + dbs * <span class="t-num">24</span>) / <span class="t-num">1024</span> / <span class="t-num">1024</span> / <span class="t-num">1024</span>, <span class="t-num">1</span>) <span class="t-kw">AS</span> undo_gb_peak,
+       ROUND((ur * ups_avg * dbs + dbs * <span class="t-num">24</span>) / <span class="t-num">1024</span> / <span class="t-num">1024</span> / <span class="t-num">1024</span>, <span class="t-num">1</span>) <span class="t-kw">AS</span> undo_gb_avg
+<span class="t-kw">FROM</span>   (<span class="t-kw">SELECT</span> TO_NUMBER(value) <span class="t-kw">AS</span> ur <span class="t-kw">FROM</span> v$parameter <span class="t-kw">WHERE</span> name = <span class="t-st">'undo_retention'</span>),
+       (<span class="t-kw">SELECT</span> <span class="t-kw">MAX</span>(undoblks / ((end_time - begin_time) * <span class="t-num">86400</span>)) <span class="t-kw">AS</span> ups,
+               <span class="t-kw">AVG</span>(undoblks / ((end_time - begin_time) * <span class="t-num">86400</span>)) <span class="t-kw">AS</span> ups_avg
+        <span class="t-kw">FROM</span>   v$undostat
+        <span class="t-kw">WHERE</span>  begin_time &gt; <span class="t-kw">SYSDATE</span> - <span class="t-num">4</span>),
+       (<span class="t-kw">SELECT</span> block_size <span class="t-kw">AS</span> dbs
+        <span class="t-kw">FROM</span>   dba_tablespaces
+        <span class="t-kw">WHERE</span>  tablespace_name = (<span class="t-kw">SELECT</span> UPPER(value) <span class="t-kw">FROM</span> v$parameter <span class="t-kw">WHERE</span> name = <span class="t-st">'undo_tablespace'</span>));</code></pre></div>
+<p>그날 값을 넣으면 <code>UR=3,600</code>, <code>UPS=188</code>, <code>DBS=8,192</code> → <strong>5.5GB</strong>(피크). 여유 1.5배로 8.3GB, 다음 마감의 증가분까지 보고 <strong>12GB</strong>로 잡았다.</p>
+<p>보조 지표 세 개를 같이 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) Undo 익스텐트 상태 분포: ACTIVE가 많으면 트랜잭션이 길다</span>
+<span class="t-kw">SELECT</span> status, <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> extents, ROUND(<span class="t-kw">SUM</span>(bytes)/<span class="t-num">1024</span>/<span class="t-num">1024</span>/<span class="t-num">1024</span>, <span class="t-num">1</span>) <span class="t-kw">AS</span> gb
+<span class="t-kw">FROM</span>   dba_undo_extents
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> status;
+
+<span class="t-cm">-- 2) 지금 가장 큰 트랜잭션이 Undo를 얼마나 잡고 있나</span>
+<span class="t-kw">SELECT</span> s.sid, s.username, s.program, t.used_ublk, t.used_urec,
+       ROUND(t.used_ublk * (<span class="t-kw">SELECT</span> value <span class="t-kw">FROM</span> v$parameter <span class="t-kw">WHERE</span> name=<span class="t-st">'db_block_size'</span>)/<span class="t-num">1024</span>/<span class="t-num">1024</span>) <span class="t-kw">AS</span> mb
+<span class="t-kw">FROM</span>   v$<span class="t-kw">transaction</span> t
+<span class="t-kw">JOIN</span>   v$session s <span class="t-kw">ON</span> s.saddr = t.ses_addr
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> t.used_ublk <span class="t-kw">DESC</span>
+FETCH FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;
+
+<span class="t-cm">-- 3) 보존 부족 위험 구간 (일별 점검용)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">TO_CHAR</span>(begin_time, <span class="t-st">'MM-DD HH24:MI'</span>) <span class="t-kw">AS</span> t,
+       maxquerylen, tuned_undoretention,
+       tuned_undoretention - maxquerylen <span class="t-kw">AS</span> margin_s,
+       ssoldercnt
+<span class="t-kw">FROM</span>   v$undostat
+<span class="t-kw">WHERE</span>  begin_time &gt; <span class="t-kw">SYSDATE</span> - <span class="t-num">4</span>
+<span class="t-kw">AND</span>    (tuned_undoretention &lt; maxquerylen <span class="t-kw">OR</span> ssoldercnt &gt; <span class="t-num">0</span>)
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> begin_time;</code></pre></div>
+<p>3번 쿼리는 <strong>매일 아침 자동으로 돌리는 것을 권한다.</strong> <code>margin_s</code>가 음수인 구간이 있으면 그날 1555가 났거나 날 뻔한 것이다. <code>V$UNDOSTAT</code>은 4일만 보관하므로, 지난달 마감을 보려면 <code>DBA_HIST_UNDOSTAT</code>을 봐야 한다(Diagnostics Pack).</p>
+<p><code>V$UNDOSTAT</code>을 읽을 때의 함정도 있다. <code>MAXQUERYLEN</code>은 "그 구간에 오래 살아 있던 커서"의 길이이지, <strong>Undo를 많이 만든 트랜잭션의 길이가 아니다.</strong> 그래서 1555의 피해자는 항상 <code>MAXQUERYLEN</code> 쪽에 나타나고, 가해자(대량 갱신)는 <code>UNDOBLKS</code>에 나타난다. 두 값을 같이 봐야 하는 이유다.</p>
+<hr />
+<h2 id="7-배치-쿼리-리팩토링-체크리스트">7. 배치 쿼리 리팩토링 체크리스트</h2>
+<p>원인을 알았으니 코드를 고칠 차례다. 그 패키지에서 찾은 문제는 네 가지였고, 체크리스트도 네 줄로 정리됐다.</p>
+<h3 id="71-루프-커밋-금지">7.1 루프 커밋 금지</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Before: 커서 루프 + 건별 처리 (같은 패키지의 다른 잡에서 발견)</span>
+DECLARE
+  CURSOR c <span class="t-kw">IS</span>
+    <span class="t-kw">SELECT</span> txn_id, fee <span class="t-kw">FROM</span> settle.txn_hist <span class="t-kw">WHERE</span> settle_ym = <span class="t-st">'202611'</span>;
+<span class="t-kw">BEGIN</span>
+  <span class="t-kw">FOR</span> r <span class="t-kw">IN</span> c LOOP
+    <span class="t-kw">UPDATE</span> settle.txn_hist <span class="t-kw">SET</span> fee = ROUND(r.fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>) <span class="t-kw">WHERE</span> txn_id = r.txn_id;
+    <span class="t-kw">COMMIT</span>;
+  <span class="t-kw">END</span> LOOP;
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- After 1: 집합 단위 한 문장 (가장 좋다)</span>
+<span class="t-kw">UPDATE</span> settle.txn_hist
+<span class="t-kw">SET</span>    fee = ROUND(fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>)
+<span class="t-kw">WHERE</span>  settle_ym = <span class="t-st">'202611'</span>
+<span class="t-kw">AND</span>    fee &lt;&gt; ROUND(fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>);     <span class="t-cm">-- 바뀌는 행만: Undo·redo·인덱스 갱신 모두 절감</span>
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- After 2: 쪼개야 한다면, 커서가 아니라 키 범위로 (커서 유지 + 커밋 금지)</span>
+<span class="t-kw">BEGIN</span>
+  <span class="t-kw">FOR</span> i <span class="t-kw">IN</span> <span class="t-num">1</span> .. <span class="t-num">12</span> LOOP
+    <span class="t-kw">UPDATE</span> settle.txn_hist
+    <span class="t-kw">SET</span>    fee = ROUND(fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>)
+    <span class="t-kw">WHERE</span>  txn_id <span class="t-kw">BETWEEN</span> (i - <span class="t-num">1</span>) * <span class="t-num">100000</span> + <span class="t-num">1</span> <span class="t-kw">AND</span> i * <span class="t-num">100000</span>
+    <span class="t-kw">AND</span>    settle_ym = <span class="t-st">'202611'</span>
+    <span class="t-kw">AND</span>    fee &lt;&gt; ROUND(fee * <span class="t-num">1.1</span>, <span class="t-num">0</span>);
+    <span class="t-kw">COMMIT</span>;                              <span class="t-cm">-- 문장 단위 커밋. 열린 커서가 없다</span>
+  <span class="t-kw">END</span> LOOP;
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p>핵심 차이는 <strong>커밋할 때 열려 있는 커서가 있느냐</strong>다. After 2는 매 반복이 독립된 문장이라 읽기 일관성 스냅샷이 커밋을 넘어 유지되지 않는다. Before는 커서가 배치가 끝날 때까지 열려 있고, 그 스냅샷을 그 시간 동안 보존해야 한다.</p>
+<p>청크를 손으로 나누기 싫으면 <code>DBMS_PARALLEL_EXECUTE</code>가 낫다. ROWID로 청크를 만들고, 청크별로 독립 트랜잭션을 돌린다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>
+  DBMS_PARALLEL_EXECUTE.create_task(<span class="t-st">'settle_fee_fix_202611'</span>);
+  DBMS_PARALLEL_EXECUTE.create_chunks_by_rowid(
+    task_name   =&gt; <span class="t-st">'settle_fee_fix_202611'</span>,
+    table_owner =&gt; <span class="t-st">'SETTLE'</span>,
+    table_name  =&gt; <span class="t-st">'TXN_HIST'</span>,
+    by_row      =&gt; FALSE,      <span class="t-cm">-- 블록 단위</span>
+    chunk_size  =&gt; <span class="t-num">5000</span>);
+
+  DBMS_PARALLEL_EXECUTE.run_task(
+    task_name      =&gt; <span class="t-st">'settle_fee_fix_202611'</span>,
+    sql_stmt       =&gt; q<span class="t-st">'[
+      UPDATE settle.txn_hist
+      SET    fee = ROUND(fee * 1.1, 0)
+      WHERE  rowid BETWEEN :start_id AND :end_id
+      AND    settle_ym = '</span><span class="t-num">202611</span><span class="t-st">'
+      AND    fee &lt;&gt; ROUND(fee * 1.1, 0)]'</span>,
+    language_flag  =&gt; DBMS_SQL.NATIVE,
+    parallel_level =&gt; <span class="t-num">4</span>);
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<h3 id="72-부분범위처리--다-읽고-정렬을-필요한-만큼-읽기로">7.2 부분범위처리 — "다 읽고 정렬"을 "필요한 만큼 읽기"로</h3>
+<p>리포트 쿼리가 55분 걸린 이유는 조인과 정렬이었다. 1년치 1,200만 건을 조인해 정렬한 뒤 CSV로 내보내고 있었다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Before: 전체 조인 + 전체 정렬 + 전체 전송</span>
+<span class="t-kw">SELECT</span> <span class="t-cm">/*+ ORDERED USE_HASH(i) */</span>
+       t.merchant_id, t.txn_dt, t.txn_id, i.item_cd, i.amount
+<span class="t-kw">FROM</span>   settle.txn_hist t, settle.txn_item i
+<span class="t-kw">WHERE</span>  t.txn_dt &gt;= ADD_MONTHS(<span class="t-kw">TO_DATE</span>(:ym, <span class="t-st">'YYYYMM'</span>), -<span class="t-num">12</span>)
+<span class="t-kw">AND</span>    i.txn_id = t.txn_id
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> t.merchant_id, t.txn_dt;</code></pre></div>
+<p>개선 방향은 세 가지다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- After 1: 인덱스 순서로 읽고 정렬을 없앤다 (부분범위처리)</span>
+<span class="t-cm">--   인덱스: IDX_TXN_HIST_MER_DT (merchant_id, txn_dt, txn_id)</span>
+<span class="t-kw">SELECT</span> <span class="t-cm">/*+ INDEX(t IDX_TXN_HIST_MER_DT) */</span>
+       t.merchant_id, t.txn_dt, t.txn_id, i.item_cd, i.amount
+<span class="t-kw">FROM</span>   settle.txn_hist t, settle.txn_item i
+<span class="t-kw">WHERE</span>  t.merchant_id <span class="t-kw">BETWEEN</span> :mer_from <span class="t-kw">AND</span> :mer_to
+<span class="t-kw">AND</span>    t.txn_dt &gt;= ADD_MONTHS(<span class="t-kw">TO_DATE</span>(:ym, <span class="t-st">'YYYYMM'</span>), -<span class="t-num">12</span>)
+<span class="t-kw">AND</span>    i.txn_id = t.txn_id
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> t.merchant_id, t.txn_dt;   <span class="t-cm">-- 인덱스 순서와 일치 → SORT ORDER BY 사라짐</span></code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- After 2: 요약 테이블로 옮긴다 (월말 1회 집계, 리포트는 조회만)</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">TABLE</span> settle.mv_monthly_merchant (
+  settle_ym   CHAR(<span class="t-num">6</span>),
+  merchant_id NUMBER,
+  txn_cnt     NUMBER,
+  txn_amt     NUMBER,
+  fee_amt     NUMBER,
+  CONSTRAINT pk_mv_monthly_merchant <span class="t-kw">PRIMARY</span> <span class="t-kw">KEY</span> (settle_ym, merchant_id)
+);
+
+<span class="t-kw">INSERT</span> <span class="t-kw">INTO</span> settle.mv_monthly_merchant
+<span class="t-kw">SELECT</span> <span class="t-st">'202611'</span>, t.merchant_id, <span class="t-kw">COUNT</span>(*), <span class="t-kw">SUM</span>(i.amount), <span class="t-kw">SUM</span>(t.fee)
+<span class="t-kw">FROM</span>   settle.txn_hist t
+<span class="t-kw">JOIN</span>   settle.txn_item i <span class="t-kw">ON</span> i.txn_id = t.txn_id
+<span class="t-kw">WHERE</span>  t.txn_dt &gt;= DATE <span class="t-st">'2025-12-01'</span> <span class="t-kw">AND</span> t.txn_dt &lt; DATE <span class="t-st">'2026-12-01'</span>
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> t.merchant_id;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- After 3: 그래도 긴 조회가 필요하면 세션을 읽기 전용으로 고정 (Undo 사용을 예측 가능하게)</span>
+<span class="t-kw">SET</span> <span class="t-kw">TRANSACTION</span> READ ONLY;
+
+<span class="t-cm">-- 조회가 끝나면</span>
+<span class="t-kw">COMMIT</span>;   <span class="t-cm">-- read only 트랜잭션 종료</span></code></pre></div>
+<p><code>SET TRANSACTION READ ONLY</code>는 1555를 없애 주지 않는다. 다만 문장마다 SCN이 흔들리지 않아 <strong>필요한 Undo 범위가 하나로 고정</strong>되고, 몇 개 문장을 이어 붙일 때 총 위험이 줄어든다.</p>
+<h3 id="73-인덱스-스캔-유도--단-선택도부터-확인하고">7.3 인덱스 스캔 유도 — 단, 선택도부터 확인하고</h3>
+<p>인덱스를 타게 만드는 것이 항상 답은 아니다. 기준은 <strong>선택도</strong>다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조건의 선택도</th>
+<th>좋은 접근</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1~5%</td>
+<td>인덱스 range scan</td>
+<td>소량 랜덤 읽기가 유리</td>
+</tr>
+<tr>
+<td>5~20%</td>
+<td>인덱스 + 클러스터링 팩터에 따라 판단</td>
+<td>운반량이 관건</td>
+</tr>
+<tr>
+<td>20%↑</td>
+<td>풀스캔·해시 조인·파티션 프루닝</td>
+<td>인덱스는 오히려 느리다</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 조건 컬럼의 실제 분포 확인 (추정과 실제를 비교)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> total,
+       <span class="t-kw">COUNT</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> settle_ym = <span class="t-st">'202611'</span> <span class="t-kw">THEN</span> <span class="t-num">1</span> <span class="t-kw">END</span>) <span class="t-kw">AS</span> target_rows,
+       ROUND(<span class="t-num">100</span> * <span class="t-kw">COUNT</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> settle_ym = <span class="t-st">'202611'</span> <span class="t-kw">THEN</span> <span class="t-num">1</span> <span class="t-kw">END</span>) / <span class="t-kw">COUNT</span>(*), <span class="t-num">2</span>) <span class="t-kw">AS</span> pct
+<span class="t-kw">FROM</span>   settle.txn_hist;</code></pre></div>
+<p>그날 리포트의 조건은 1년치(전체의 10%)였다. 인덱스로 10%를 읽으면 랜덤 I/O가 폭발한다. 그래서 정답은 "인덱스를 태운다"가 아니라 <strong>파티션 프루닝 + 해시 조인 + 요약 테이블</strong>이었다. 반대로 보정 배치는 100,000건씩 좁은 범위를 잡으므로 인덱스 range scan이 정답이었다. <strong>같은 테이블, 같은 시간대, 정반대의 답</strong>이다.</p>
+<h3 id="74-체크리스트-그대로-쓰는-표">7.4 체크리스트 (그대로 쓰는 표)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>항목</th>
+<th>판정 기준</th>
+<th>확인 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>루프 안 커밋이 없는가</td>
+<td>커밋이 커서 밖에 있는가</td>
+<td>코드 리뷰, <code>v$transaction.used_ublk</code> 추이</td>
+</tr>
+<tr>
+<td>2</td>
+<td>커밋 단위가 업무 단위인가</td>
+<td>커밋 수 ≈ 청크 수 (행 수 아님)</td>
+<td><code>v$sysstat</code>의 <code>user commits</code> 증가율</td>
+</tr>
+<tr>
+<td>3</td>
+<td>한 트랜잭션이 30분을 넘지 않는가</td>
+<td><code>used_ublk</code> × 블록크기 &lt; Undo 여유</td>
+<td><code>v$transaction</code>, <code>dba_undo_extents</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>조회가 보존 시간보다 짧은가</td>
+<td><code>maxquerylen &lt; tuned_undoretention</code></td>
+<td><code>v$undostat</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>정렬이 인덱스로 대체됐는가</td>
+<td><code>SORT ORDER BY</code> 스텝 제거</td>
+<td><code>DBMS_XPLAN</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>읽는 행 수가 줄었는가</td>
+<td><code>gets_per_exec</code> 감소</td>
+<td><code>dba_hist_sqlstat</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>대량 커밋 후 cleanout을 유도했는가</td>
+<td>배치 끝에 풀스캔 1회</td>
+<td>코드 리뷰</td>
+</tr>
+<tr>
+<td>8</td>
+<td>마감 배치와 리포트가 같은 창에 있는가</td>
+<td>시간 분리 또는 대상 분리</td>
+<td>배치 스케줄</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="8-그날-밤-조치와-다음-달">8. 그날 밤 조치와 다음 달</h2>
+<p>복구는 원인 제거보다 먼저였다.</p>
+<ol>
+<li><strong>리포트 재실행</strong>: 보정 배치가 끝난 02:52 이후, 03:10에 단독으로 돌려 38분에 완료. 배치와 겹치지 않으면 Undo 압력이 절반이라 1555가 나지 않았다.</li>
+<li><strong>임시 보존 시간 상향</strong>: <code>undo_retention</code> 900 → 3,600. 다만 테이블스페이스가 그대로라 이 값은 지켜지지 않았다(다음 구간 <code>TUNED_UNDORETENTION</code>은 여전히 2,0xx초). <strong>공간 없는 보존 시간 상향은 효과가 없다</strong>는 것을 그 자리에서 확인했다.</li>
+<li><strong>보정 배치 조건 추가</strong>: <code>fee &lt;&gt; ...</code> 조건으로 갱신 대상 38% 감소, 청크 경계를 정산 API의 인기 행 구간(계정 4,000개)과 분리.</li>
+<li><strong>정산 API 커밋 묶음</strong>: 요청 1건 = 커밋 1건에서 <strong>20건 단위 커밋</strong>으로 변경. 커밋 수가 1/20로 줄었다.</li>
+</ol>
+<p>그리고 다음 주에 구조를 바꿨다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) Undo 테이블스페이스 확장 (4GB → 12GB, autoextend 상한 24GB)</span>
+<span class="t-kw">ALTER</span> DATABASE DATAFILE <span class="t-st">'/u01/oradata/PROD/undotbs01.dbf'</span> RESIZE 12G;
+<span class="t-kw">ALTER</span> DATABASE DATAFILE <span class="t-st">'/u01/oradata/PROD/undotbs01.dbf'</span>
+  AUTOEXTEND <span class="t-kw">ON</span> NEXT 1G MAXSIZE 24G;
+
+<span class="t-cm">-- 2) 보존 시간과 보장</span>
+<span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> undo_retention = <span class="t-num">3600</span> SCOPE = BOTH;
+<span class="t-kw">ALTER</span> TABLESPACE undotbs1 RETENTION GUARANTEE;
+
+<span class="t-cm">-- 3) 설정 확인</span>
+<span class="t-kw">SELECT</span> tablespace_name, retention <span class="t-kw">FROM</span> dba_tablespaces <span class="t-kw">WHERE</span> contents = <span class="t-st">'UNDO'</span>;
+<span class="t-kw">SELECT</span> name, value <span class="t-kw">FROM</span> v$parameter <span class="t-kw">WHERE</span> name = <span class="t-st">'undo_retention'</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 4) 리포트 인덱스 (정렬 제거용)</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> settle.idx_txn_hist_mer_dt
+  <span class="t-kw">ON</span> settle.txn_hist (merchant_id, txn_dt, txn_id)
+  ONLINE COMPUTE STATISTICS;
+
+<span class="t-cm">-- 5) 배치 스케줄 분리: 보정 01:00~02:00, 리포트 03:00~</span>
+<span class="t-kw">BEGIN</span>
+  DBMS_SCHEDULER.set_attribute(<span class="t-st">'JOB_MONTHLY_RPT'</span>, <span class="t-st">'repeat_interval'</span>,
+    <span class="t-st">'FREQ=MONTHLY; BYMONTHDAY=1; BYHOUR=3; BYMINUTE=0'</span>);
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p>결과는 이랬다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이전</th>
+<th>이후</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>리포트 소요</td>
+<td>55분(실패)</td>
+<td>18분</td>
+</tr>
+<tr>
+<td>보정 배치 소요</td>
+<td>52분(사고일, 평시 45분)</td>
+<td>46분</td>
+</tr>
+<tr>
+<td>커밋 수(1시간)</td>
+<td>108만</td>
+<td>5.4만</td>
+</tr>
+<tr>
+<td><code>log file sync</code> 평균</td>
+<td>14ms</td>
+<td>2.1ms</td>
+</tr>
+<tr>
+<td><code>enq: TX</code> 대기</td>
+<td>1,860회 / 평균 4.1초</td>
+<td>0회</td>
+</tr>
+<tr>
+<td><code>ORA-01555</code></td>
+<td>12회</td>
+<td>0회(2회 마감 연속)</td>
+</tr>
+<tr>
+<td>Undo 사용 피크</td>
+<td>3.9GB / 4GB</td>
+<td>2.1GB / 12GB</td>
+</tr>
+</tbody>
+</table></div>
+<p>보정 배치는 사고일(52분)보다 6분 빨라졌고, 평시(45분)와 거의 같다. 갱신 행이 38% 줄어든 것이 락 대기 소멸을 상쇄했다. <strong>1555와 락 대기를 없애는 비용은 사실상 0</strong>이었다. 마감 배치를 6분 줄이면서 재실패 위험을 없앴다.</p>
+<hr />
+<h2 id="9-정리--다음에-같은-냄새가-나면-이-순서로-본다">9. 정리 — 다음에 같은 냄새가 나면 이 순서로 본다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>확인할 것</th>
+<th>명령/뷰</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>DB가 바빴나, 기다렸나</td>
+<td><code>DB Time</code>, <code>DB CPU</code>, AAS</td>
+</tr>
+<tr>
+<td>2</td>
+<td>CPU 비중이 높나</td>
+<td>Time Model, <code>v$sysmetric</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Top 5를 총시간·횟수·평균으로 분해</td>
+<td>AWR Top Events 또는 <code>dba_hist_system_event</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>각 이벤트의 당사자</td>
+<td><code>v$active_session_history</code>(sql_id, current_obj#, blocking_session, p1~p3)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>에러가 있었나 (표에 안 보이는 것)</td>
+<td>alert log, <code>v$undostat.ssoldercnt</code>, <code>v$sysstat</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>Undo가 보존 시간보다 짧았나</td>
+<td><code>maxquerylen</code> vs <code>tuned_undoretention</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Undo 크기가 충분한가</td>
+<td><code>UR × UPS × DBS</code>, <code>dba_undo_extents</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>코드가 원인인가</td>
+<td>커밋 위치, 커서 유지, 정렬, 읽는 행 수</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>하지 말 것 (그날 배운 순서)</strong></p>
+<ul>
+<li><strong><code>undo_retention</code>만 올리지 않는다.</strong> 공간이 없으면 자동 튜닝이 다시 줄인다. 크기 산정 → 확장 → 보장 순서다.</li>
+<li><strong>보장을 먼저 켜지 않는다.</strong> <code>ORA-30036</code>으로 배치가 죽는다. 실패가 조회에서 갱신으로 옮겨 갈 뿐이다.</li>
+<li><strong><code>undo_management = MANUAL</code>(롤백 세그먼트)로 되돌리지 않는다.</strong> 1555는 사라지지 않고, 관리만 어려워진다.</li>
+<li><strong><code>_undo_autotune = FALSE</code>를 먼저 만지지 않는다.</strong> 보존 시간이 고정되어 공간 압박 시 오히려 1555가 늘 수 있다.</li>
+<li><strong>블로커 세션을 먼저 죽이지 않는다.</strong> <code>enq: TX</code>의 블로커는 대개 정상 배치다. 죽이면 재작업이 늘고, 원인은 그대로다. 어떤 트랜잭션이 얼마나 오래 잡고 있는지를 먼저 본다.</li>
+<li><strong>Top 5에 있다고 다 고치지 않는다.</strong> <code>direct path read</code>는 정상 동작일 수 있다. 정상인 것을 손대면 다른 곳이 나빠진다.</li>
+<li><strong>비율 지표(Buffer Hit %)로 판단하지 않는다.</strong> 절대량과 평균으로 판단한다.</li>
+</ul>
+<p><strong>한 줄 요약</strong>: 대기 이벤트는 "어디가 아픈지"가 아니라 <strong>"무엇을 하고 있었는지"</strong> 를 알려준다. 그날 다섯 개의 이벤트는 전부 같은 문장을 가리키고 있었다. <em>한 건씩 처리하는 배치.</em></p>
+<hr />
+<h2 id="10-남은-질문-다음-노트-예고">10. 남은 질문 (다음 노트 예고)</h2>
+<ul>
+<li><strong>Undo Advisor(<code>DBMS_ADVISOR</code>)</strong> 의 권고값과 내 계산식이 얼마나 다른가. 마감 피크를 반영하는지 확인해 봐야겠다.</li>
+<li><strong>Data Guard 스탠바이에서의 보존 시간.</strong> <code>TUNED_UNDORETENTION</code>이 스탠바이에서는 의미가 없다고 문서에 적혀 있다. Active Data Guard 리포트를 돌릴 때 1555 위험이 어떻게 달라지는가.</li>
+<li><strong>19c Automatic Indexing</strong>이 <code>db file sequential read</code>를 늘리는 방향으로 동작할 때가 있는지. 인덱스 추가가 항상 옳지 않다는 것을 자동화가 아는가.</li>
+<li><strong>MySQL/PostgreSQL과의 비교.</strong> MySQL은 Undo가 아니라 History List와 Purge로 같은 문제를 다루고, PostgreSQL은 dead tuple과 vacuum으로 다룬다. 1555에 해당하는 실패가 "조회 실패"가 아니라 "테이블 비대"로 나타난다는 차이가 흥미롭다. 다음 노트에서 나란히 정리해 보려 한다.</li>
+</ul>
+<p>읽으면서 정리한 것 중 확실한 것만 적었다. 환경에 따라 수치와 기본값이 다를 수 있으니, 자기 시스템의 <code>V$UNDOSTAT</code>으로 다시 계산해 보시길. 틀린 부분이나 다른 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
+<hr />
+<p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.2 Oracle 심화)에 케이스와 함께 묶어 두었습니다</em></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-online-ddl-chunk-delete/"><span>이전 글</span><strong>수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하는 법 (InnoDB Purge · 청크 삭제 · 파티션 DROP)</strong></a><a class="pn next" href="/posts/2026-12-11-oracle-bind-peeking/"><span>다음 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-awr-ora01555/", "keywords": "Oracle, AWR, 장애대응, SQL 튜닝, 실행계획, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

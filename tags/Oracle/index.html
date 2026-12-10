@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#Oracle — 미니데이터</title>
-<meta name="description" content="Oracle 태그의 글 2편">
+<meta name="description" content="Oracle 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#Oracle — 미니데이터">
-<meta property="og:description" content="Oracle 태그의 글 2편">
+<meta property="og:description" content="Oracle 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/Oracle/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#Oracle</h1>
-  <p class="lede">2편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="Oracle|AWS|DMS|Aurora|PostgreSQL|무중단 배포">
@@ -66,6 +66,19 @@
     <h2>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</h2>
     <p class="card-desc">같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.</p>
     <div class="card-tags"><span class="tag">#Oracle</span><span class="tag">#바인드피킹</span><span class="tag">#ACS</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-oracle-awr-ora01555/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>30분</span>
+      <span class="series">연구노트 11 · Oracle 심화</span>
+    </div>
+    <h2>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계</h2>
+    <p class="card-desc">AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.</p>
+    <div class="card-tags"><span class="tag">#Oracle</span><span class="tag">#AWR</span><span class="tag">#장애대응</span><span class="tag">#SQL 튜닝</span><span class="tag">#실행계획</span><span class="tag">#DBA</span></div>
   </a>
 </article></div>
 </section></main>

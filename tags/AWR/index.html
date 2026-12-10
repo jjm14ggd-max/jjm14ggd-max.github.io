@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#AWR — 미니데이터</title>
+<meta name="description" content="AWR 태그의 글 1편">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="#AWR — 미니데이터">
+<meta property="og:description" content="AWR 태그의 글 1편">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tags/AWR/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=4af0b053">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<section class="wrap-narrow page-head">
+  <a class="back" href="/tags/">← 전체 태그</a>
+  <h1>#AWR</h1>
+  <p class="lede">1편의 글</p>
+</section>
+<section class="wrap listing">
+  <div class="cards"><article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-oracle-awr-ora01555/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>30분</span>
+      <span class="series">연구노트 11 · Oracle 심화</span>
+    </div>
+    <h2>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계</h2>
+    <p class="card-desc">AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.</p>
+    <div class="card-tags"><span class="tag">#Oracle</span><span class="tag">#AWR</span><span class="tag">#장애대응</span><span class="tag">#SQL 튜닝</span><span class="tag">#실행계획</span><span class="tag">#DBA</span></div>
+  </a>
+</article></div>
+</section></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>
