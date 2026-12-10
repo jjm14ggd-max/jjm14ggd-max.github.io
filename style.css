@@ -1439,8 +1439,12 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   }
 }
 @media (max-width: 430px) {
+  /* 4개 항목이 한 줄에 들어가도록: RSS 는 푸터에 그대로 있다 */
   .nav a {
     font-size: 13px;
     padding: 6px 6px;
+  }
+  .nav a[href="/feed.xml"] {
+    display: none;
   }
 }
