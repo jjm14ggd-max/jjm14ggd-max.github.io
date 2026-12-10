@@ -724,6 +724,502 @@ RULES = [
 <p><em>이 노트에서 정리한 인덱스 튜닝·동기화 점검 쿼리는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.4 AI×DB 실무 가이드)에 케이스와 함께 묶어 두었습니다</em></p>]]></content:encoded>
   </item>
   <item>
+    <title>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 08 · PostgreSQL 16.2 · 스트리밍 복제 / Failover / RTO·RPO 실측</strong><br />
+환경: PostgreSQL 16.2 두 노드(같은 호스트, 포트만 다른 15432 / 15433) · 워커 4 × 트랜잭션당 INSERT 1건 × 12초 부하 · 5개 시나리오 23회 반복<br />
+읽은 것: PostgreSQL 16 문서(Log-Shipping Standby Servers, <code>pg_stat_replication</code>, <code>pg_ctl promote</code>, <code>synchronous_commit</code> 단계), <code>postgresql.auto.conf</code>·<code>standby.signal</code> 동작<br />
+결론부터: <strong>RTO는 promote가 지배한다(112~546ms). async 유실은 링크 RTT × 커밋 레이트 규모(0~25건)이고, sync는 8회 전부 0건 — 대신 커밋 지연이 12.5배가 된다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-문서의-rto와-내-rto는-다른-숫자다">1. 문서의 RTO와 내 RTO는 다른 숫자다</h2>
+<p>"Multi-AZ면 60초, 스트리밍 복제 promote면 1초" 같은 문장을 어디서든 읽을 수 있다. 그런데 그 숫자를 우리 서비스에 그대로 쓸 수 있는가? 못 쓴다. 이유는 세 가지다.</p>
+<ol>
+<li><strong>"복구"의 정의가 다르다.</strong> <code>pg_ctl promote</code>가 끝난 시각은 "DB가 쓰기를 받을 수 있다"일 뿐이다. 앱은 그 사실을 모르고, 커넥션은 이미 끊겼고, 커넥션 풀은 죽은 노드를 가리키고 있다. 서비스가 복구된 시각은 <strong>앱이 다시 커밋을 성공한 시각</strong>이다.</li>
+<li><strong>누가 장애를 아는지가 다르다.</strong> 내가 손으로 promote하는 랩과, Patroni/클러스터 매니저가 ttl 지나서 promote하는 운영은 앞단에 "검지"라는 단계가 하나 더 붙는다.</li>
+<li><strong>데이터를 얼마나 잃는지는 모드 이름이 아니라 그 순간의 WAL 위치가 결정한다.</strong> <code>async</code>라는 단어는 "잃을 수 있다"만 말해 주지 "몇 건"을 말해 주지 않는다.</li>
+</ol>
+<p>그래서 랩을 만들었다. 두 노드를 실제로 띄우고, 부하를 흘리면서 primary를 죽이고, standby를 promote하고, 앱이 첫 커밋을 받을 때까지를 쟀다. 23회 돌렸다.</p>
+<hr />
+<h2 id="2-실험대">2. 실험대</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">        ┌──────────────┐   WAL stream    ┌──────────────┐
+  load  │  primary     │ ───────────────▶│  standby     │
+  4 x   │  :15432      │  async / sync   │  :15433      │
+  INSERT│  wal_level=replica              │  hot_standby │
+        └──────┬───────┘                 └──────┬───────┘
+               │ ① SIGQUIT (crash)              │ ② pg_ctl promote -w
+               ▼                                ▼
+          죽은 primary                    새 primary (read-write)
+               └──────── ③ 앱 재연결 후 첫 커밋 ───────┘</code></pre></div>
+<p>굳이 노드를 두 대의 서버로 나누지 않고 <strong>같은 호스트에 포트만 다르게</strong> 띄웠다. 네트워크 변수를 빼고 "복제·승격" 자체의 비용만 보려는 선택이고, 대신 링크 조건은 별도 시나리오로 주입했다(§5의 편도 20ms 릴레이).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>엔진</td>
+<td>PostgreSQL 16.2 (initdb / pg_basebackup / pg_ctl / postgres)</td>
+</tr>
+<tr>
+<td>복제</td>
+<td>물리 스트리밍 복제, replication slot(<code>standby1</code>), <code>wal_keep_size=512MB</code></td>
+</tr>
+<tr>
+<td>인증</td>
+<td>scram-sha-256 (앱·복제 모두)</td>
+</tr>
+<tr>
+<td>테이블</td>
+<td><code>lab_orders(id bigserial, worker int, amount numeric, payload text 200B, created_at)</code></td>
+</tr>
+<tr>
+<td>부하</td>
+<td>psycopg3 워커 4개, autocommit, 트랜잭션당 INSERT 1건, 12초</td>
+</tr>
+<tr>
+<td>크래시</td>
+<td>postmaster에 <code>SIGQUIT</code> 직행 (immediate shutdown, 체크포인트 없음)</td>
+</tr>
+<tr>
+<td>승격</td>
+<td><code>pg_ctl promote -w -t 60</code> → <code>pg_is_in_recovery() = false</code> 5ms 폴링</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="크래시를-pg_ctl--m-immediate-stop으로-하지-않은-이유">크래시를 <code>pg_ctl -m immediate stop</code>으로 하지 않은 이유</h3>
+<p><code>pg_ctl -m immediate stop</code>도 같은 즉시 종료지만, 이 명령은 <strong>종료가 끝날 때까지 기다린다</strong>. 그 대기(~100ms)가 RTO에 섞이면 "크래시 시각"이 흐려진다. 그래서 postmaster에 직접 시그널을 보내고 시각을 찍었다. 이때 primary 로그 마지막 두 줄은 이렇게 남는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">LOG:  received immediate shutdown request
+LOG:  database system is shut down</code></pre></div>
+<p>(다음에 그 데이터 디렉터리로 다시 기동하면 <code>database system was not properly shut down; automatic recovery in progress</code>가 남는다 — 즉 체크포인트 없이 죽었다는 증거다.)</p>
+<p>원자료는 <code>results/2026-12-11/*/logs/primary.log</code>에 있다.</p>
+<h3 id="유실은-커밋-성공-응답-기준으로-센다">유실은 "커밋 성공 응답 기준"으로 센다</h3>
+<p>이 부분이 이 랩에서 가장 공들인 곳이다. 각 워커는 <code>COMMIT</code>이 성공한 <strong>뒤에</strong> 자기 파일에 <code>행 id / 워커 / 커밋시각(ns) / 소요(ns)</code>를 한 줄씩 남긴다(line buffered, 프로세스가 죽어도 OS까지는 내려간다). failover 뒤 새 primary에서 <code>SELECT id FROM lab_orders</code>로 실제 id 집합을 받아 <strong>차집합</strong>을 구한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">committed_ids = {커밋 성공 로그의 id}
+present_ids   = {새 primary의 id}
+lost          = committed_ids - present_ids      <span class="t-cm"># 앱이 "저장됐다"고 믿은 데이터 중 사라진 것</span></code></pre></div>
+<p>"primary에 몇 건 있었나"를 세는 방식은 쓸 수 없다. primary는 이미 죽었고, 세려고 붙으면 그 자체가 primary를 살리는 일이 된다.</p>
+<hr />
+<h2 id="3-rto를-세-조각으로-쪼갰다">3. RTO를 세 조각으로 쪼갰다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조각</th>
+<th>시작 → 끝</th>
+<th>실측 범위 (23회)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>검지</td>
+<td>크래시 → 앱이 받은 첫 오류</td>
+<td>13.7 ~ 349.1ms</td>
+</tr>
+<tr>
+<td>promote</td>
+<td>크래시 → <code>pg_is_in_recovery()=false</code></td>
+<td>111.9 ~ 545.8ms</td>
+</tr>
+<tr>
+<td>재연결</td>
+<td>read-write 확인 → 첫 커밋 성공</td>
+<td>0.2 ~ 42.6ms</td>
+</tr>
+<tr>
+<td><strong>RTO</strong></td>
+<td><strong>크래시 → 첫 커밋 성공</strong></td>
+<td><strong>142.1 ~ 561.8ms, p50 150~245ms</strong> (별도 1회 5,165ms — §5)</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 세 조각을 나눠 놓으면 "RTO 개선"이 어디를 고치는 일인지가 바로 보인다. 예를 들어 커넥션 풀 튜닝(재연결)으로 줄일 수 있는 건 최대 40ms 남짓이다. RTO를 초 단위로 줄이려면 promote 앞단을 손봐야 한다.</p>
+<hr />
+<h2 id="4-결과-5개-시나리오--23회">4. 결과: 5개 시나리오 × 23회</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">RTO p50 (min~max) ms</th>
+<th style="text-align: right;">검지 p50</th>
+<th style="text-align: right;">promote p50</th>
+<th style="text-align: right;">재연결 p50</th>
+<th style="text-align: right;">유실 커밋 p50 (min~max)</th>
+<th style="text-align: right;">유실률</th>
+<th style="text-align: right;">flush gap p50</th>
+<th style="text-align: right;">커밋 p50 / p95 ms</th>
+<th style="text-align: right;">TPS p50</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>async-local</code> (같은 호스트)</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">227.9 (149.8~256.7)</td>
+<td style="text-align: right;">28.3</td>
+<td style="text-align: right;">212.3</td>
+<td style="text-align: right;">4.3</td>
+<td style="text-align: right;">3 (0~5)</td>
+<td style="text-align: right;">0.02%</td>
+<td style="text-align: right;">1.8 KB</td>
+<td style="text-align: right;">3.75 / 7.37</td>
+<td style="text-align: right;">765</td>
+</tr>
+<tr>
+<td><code>async-wan</code> (편도 20ms)</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">152.2 (145.1~433.5)</td>
+<td style="text-align: right;">16.6</td>
+<td style="text-align: right;">114.9</td>
+<td style="text-align: right;">13.6</td>
+<td style="text-align: right;">15 (4~24)</td>
+<td style="text-align: right;">0.09%</td>
+<td style="text-align: right;">20.3 KB</td>
+<td style="text-align: right;">3.64 / 6.99</td>
+<td style="text-align: right;">847</td>
+</tr>
+<tr>
+<td><code>async-wan-drop</code> (+전송중 WAL 폐기)</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">151.5 (142.1~328.8)</td>
+<td style="text-align: right;">17.7</td>
+<td style="text-align: right;">116.7</td>
+<td style="text-align: right;">11.5</td>
+<td style="text-align: right;">22 (6~25)</td>
+<td style="text-align: right;">0.12%</td>
+<td style="text-align: right;">20.8 KB</td>
+<td style="text-align: right;">3.56 / 7.67</td>
+<td style="text-align: right;">737</td>
+</tr>
+<tr>
+<td><code>sync-local</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">245.3 (142.5~428.5)</td>
+<td style="text-align: right;">14.0</td>
+<td style="text-align: right;">213.5</td>
+<td style="text-align: right;">1.1</td>
+<td style="text-align: right;">0 (0~0)</td>
+<td style="text-align: right;">0.00%</td>
+<td style="text-align: right;">1.0 KB</td>
+<td style="text-align: right;">5.54 / 10.61</td>
+<td style="text-align: right;">504</td>
+</tr>
+<tr>
+<td><code>sync-wan</code></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">149.0 (147.8~561.8)</td>
+<td style="text-align: right;">19.8</td>
+<td style="text-align: right;">119.1</td>
+<td style="text-align: right;">12.1</td>
+<td style="text-align: right;">0 (0~0)</td>
+<td style="text-align: right;">0.00%</td>
+<td style="text-align: right;">1.8 KB</td>
+<td style="text-align: right;"><strong>46.98</strong> / 51.72</td>
+<td style="text-align: right;"><strong>82</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>합계: async 15회에서 커밋 221,212건 중 <strong>171건(0.077%) 유실</strong>, sync 8회에서 66,547건 중 <strong>0건</strong>.</p>
+<p>같은 스크립트·같은 데이터·같은 호스트인데도 RTO가 142ms에서 561ms까지 벌어졌다. 표본이 5회(일부 3회)뿐이라 p50과 min~max까지만 말할 수 있고, 소수점 비교는 의미가 없다.</p>
+<hr />
+<h2 id="5-promote는-안에서-무엇을-하는가-그리고-왜-112ms와-213ms로-갈렸나">5. promote는 안에서 무엇을 하는가 (그리고 왜 112ms와 213ms로 갈렸나)</h2>
+<p><code>pg_ctl promote</code>는 standby에 <code>pg_promote()</code>를 호출하게 만든다. 서버가 하는 일은 대략 이 순서다.</p>
+<ol>
+<li><strong>복구(recovery)를 끝낸다.</strong> 스트리밍으로 받은 WAL을 가능한 데까지 재생하고, 마지막으로 재생한 지점에서 복구를 종료한다. 이때 archive나 <code>restore_command</code>가 있으면 남은 WAL을 끌어온다(이 랩에는 없다).</li>
+<li><strong>timeline을 올린다.</strong> 새 timeline ID를 만들고 <code>pg_wal</code>에 <code>.history</code> 파일을 남긴다. 같은 WAL 지점에서 갈라진 두 primary를 나중에 구분하기 위한 장치다.</li>
+<li><strong>체크포인트를 찍고 쓰기를 연다.</strong> 여기까지 끝나면 <code>pg_is_in_recovery()</code>가 <code>false</code>가 되고, 그때부터 INSERT가 된다.</li>
+</ol>
+<p>실측 promote 시간은 <strong>112~124ms 군</strong>과 <strong>212~245ms 군</strong>으로 갈렸고, 예외로 313ms·546ms가 있었다. 같은 조건에서 왜 두 갈래인지는 이 실험만으로 특정하지 못했다. 추정컨대 승격 순간 <strong>재생해야 할 WAL 잔량과 그 직전 체크포인트 상태</strong>(<code>checkpoint_timeout</code>이 아니라 승격 시 강제로 하는 체크포인트의 dirty page 양)가 갈림을 만든다. 이건 다음에 조건을 고정해 다시 재야 할 지점이다 — <strong>원인을 모르는 숫자를 원인처럼 쓰지 않는다.</strong></p>
+<p>한 가지는 확실하다. <strong>RTO의 대부분은 promote다.</strong> 검지와 재연결을 0으로 만들어도 RTO는 112ms 아래로 내려가지 않는다.</p>
+<h3 id="promote의-5초-꼬리--p50만-보면-놓치는-것">promote의 5초 꼬리 — p50만 보면 놓치는 것</h3>
+<p>같은 조건(편도 20ms + 크래시 순간 전송 중 바이트 폐기) 11회 중 1회, promote가 <strong>5,119ms</strong>였다. standby 로그가 이유를 그대로 보여준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">02:32:48.548 [94] FATAL:  could not send data to WAL stream: server closed the connection unexpectedly
+02:32:48.548 [53] LOG:  invalid record length at 0/33EC908: expected at least 24, got 0
+02:32:48.549 [53] LOG:  received promote request
+02:32:48.549 [53] LOG:  waiting for WAL to become available at 0/33EC920
+02:32:53.549 [53] LOG:  redo done at 0/33EC8E0 ... elapsed: 20.37 s
+02:32:53.556 [53] LOG:  selected new timeline ID: 2
+02:32:53.630 [53] LOG:  archive recovery complete</code></pre></div>
+<p>promote 요청은 <code>48.549</code>에 이미 받았다. 그런데 startup 프로세스는 마지막 레코드가 잘린 지점(<code>0/33EC908</code>)에서 다음 WAL(<code>0/33EC920</code>)을 기다리기 시작했고, <strong>정확히 5.000초 뒤</strong>에야 복구를 끝냈다. 5.000초는 <code>wal_retrieve_retry_interval</code>의 기본값이다.</p>
+<p>즉 <strong>WAL 스트림 끝이 잘린 상태에서 promote가 오면 "더 받을 WAL이 없다"를 확인하는 데 그 간격이 붙을 수 있다.</strong> 이건 p50을 150ms로 만들어 놓고도 p99를 5초로 만드는 종류의 비용이다. 장애 조치 SLO를 p99로 잡는다면 반드시 넣어야 하는 항목이고, 조정할 손잡이(<code>wal_retrieve_retry_interval</code>)도 명확하다.</p>
+<p>물론 이건 <strong>11회 중 1회</strong>다. 재확인 5회에서는 재현되지 않았고, 인과를 확정하려면 이 파라미터를 500ms로 낮춰 같은 조건에서 꼬리가 사라지는지 봐야 한다. 원자료는 <code>results/2026-12-11/tail-check/</code>에 그대로 남겼다. <strong>한 번 본 것을 법칙으로 쓰지 않는다.</strong></p>
+<hr />
+<h2 id="6-유실은-어디서-생기나--모드가-아니라-flush-못-한-구간">6. 유실은 어디서 생기나 — "모드"가 아니라 "flush 못 한 구간"</h2>
+<p>async 복제에서 primary는 WAL을 standby로 보내 놓고 응답을 기다리지 않는다. 그래서 크래시 순간에 두 가지가 남는다.</p>
+<ol>
+<li>primary 안에 아직 <strong>소켓으로 못 넘긴</strong> WAL</li>
+<li>소켓을 넘어 standby에 도착했지만 <strong>standby가 디스크에 못 내린(flush 못 한)</strong> WAL</li>
+</ol>
+<p>promote는 standby가 <strong>받은</strong> WAL까지만 재생한다. 2번이 유실이 되는 지점이다. 그래서 크래시 직전 <code>pg_current_wal_lsn</code>(primary) − <code>flush_lsn</code>(standby)을 쟀다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 크래시 직전, primary에서</span>
+<span class="t-kw">SELECT</span> application_name, sync_state,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), sent_lsn)  <span class="t-kw">AS</span> sent_gap_bytes,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), flush_lsn) <span class="t-kw">AS</span> flush_gap_bytes,
+       write_lag, flush_lag, replay_lag
+<span class="t-kw">FROM</span>   pg_stat_replication
+<span class="t-kw">WHERE</span>  application_name = <span class="t-st">'standby1'</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>링크</th>
+<th style="text-align: right;">flush gap p50</th>
+<th style="text-align: right;">유실 커밋 (min~max)</th>
+<th style="text-align: right;">커밋 레이트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>같은 호스트 (왕복 &lt;1ms)</td>
+<td style="text-align: right;">0 ~ 3.8 KB</td>
+<td style="text-align: right;">0 ~ 5</td>
+<td style="text-align: right;">≈ 765/s</td>
+</tr>
+<tr>
+<td>편도 20ms (왕복 40ms)</td>
+<td style="text-align: right;">16~26 KB</td>
+<td style="text-align: right;">4 ~ 25</td>
+<td style="text-align: right;">≈ 800/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>방향은 명확하다. <strong>flush gap이 5~10배 커지면 유실 건수도 그만큼 커진다.</strong> 자릿수는 <code>RTT × 커밋 레이트</code>로 어림된다 — 40ms × 800/s ≈ 32건이 상한, 실측 p50 15건. 즉 <strong>RPO를 링크 RTT와 TPS로 미리 어림할 수 있다.</strong> 같은 리전 안(왕복 1ms 이하)이라면 async 유실은 "0~5건" 수준이고, 리전 간(왕복 40ms)이면 "수십 건"이 기본값이 된다.</p>
+<h3 id="전송-중-바이트를-폐기하는-크래시를-따로-재본-이유">"전송 중 바이트를 폐기하는 크래시"를 따로 재본 이유</h3>
+<p>프로세스만 죽이는 크래시(이 랩의 기본)에서는 <strong>커널 소켓 버퍼에 남은 바이트가 여전히 전달된다</strong>. 기계가 죽거나 링크가 끊기는 크래시는 그 바이트까지 사라진다. 이걸 흉내 내려고 복제 경로에 지연 릴레이를 넣고, 크래시 순간 릴레이를 <code>SIGKILL</code>해서 큐에 남은 WAL을 버리는 시나리오(<code>async-wan-drop</code>)를 추가했다.</p>
+<p>결과: <strong>결론이 바뀌지 않았다</strong>(p50 15건 → 22건, 범위 6~25). 이미 wal sender가 소켓에 다 넘긴 뒤였고, 유실은 standby가 flush하지 못한 구간에서 났기 때문이다. "전송 중 바이트를 버리는 모델"을 넣어도 자릿수는 그대로라는 것 — 이게 오히려 실무적으로 중요하다. <strong>크래시 모델을 정교하게 만드는 것보다 링크 RTT를 줄이는 게 RPO에 직접 듣는다.</strong></p>
+<hr />
+<h2 id="7-sync의-값-유실-0건-대신-커밋-지연-125배">7. sync의 값: 유실 0건, 대신 커밋 지연 12.5배</h2>
+<p><code>synchronous_commit</code>은 어디까지 기다릴지를 정한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>primary가 기다리는 것</th>
+<th>유실 가능성</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>off</code></td>
+<td>아무것도 안 기다림(로컬 flush도 나중)</td>
+<td>primary 크래시에도 유실</td>
+</tr>
+<tr>
+<td><code>local</code></td>
+<td>로컬 WAL flush</td>
+<td>async 복제면 standby 지연만큼 유실</td>
+</tr>
+<tr>
+<td><code>on</code> (기본)</td>
+<td>로컬 flush + <strong>standby flush</strong></td>
+<td>standby가 받은 것까지는 안전</td>
+</tr>
+<tr>
+<td><code>remote_write</code></td>
+<td>standby가 <strong>쓰기만</strong> (flush 전)</td>
+<td>standby OS 캐시 손실 시 유실 가능</td>
+</tr>
+<tr>
+<td><code>remote_apply</code></td>
+<td>standby가 <strong>재생까지</strong></td>
+<td>읽기 일관성까지 확보, 가장 느림</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 랩의 <code>sync</code> 시나리오는 <code>synchronous_standby_names='*'</code> + <code>synchronous_commit=on</code>이다. 결과는 8회 전부 유실 0건.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">커밋 p50</th>
+<th style="text-align: right;">커밋 p95</th>
+<th style="text-align: right;">TPS</th>
+<th style="text-align: right;">유실</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>async (같은 호스트)</td>
+<td style="text-align: right;">3.75ms</td>
+<td style="text-align: right;">7.37ms</td>
+<td style="text-align: right;">765</td>
+<td style="text-align: right;">0~5건</td>
+</tr>
+<tr>
+<td>sync (같은 호스트)</td>
+<td style="text-align: right;">5.54ms</td>
+<td style="text-align: right;">10.61ms</td>
+<td style="text-align: right;">504</td>
+<td style="text-align: right;">0건</td>
+</tr>
+<tr>
+<td>async (편도 20ms)</td>
+<td style="text-align: right;">3.64ms</td>
+<td style="text-align: right;">6.99ms</td>
+<td style="text-align: right;">847</td>
+<td style="text-align: right;">4~25건</td>
+</tr>
+<tr>
+<td><strong>sync (편도 20ms)</strong></td>
+<td style="text-align: right;"><strong>46.98ms</strong></td>
+<td style="text-align: right;"><strong>51.72ms</strong></td>
+<td style="text-align: right;"><strong>82</strong></td>
+<td style="text-align: right;"><strong>0건</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 호스트에서는 sync가 커밋당 1.8ms만 더 든다(로컬 왕복). 링크가 20ms 편도가 되는 순간 <strong>커밋 지연이 12.5배, 처리량이 1/9</strong>이 된다. 이건 "sync를 켤까"의 문제가 아니라 <strong>"이 트랜잭션이 47ms를 기다려도 되는가"</strong>의 문제다.</p>
+<p>실무 판단은 보통 이렇게 갈린다.</p>
+<ul>
+<li><strong>돈이 걸린 쓰기</strong>(주문 확정, 결제 승인, 잔액 변경): sync 또는 <code>remote_apply</code>. 47ms는 사람이 못 느낀다.</li>
+<li><strong>대량 로그·이벤트 적재</strong>: async. 재처리 가능하고, 몇 건 유실은 복구 스크립트로 메운다.</li>
+<li><strong>한 트랜잭션 안에 둘을 섞으면</strong> 가장 느린 쪽이 전체를 지배한다. 그래서 "테이블 단위 sync"가 아니라 <strong>트랜잭션 성격 단위로 경로를 나눈다.</strong></li>
+</ul>
+<hr />
+<h2 id="8-앱-쪽에서-본-failover-재연결은-0243ms-함정은-그다음이다">8. 앱 쪽에서 본 failover: 재연결은 0.2~43ms, 함정은 그다음이다</h2>
+<p>재연결 자체는 빨랐다. promote가 끝나 read-write가 확인된 뒤 첫 커밋까지 0.2~43ms. 워커가 50ms 간격으로 재시도하고 있었기 때문이다. 여기서 배운 것 세 가지.</p>
+<ol>
+<li><strong>재시도 간격이 곧 RTO다.</strong> 1초 간격으로 재시도하는 앱은 promote가 150ms에 끝나도 RTO가 1.1초가 된다. 백오프 상한을 짧게(50~200ms) 두고, failover 직후 몇 초는 하한을 낮추는 게 낫다.</li>
+<li><strong>idle 커넥션은 죽은 노드에 붙어 있다.</strong> 풀에 남아 있던 커넥션은 죽은 primary를 가리키고, 다음 요청이 그걸 잡으면 또 한 번 실패한다. failover 후 <strong>풀 전체를 비우는 훅</strong>(예: <code>pg_is_in_recovery</code> 확인 후 pool reset)이 없으면 RTO가 몇 배가 된다.</li>
+<li><strong>"커밋 성공 응답을 못 받은" 트랜잭션은 존재가 불명확하다.</strong> 앱이 타임아웃으로 실패 처리했는데 실제로는 커밋된 경우가 있다. 이 랩에서도 클라이언트 원장에 없는 행이 새 primary에 남아 있었다(sync 8회 중 5회에서 1~2행). <strong>재시도 로직은 반드시 멱등키</strong>를 써야 한다. 이건 RTO/RPO보다 훨씬 자주 사고를 낸다.</li>
+</ol>
+<hr />
+<h2 id="9-관리형으로-옮기면-무엇이-달라지나-rds-multi-az--read-replica">9. 관리형으로 옮기면 무엇이 달라지나 (RDS Multi-AZ / Read Replica)</h2>
+<p>랩에서 손으로 한 promote는 관리형에서 <strong>내가 하지 않는 일</strong>이 된다. 대신 다른 것을 재야 한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>직접 복제(이 랩)</th>
+<th>RDS Multi-AZ</th>
+<th>RDS Read Replica</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>방식</td>
+<td>물리 스트리밍 복제</td>
+<td>스토리지 동기 미러</td>
+<td>비동기 복제</td>
+</tr>
+<tr>
+<td>standby 접근</td>
+<td>가능(:15433)</td>
+<td><strong>불가(주소 없음)</strong></td>
+<td>가능(별도 엔드포인트)</td>
+</tr>
+<tr>
+<td>failover 주체</td>
+<td>내가 <code>pg_ctl promote</code></td>
+<td>RDS 자동 + DNS 전환</td>
+<td>자동 아님(<code>promote-read-replica</code>)</td>
+</tr>
+<tr>
+<td>내가 재는 것</td>
+<td>RTO·유실</td>
+<td><code>failover-db-instance</code> 소요, DNS 반영, 앱 재연결</td>
+<td>승격 후 데이터 시점, 승격 소요</td>
+</tr>
+</tbody>
+</table></div>
+<p>Terraform 40줄로 같은 구조를 코드로 남겨 뒀다(<code>terraform/rds-aurora-minimal/</code>).</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">resource "aws_db_instance" "primary" {
+  identifier                  = "${local.name}-primary"
+  engine                      = "postgres"
+  engine_version              = var.engine_version      # "16" — 마이너는 RDS가 고른다
+  instance_class              = var.instance_class
+  allocated_storage           = 20
+  storage_type                = "gp3"
+  db_name                     = "lab"
+  username                    = var.db_username
+  manage_master_user_password = true                    # 평문 비밀번호 없음
+  multi_az                    = true                    # 다른 AZ에 동기 미러 + DNS 전환
+  ...
+}
+
+resource "aws_db_instance" "replica" {
+  identifier          = "${local.name}-replica"
+  replicate_source_db = aws_db_instance.primary.identifier   # 비동기, 자동 승격 아님
+  ...
+}</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">terraform fmt -check -recursive   <span class="t-cm"># clean</span>
+terraform init -backend=false
+terraform validate                <span class="t-cm"># Success! The configuration is valid.</span></code></pre></div>
+<p>주의할 점 세 가지.</p>
+<ul>
+<li><strong>Multi-AZ standby는 주소가 없다.</strong> "standby에 붙어서 뭔가 해보기"가 불가능하다. 그래서 이 랩처럼 유실을 직접 세려면 <strong>Read Replica</strong>를 따로 두고 그쪽에서 재야 한다.</li>
+<li><strong>DNS가 RTO에 들어간다.</strong> 앱이 DNS를 캐시하면 TTL만큼 더 기다린다.</li>
+<li><strong><code>multi_az = true</code>는 비용이 2배다.</strong> 랩이 끝나면 <code>terraform destroy</code>. 그리고 Multi-AZ와 Read Replica를 동시에 켜면 인스턴스가 3개가 된다(primary+미러+replica).</li>
+</ul>
+<hr />
+<h2 id="10-재현하는-법">10. 재현하는 법</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># A) Docker — 두 노드만</span>
+<span class="t-kw">docker</span> compose up -d
+pip install -r requirements.txt
+LAB_MODE=<span class="t-kw">docker</span> ./scripts/test_failover.sh --mode async --link <span class="t-kw">local</span>
+LAB_MODE=<span class="t-kw">docker</span> ./scripts/test_failover.sh --mode sync  --link <span class="t-kw">local</span>
+
+<span class="t-cm"># B) 네이티브 PostgreSQL 16.2 (이 글의 숫자를 만든 방법)</span>
+<span class="t-kw">export</span> PG_BIN=/path/to/postgresql-16/bin
+./scripts/setup_cluster.sh                 <span class="t-cm"># initdb → pg_basebackup -R → 스트리밍 확인</span>
+./scripts/run_matrix.sh async-<span class="t-kw">local</span> 5      <span class="t-cm"># 회차마다 새 클러스터</span>
+./scripts/run_matrix.sh async-wan 5
+./scripts/run_matrix.sh async-wan-drop 5
+./scripts/run_matrix.sh sync-<span class="t-kw">local</span> 5
+./scripts/run_matrix.sh sync-wan 3
+python3 scripts/summary.py results/2026-12-11/runs.csv</code></pre></div>
+<p><code>test_failover.sh</code> 한 번의 흐름: 부하 시작 → 12초 → 5회 복제 상태 샘플(마지막은 크래시 직전) → 크래시 → promote → read-write 확인 → 3초 더 쓰기 → 워커 정지 → <code>analyze.py</code>가 RTO·유실 차집합 계산.</p>
+<hr />
+<h2 id="11-이-실험이-못-잰-것">11. 이 실험이 못 잰 것</h2>
+<ol>
+<li><strong>단일 호스트</strong> — 같은 커널, 같은 디스크. 디스크 장애·네트워크 단절의 특성이 빠졌다. 링크는 편도 20ms 지연으로만 흉내 냈고 대역폭 제한은 없다.</li>
+<li><strong>승격 결정 시간 0</strong> — 장애를 이미 아는 상태에서 promote를 시작했다. 운영 RTO = 검지 + 승격 결정 + promote + 재연결.</li>
+<li><strong>VIP/DNS 스위치 없음</strong> — 앱이 포트를 바꿔 즉시 찾아간다. DNS TTL 5~60초면 그만큼 늘어난다.</li>
+<li><strong>부하가 단순</strong> — 커넥션 4개, 트랜잭션당 1행. 롱트랜잭션·배치·풀 크기가 섞이면 promote 시간과 유실 단위가 달라진다.</li>
+<li><strong>RDS/Aurora는 프로비저닝만</strong> — 관리형 failover 시간은 이 랩에서 재지 않았다. 같은 하네스를 RDS에 붙이는 게 다음 단계다.</li>
+<li><strong>표본 5회</strong> — p50과 min~max만 신뢰한다. promote가 112ms 군과 213ms 군으로 갈린 원인은 미확정이다.</li>
+<li><strong>fsync 가정</strong> — <code>fsync=on</code>이지만 스토리지 캐시 손실(전원 장애)은 모델링하지 않았다.</li>
+</ol>
+<hr />
+<h2 id="12-장애-조치-런북으로-남기는-체크리스트">12. 장애 조치 런북으로 남기는 체크리스트</h2>
+<p><strong>미리 재둬야 하는 것</strong></p>
+<ul>
+<li>[ ] 우리 링크의 왕복 RTT (async RPO ≈ RTT × TPS)</li>
+<li>[ ] 우리 TPS에서 <code>pg_ctl promote</code> 소요(112~546ms 범위가 나왔다)</li>
+<li>[ ] 앱 재시도 간격과 풀 리셋 방식 → 여기서 RTO가 결정된다</li>
+<li>[ ] <code>synchronous_commit</code> 단계별 커밋 p50 (sync는 12.5배가 됐다)</li>
+</ul>
+<p><strong>장애 중 확인 순서</strong></p>
+<ol>
+<li>standby가 <code>pg_is_in_recovery() = true</code>이고 <code>pg_stat_replication</code>에 <code>streaming</code>인지 (아니면 promote하면 데이터가 더 날아간다)</li>
+<li><code>pg_last_wal_replay_lsn()</code>과 마지막 커밋 시각</li>
+<li>promote → <code>pg_is_in_recovery() = false</code> 확인</li>
+<li>앱 커넥션 풀 리셋, DNS/VIP 전환</li>
+<li><strong>유실 판정</strong>: 앱이 커밋 성공으로 기록한 id 집합 − 새 primary의 id 집합</li>
+</ol>
+<p><strong>하지 말 것</strong></p>
+<ul>
+<li>[ ] 옛 primary를 그냥 다시 켜서 쓰기 받기 (timeline이 갈라진 두 primary가 된다 → <code>pg_rewind</code> 또는 재구축)</li>
+<li>[ ] promote 전에 standby를 재시작하기 (받은 WAL을 다시 재생하는 시간이 RTO에 더해진다)</li>
+<li>[ ] sync를 켜 놓고 링크 RTT를 안 재기 (커밋 지연이 12.5배가 된 사례)</li>
+</ul>
+<hr />
+<h2 id="13-다음-노트-예고">13. 다음 노트 예고</h2>
+<ul>
+<li><code>pg_rewind</code>로 <strong>옛 primary를 replica로 되돌리는</strong> 절차와 소요 시간(이번엔 회차마다 클러스터를 새로 만들었다).</li>
+<li>Patroni + etcd로 <strong>검지·승격 결정까지 포함한 RTO</strong>.</li>
+<li>RDS에서 같은 하네스로 <code>failover-db-instance</code> 시간과 DNS 반영 시간 측정.</li>
+<li><code>remote_write</code> / <code>remote_apply</code>로 sync의 세 단계를 각각 재기.</li>
+</ul>
+<p><em>원자료와 코드: <code>results/2026-12-11/</code>(runs.csv, 23개 실행 폴더), <code>scripts/</code>, <code>terraform/rds-aurora-minimal/</code></em></p>]]></content:encoded>
+  </item>
+  <item>
     <title>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/</guid>

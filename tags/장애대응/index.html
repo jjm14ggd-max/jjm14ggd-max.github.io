@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#장애대응 — 미니데이터</title>
-<meta name="description" content="장애대응 태그의 글 2편">
+<meta name="description" content="장애대응 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#장애대응 — 미니데이터">
-<meta property="og:description" content="장애대응 태그의 글 2편">
+<meta property="og:description" content="장애대응 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,10 +39,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#장애대응</h1>
-  <p class="lede">2편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|HA|장애대응|RDS|실습·강의">
+  <a class="card-hit" href="/posts/2026-12-11-pg-failover-rto/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>18분</span>
+      <span class="series">연구노트 08 · PostgreSQL HA 실측</span>
+    </div>
+    <h2>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</h2>
+    <p class="card-desc">60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#HA</span><span class="tag">#장애대응</span><span class="tag">#RDS</span><span class="tag">#실습·강의</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
   <a class="card-hit" href="/posts/2026-12-11-oracle-awr-ora01555/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

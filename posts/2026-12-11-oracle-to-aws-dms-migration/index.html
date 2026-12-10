@@ -922,7 +922,7 @@ MERGE <span class="t-kw">INTO</span> app.orders t
 <p><em>이 글의 점검 쿼리와 런북은 실무 치트시트 시리즈(Vol.2 Oracle 심화, Vol.3 MySQL·PostgreSQL 심화)에 케이스로 묶어 두었습니다.</em></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-bind-peeking/"><span>이전 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a><a class="pn next" href="/posts/2026-12-11-pgvector-rag/"><span>다음 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-bind-peeking/"><span>이전 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a><a class="pn next" href="/posts/2026-12-11-pg-failover-rto/"><span>다음 글</span><strong>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·'' vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/", "keywords": "Oracle, AWS, DMS, Aurora, PostgreSQL, 무중단 배포"}</script>
 </article></main>
 <footer class="site-foot">
