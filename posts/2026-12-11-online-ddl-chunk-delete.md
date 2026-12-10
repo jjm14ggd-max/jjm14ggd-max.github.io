@@ -3,7 +3,7 @@ title: "수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하
 date: 2026-12-11
 series: "연구노트 03 · MySQL/PostgreSQL"
 tags: [MySQL, PostgreSQL, InnoDB, 파티셔닝, 무중단 배포, DDL]
-summary: "3천만 건 DELETE의 진짜 비용은 실행 시간이 아니라 undo·purge·복제 지연이고, DDL의 진짜 위험은 알고리즘이 아니라 메타데이터 락 대기열이다. 파티션 드롭, PK 워터마크 청크 삭제, Online DDL 선택표, lock_timeout 전략과 중단 기준표."
+summary: "3천만 건 DELETE의 진짜 비용은 실행 시간이 아니라 undo·purge·복제 지연이고, DDL의 진짜 위험은 알고리즘이 아니라 메타데이터 락 대기열이다. 파티션 드롭, PK 워터마크 청크 삭제, VACUUM·autovacuum 튜닝, Online DDL 선택표, lock_timeout 전략과 중단 기준표."
 source: 2026-12-11_무중단-ddl-대용량-삭제-아키텍처.md
 ---
 
@@ -95,6 +95,45 @@ xmin horizon을 붙잡는 범인은 네 가지다.
 | 스탠바이 피드백 | `pg_stat_replication.backend_xmin` |
 
 즉 PostgreSQL에서 "삭제 후 bloat"는 **버그가 아니라 정상 동작**이고, 해결책은 DELETE를 다시 하는 게 아니라 **horizon을 비우고 VACUUM이 지나가게 하는 것**이다. 이 구분이 없으면 "지웠는데 왜 안 줄어"에서 몇 시간을 쓴다.
+
+### VACUUM이 지나가게 만드는 설정
+
+horizon을 비웠으면 그다음은 autovacuum이 실제로 그 테이블을 찾아가게 만드는 일이다. 기본값은 큰 테이블에 너무 느슨하다.
+
+| 파라미터 | 기본값 | 의미 | 큰 테이블에서 |
+|---|---|---|---|
+| `autovacuum_vacuum_threshold` | 50행 | 이만큼은 무조건 | 거의 무의미 |
+| `autovacuum_vacuum_scale_factor` | 0.2 (20%) | 전체의 20%가 죽어야 발동 | 3,000만 행이면 **600만 행**이 쌓여야 시작 |
+| `autovacuum_analyze_scale_factor` | 0.1 | ANALYZE 발동 기준 | 통계가 늦게 갱신된다 |
+| `autovacuum_max_workers` | 3 | 동시 워커 | 테이블이 많으면 순번을 기다린다 |
+| `autovacuum_vacuum_cost_limit` | 200 | 한 번에 쓰는 I/O 예산 | 낮으면 느리게 조금씩 |
+| `autovacuum_vacuum_cost_delay` | 2ms (12+) | 예산 소진 후 쉬는 시간 | 20ms였던 이전 버전보다 빠르다 |
+
+그래서 큰 테이블은 **테이블 단위로** 기준을 낮춘다. 전체 설정을 바꾸면 작은 테이블까지 과하게 돌기 때문이다.
+
+```sql
+ALTER TABLE app.access_log SET (
+    autovacuum_vacuum_scale_factor  = 0.02,   -- 2%
+    autovacuum_vacuum_threshold     = 1000,
+    autovacuum_analyze_scale_factor = 0.01,
+    autovacuum_vacuum_cost_limit    = 2000
+);
+
+-- 잘 돌고 있는지 확인: 제거된 튜플 수와 마지막 실행 시각
+SELECT relname, n_live_tup, n_dead_tup, last_vacuum, last_autovacuum
+FROM   pg_stat_user_tables
+ORDER  BY n_dead_tup DESC
+LIMIT  10;
+
+VACUUM (VERBOSE, ANALYZE) app.access_log;   -- tuples removed 로 실제 회수량 확인
+```
+
+주의할 점 네 가지.
+
+- **`VACUUM`은 트랜잭션 안에서 못 돈다.** 청크 삭제 루프 중간에 넣으려면 커밋 뒤에 별도 연결로 실행해야 한다.
+- **`VACUUM FULL`은 `ACCESS EXCLUSIVE`를 잡고 테이블을 다시 쓴다.** 서비스 중에는 사실상 불가능하다. 공간을 OS에 돌려줘야 한다면 `pg_repack`(짧은 락 두 번)을 쓴다.
+- **삭제 직후의 VACUUM은 헛수고일 수 있다.** horizon을 잡고 있는 트랜잭션이 남아 있으면 아무것도 못 지우고 끝난다. 순서는 항상 **horizon 정리 → VACUUM → 재구축 판단**이다.
+- **래프라운드는 삭제와 다른 문제다.** `age(datfrozenxid)`가 2억 건(`autovacuum_freeze_max_age` 기본값)에 가까워지면 autovacuum이 freeze를 위해 강제로 돈다. 대량 삭제로 `n_dead_tup`만 보다가 이 숫자를 놓치면, 어느 날 갑자기 쓰기가 멈춘다. 모니터링 목록에 반드시 넣는다.
 
 ---
 
