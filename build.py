@@ -383,7 +383,8 @@ def markdown_to_html(text: str):
 TAG_RULES = [
     ("Oracle", ["oracle", "오라클", "v$sql", "awr", "spm", "bind peeking", "바인드"]),
     ("PostgreSQL", ["postgresql", "postgres", "pgvector", "pg_", "vacuum", "autovacuum"]),
-    ("MySQL", ["mysql", "innodb", "데드락", "deadlock", "갭락", "gap lock"]),
+    ("MySQL", ["mysql", "innodb"]),
+    ("락·데드락", ["데드락", "deadlock", "갭락", "gap lock", "next-key", "락 대기"]),
     ("SQL 튜닝", ["튜닝", "실행계획", "인덱스", "index", "explain", "카디널리티"]),
     ("장애 대응", ["장애", "배치", "지연", "복구", "rca"]),
     ("RAG", ["rag", "임베딩", "embedding", "벡터", "vector", "청크"]),
