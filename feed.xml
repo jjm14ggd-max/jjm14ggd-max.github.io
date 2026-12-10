@@ -3972,6 +3972,597 @@ db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format m
 <p><em>이 글에서 정리한 절차와 점검 쿼리는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.1 SQL 튜닝·장애 대응)에 케이스와 함께 묶어 두었습니다.</em></p>]]></content:encoded>
   </item>
   <item>
+    <title>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 12 · Kubernetes 위의 PostgreSQL HA + DBA 모니터링</strong><br />
+환경: CloudNativePG Operator v1.25+, PostgreSQL 16.6 (<code>ghcr.io/cloudnative-pg/postgresql:16.6</code>), kind 워커 3대, kube-prometheus-stack<br />
+읽은 것: CloudNativePG 문서(백업/복구, 모니터링, anti-affinity, Barman Cloud Plugin), PostgreSQL 문서(Monitoring, Routine Vacuuming, Transaction ID Wraparound), Prometheus alerting rules, Grafana provisioning<br />
+결론부터: 쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 세 개다. <strong>무엇을 선언하고(1개), 무엇을 감시하고(10개), 알람이 울렸을 때 무엇을 먼저 보는가(3단계).</strong> 이 글은 그 셋을 코드로 적어 본 기록이다.</p>
+</blockquote>
+<hr />
+<h2 id="1-시작--매니페스트는-설치해-봤다까지만-말해-준다">1. 시작 — 매니페스트는 "설치해 봤다"까지만 말해 준다</h2>
+<p>쿠버네티스에서 DB를 돌리는 글은 이미 많다. 대부분 <code>StatefulSet</code> 하나와 <code>Service</code> 하나로 끝난다. 그 글을 따라 하면 파드는 뜬다. 그런데 다음 질문에는 답이 없다.</p>
+<ul>
+<li>primary가 죽으면 <strong>누가</strong> 스탠바이를 승격하는가</li>
+<li>승격된 뒤 애플리케이션은 <strong>어느 주소</strong>로 붙는가</li>
+<li>스탠바이가 두 개 있었는데 하나만 붙어 있으면 <strong>어떻게 아는가</strong></li>
+<li>백업이 3일 전부터 실패하고 있으면 <strong>무엇이 알려 주는가</strong></li>
+</ul>
+<p>DB를 운영한다는 건 파드를 띄우는 일이 아니라 이 네 줄에 답을 갖고 있는 일이다. 그래서 이번 랩은 "설치"가 아니라 <strong>"선언 + 감시 + 런북"</strong> 세 층으로 만들었다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">manifests/cnpg-cluster.yaml           CloudNativePG PostgreSQL 3노드 HA (선언 1개, 191줄)
+monitoring/postgres-alerts.yaml       PrometheusRule 10종 (PromQL + 런북, 440줄)
+monitoring/grafana-dba-dashboard.json Grafana 임포트용 DBA 대시보드 (패널 27개)
+scripts/validate.py                   위 세 파일의 "계약"을 검사하는 검증기 (376줄)</code></pre></div>
+<p>핵심 산출물이 네 개뿐인 것은 의도다. 알람과 대시보드가 <strong>같은 메트릭 이름</strong>을 쓰는지 기계가 검사할 수 있을 만큼 작아야 6개월 뒤에도 썩지 않는다. 이 판단은 9장에서 다시 이야기한다.</p>
+<hr />
+<h2 id="2-왜-statefulset을-직접-쓰지-않는가">2. 왜 StatefulSet을 직접 쓰지 않는가</h2>
+<p><code>StatefulSet</code>으로 PostgreSQL HA를 만들면 내가 직접 해야 하는 일은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>해야 할 일</th>
+<th>StatefulSet 직접 작성</th>
+<th>CloudNativePG Operator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>초기화(<code>initdb</code>)·계정·DB 생성</td>
+<td>initContainer + 스크립트</td>
+<td><code>bootstrap.initdb</code> 블록</td>
+</tr>
+<tr>
+<td>스트리밍 복제 설정</td>
+<td><code>pg_basebackup</code> + <code>primary_conninfo</code> 수동</td>
+<td>인스턴스 생성 시 자동</td>
+</tr>
+<tr>
+<td>primary 죽었을 때 승격</td>
+<td><strong>내가 만든 스크립트가 판단</strong>(그게 제일 위험하다)</td>
+<td>오퍼레이터가 판단·승격</td>
+</tr>
+<tr>
+<td>서비스 엔드포인트 이동</td>
+<td>readiness를 직접 꼬아야 함</td>
+<td><code>-rw</code> / <code>-ro</code> / <code>-r</code> 서비스 자동 관리</td>
+</tr>
+<tr>
+<td>죽은 스탠바이 재구축</td>
+<td>PVC 정리·재조인 절차 수작업</td>
+<td><code>kubectl cnpg destroy/join</code></td>
+</tr>
+<tr>
+<td>백업·PITR</td>
+<td>CronJob + WAL 아카이빙 스크립트</td>
+<td><code>barmanObjectStore</code> 선언</td>
+</tr>
+<tr>
+<td>버전 업그레이드</td>
+<td>순서·역할 전환을 손으로</td>
+<td><code>primaryUpdateMethod: switchover</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>표의 3번째 줄이 결정적이다. <strong>"누가 primary를 승격할 것인가"</strong> 를 직접 스크립트로 쓰면, 그 스크립트가 split-brain을 만들지 않는다는 것을 내가 증명해야 한다. 오퍼레이터는 이 문제를 릴리스마다 다듬어 왔고, 나는 그 판단을 빌려 쓰는 쪽을 택했다.</p>
+<p>대신 <strong>오퍼레이터가 대신해 주지 않는 것</strong>을 분명히 해 두었다. RPO가 몇 초인지, 알람 임계값이 얼마인지, 알람이 울리면 무엇을 먼저 볼지는 오퍼레이터가 정하지 않는다. 그게 DBA의 몫이고, 이 글의 5~8장이 그 부분이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg-orders
+  namespace: database
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  primaryUpdateMethod: switchover      # 새 파드가 따라잡은 뒤 역할을 넘긴다
+  primaryUpdateStrategy: unsupervised  # 오퍼레이터가 스스로 수행</code></pre></div>
+<p><code>primaryUpdateMethod: switchover</code>는 설정이나 이미지를 바꿀 때 primary를 <strong>새 파드가 WAL을 다 따라잡은 뒤에</strong> 역할을 넘긴다는 뜻이다. 쓰기 중단이 초 단위로 끝난다. <code>restart</code>는 더 빠르지만, 매 변경마다 failover와 같은 유실 위험을 진다. 야간에 사람이 개입하지 않는다는 전제(<code>unsupervised</code>)를 택한 이상, 위험한 쪽을 기본값으로 둘 이유가 없었다.</p>
+<p><code>enableSuperuserAccess: true</code>는 <strong>랩에서만</strong> 켠 값이다. <code>pg_wal_replay_pause()</code>로 복제 지연을 만들거나 <code>pg_terminate_backend()</code>로 세션을 정리하는 장애 재현에 필요하다. 운영 클러스터에서는 <code>false</code>로 두고 인증서 기반 접속만 허용하는 것을 전제로 매니페스트에 주석을 달아 두었다(11장 체크리스트).</p>
+<hr />
+<h2 id="3-토폴로지--3대-그리고-그-3대가-같은-노드에-있지-않다는-보장">3. 토폴로지 — 3대, 그리고 그 3대가 같은 노드에 있지 않다는 보장</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">                    Kubernetes · namespace: database
+ ┌───────────────────────────────────────────────────────────────────────┐
+ │  app / batch ──▶ Service pg-orders-rw ──▶  pg-orders-1  (primary)     │
+ │                                             PVC 50Gi + WAL 10Gi       │
+ │                                    streaming WAL (async)              │
+ │                        ┌───────────────────────┴───────────────┐      │
+ │                        ▼                                       ▼      │
+ │              pg-orders-2 (standby)                  pg-orders-3 (standby)
+ │                                                                       │
+ │  CNPG operator ──reconcile──▶ Cluster CR (인스턴스 수·역할·백업을 계속 맞춤)
+ └───────────────────────────────────────────────────────────────────────┘
+                              WAL + base backup │
+                                                ▼
+                 s3://minidata-pg-backups/pg-orders  (retention 30d, PITR)</code></pre></div>
+<p>애플리케이션은 <strong><code>-rw</code> 서비스 하나만</strong> 본다. primary가 죽으면 오퍼레이터가 스탠바이를 승격하고 서비스 엔드포인트를 새 primary로 바꾼다. 앱이 하는 일은 재연결뿐이다. <code>-ro</code>(읽기 전용)와 <code>-r</code>(모든 인스턴스) 서비스도 오퍼레이터가 만들어 주므로, 읽기 분산을 붙일 때도 앱이 파드 IP를 알 필요가 없다.</p>
+<h3 id="31-인스턴스-수를-3으로-정한-이유">3.1 인스턴스 수를 3으로 정한 이유</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구성</th>
+<th>한 대 장애 시</th>
+<th>노드 유지보수 중</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2 (primary + standby 1)</td>
+<td>승격 후 <strong>승격 후보 0대</strong></td>
+<td>HA가 사라짐</td>
+<td>기준</td>
+</tr>
+<tr>
+<td><strong>3 (primary + standby 2)</strong></td>
+<td>primary + 승격 후보 1대 유지</td>
+<td>1대 drain 가능(4노드 이상일 때)</td>
+<td>1.5배</td>
+</tr>
+<tr>
+<td>5</td>
+<td>AZ 손실에도 quorum 여유</td>
+<td>2대 drain 가능</td>
+<td>2.5배</td>
+</tr>
+</tbody>
+</table></div>
+<p>2대로는 "이중화했다"는 말이 반쪽이 된다. 한 대가 죽는 순간 다음 한 대가 죽으면 끝이기 때문이다. 3대는 <strong>최소한의 HA</strong>이고, 5대는 비용이 1.6배 이상 뛴다. 랩은 3대로 잡았다.</p>
+<h3 id="32-preferred가-아니라-required를-쓴-이유">3.2 <code>preferred</code>가 아니라 <code>required</code>를 쓴 이유</h3>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">affinity:
+  enablePodAntiAffinity: true
+  topologyKey: kubernetes.io/hostname
+  podAntiAffinityType: required</code></pre></div>
+<p><code>preferred</code>는 스케줄러에게 "가능하면 흩어 달라"고 부탁하는 것이다. 노드가 부족하면 <strong>한 노드에 3개가 몰려도 그냥 뜬다.</strong> 그 상태는 HA가 아니라 "HA인 줄 알았는데 한 노드에 몰려 있는" 상태이고, 노드 하나가 죽으면 클러스터 전체가 같이 죽는다.</p>
+<p><code>required</code>는 반대다. 노드가 부족하면 세 번째 파드가 <strong>Pending으로 남는다.</strong> 서비스는 2대로 돌지만, 그 Pending이 곧 "지금 HA가 아니다"라는 신호다. 조용히 몰려서 뜨는 것보다 시끄럽게 안 뜨는 편이 낫다.</p>
+<p>이 선택 때문에 랩 클러스터도 워커 3대가 필요하다(<code>lab/kind-3node.yaml</code> — control-plane 1 + worker 3). 워커가 2대면 세 번째 파드가 Pending에 남고, 그게 정상 동작이다.</p>
+<p>여기에 AZ 분산을 한 겹 더 얹었다. <code>additionalPodAntiAffinity</code>로 <code>topology.kubernetes.io/zone</code>을 <code>preferred</code>(weight 100)로 두었다. kind/minikube에는 zone 라벨이 없어 무시되지만, EKS/GKE에서는 노드 단위보다 zone 단위 분산이 실제 장애 격리 단위다.</p>
+<hr />
+<h2 id="4-스토리지--wal-볼륨을-왜-따로-두는가">4. 스토리지 — WAL 볼륨을 왜 따로 두는가</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">storage:
+  size: 50Gi
+  resizeInUseVolumes: true
+walStorage:
+  size: 10Gi</code></pre></div>
+<p>WAL을 데이터와 같은 볼륨에 두면, 대량 배치나 인덱스 재생성으로 WAL이 몰릴 때 <strong>데이터 볼륨의 IOPS를 같이 잡아먹는다.</strong> 체크포인트가 밀리고, 그게 다시 복제 지연으로 이어진다(8장 알람 #1). 볼륨을 나누면 WAL 쓰기가 데이터 읽기·쓰기와 다른 큐를 쓴다.</p>
+<p>대가는 두 가지다.</p>
+<ol>
+<li>볼륨이 하나 더 늘어난다(비용).</li>
+<li><strong>WAL 볼륨이 먼저 차도 똑같이 쓰기가 멈춘다.</strong> 그래서 PVC 사용률 알람(#7)은 두 볼륨을 모두 대상으로 잡았다(<code>persistentvolumeclaim=~"pg-orders-.*"</code>).</li>
+</ol>
+<p><code>resizeInUseVolumes: true</code>는 80% 알람을 받았을 때 <strong>재기동 없이</strong> 볼륨을 늘리는 경로다. StorageClass가 <code>allowVolumeExpansion</code>을 지원해야 하고, EKS gp3 / GKE premium-rwo는 지원한다. 이 경로가 없으면 80% 알람이 울려도 할 수 있는 일이 "새 클러스터로 이전"밖에 없다.</p>
+<p><code>storageClass</code>는 일부러 비워 두었다. EKS는 gp3, GKE는 premium-rwo, kind는 local-path, minikube는 standard — 클러스터마다 기본값이 다르고, 매니페스트에 하나를 박으면 다른 환경에서 조용히 다른 스토리지가 붙는다.</p>
+<hr />
+<h2 id="5-사이징--2gib에서-150-커넥션이-나오는-계산">5. 사이징 — 2GiB에서 150 커넥션이 나오는 계산</h2>
+<p>리소스는 감이 아니라 예산에서 나온다. 랩은 2GiB / 2 vCPU 상한에서 3파드가 노트북 kind에 들어가는 크기로 잡았다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>파라미터</th>
+<th>랩 값</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>shared_buffers</code></td>
+<td>512MiB</td>
+<td>메모리의 25% (PostgreSQL 관행)</td>
+</tr>
+<tr>
+<td><code>effective_cache_size</code></td>
+<td>1536MiB</td>
+<td>메모리의 75% — 플래너에게 "OS 캐시까지 포함해 이만큼 있다"고 알려주는 <strong>값(할당 아님)</strong></td>
+</tr>
+<tr>
+<td><code>max_connections</code></td>
+<td>150</td>
+<td>(2GiB − 512MiB − 0.75GiB 여유) ÷ 백엔드 평균 5MiB ≈ 153 → 150</td>
+</tr>
+<tr>
+<td><code>work_mem</code></td>
+<td>4MiB</td>
+<td>(메모리 × 25%) ÷ max_connections ≈ 3.4MiB → 4MiB</td>
+</tr>
+<tr>
+<td><code>maintenance_work_mem</code></td>
+<td>128MiB</td>
+<td>autovacuum·인덱스 생성이 동시에 쓰는 양</td>
+</tr>
+<tr>
+<td>requests / limits</td>
+<td>500m·1Gi / 2·2Gi</td>
+<td>랩은 노드 자원을 아끼려 requests를 낮게. <strong>운영은 requests=limits(Guaranteed)</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>메모리 예산을 다시 세워 보면 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">shared_buffers        512 MiB
+백엔드 150 × 5 MiB    750 MiB
+maintenance_work_mem  128 MiB
+OS·모니터링 등        600 MiB
+─────────────────────────────
+합계                1,990 MiB  ≈ 1.94 GiB  (2GiB의 95%)</code></pre></div>
+<p>딱 맞는다. 그래서 <strong><code>max_connections</code>를 더 올리려면 <code>shared_buffers</code>를 줄이거나 PgBouncer로 동시 세션을 줄여야 한다.</strong> 이 계산이 8장 커넥션 포화 알람(#3)의 런북에 그대로 들어간다. 알람과 파라미터가 같은 산수에서 나오면, 알람이 울렸을 때 "무엇을 얼마나 바꿀지"가 바로 나온다.</p>
+<p>운영 예시(8GiB / 4 vCPU)는 <code>shared_buffers 2GiB</code>, <code>max_connections 300</code>, <code>work_mem 16MiB</code>, <code>effective_cache_size 6GiB</code>, requests=limits다.</p>
+<p>파라미터에서 눈여겨볼 나머지:</p>
+<ul>
+<li><code>log_min_duration_statement: 1000</code>, <code>log_lock_waits: on</code>, <code>log_checkpoints: on</code>, <code>track_io_timing: on</code> — <strong>알람이 울렸을 때 "무엇이" 그랬는지 로그에 남겨 둔다.</strong> 사후 분석 비용을 미리 지불하는 셈이다.</li>
+<li><code>shared_preload_libraries: pg_stat_statements</code> — 상위 쿼리 분석은 재기동 없이 켤 수 없으므로 처음에 켠다.</li>
+<li><code>autovacuum_vacuum_scale_factor: 0.05</code> — 기본 0.2는 큰 테이블에서 너무 늦게 돈다. XID 소진과 블로트를 늦추는 쪽으로 조금 더 자주 돌린다.</li>
+<li><code>dataChecksums: true</code> — 손상 조기 발견. 신규 클러스터에서만 켤 수 있으므로 처음에 켠다.</li>
+</ul>
+<hr />
+<h2 id="6-백업--있다가-아니라-복구된다">6. 백업 — "있다"가 아니라 "복구된다"</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">backup:
+  target: prefer-standby
+  retentionPolicy: "30d"
+  barmanObjectStore:
+    destinationPath: s3://minidata-pg-backups/pg-orders
+    endpointURL: https://s3.ap-northeast-2.amazonaws.com
+    wal:
+      compression: gzip
+      maxParallel: 4
+    data:
+      compression: gzip
+      jobs: 2</code></pre></div>
+<p>설계 판단은 세 가지다.</p>
+<p><strong>1) base backup을 standby에서 뜬다 (<code>target: prefer-standby</code>).</strong> primary에서 백업을 뜨면 그 I/O와 버퍼 캐시가 업무 쿼리와 경쟁한다. standby에서 뜨면 primary는 영향이 없고, 대신 백업 시점의 복제 지연이 곧 백업의 신선도가 된다. 그 지연은 이미 알람 #1이 감시하고 있다.</p>
+<p><strong>2) retention 30d.</strong> 30일은 "잘못된 배치를 발견하는 데 걸리는 시간"에서 나온 값이다. 데이터를 잘못 지운 것을 3일 만에 알면 7일 보존으로 충분하지만, 월말 정산에서야 발견하는 사고가 실제로 더 흔하다. 짧으면 S3 비용이 줄고 복구 가능 범위도 줄어든다. 그 교환을 30일로 정했다.</p>
+<p><strong>3) 백업의 성공 판정을 WAL 아카이빙에 둔다.</strong> base backup만 성공하고 WAL 아카이빙이 끊기면, 복구할 수 있는 시점은 마지막 base backup까지다. PITR 범위가 끊긴 것이다. 그래서 <strong>WAL 아카이빙 실패를 critical 알람(#8)</strong> 으로 두었다. 백업 성공률이 아니라 <strong>복구 가능 범위</strong>가 지표다.</p>
+<h3 id="61-in-tree-barman은-이관-중이다">6.1 in-tree barman은 이관 중이다</h3>
+<p><code>spec.backup.barmanObjectStore</code>는 CNPG 1.25부터 deprecated이고, 이후 릴리스에서 제거 예정이다. 권장 경로는 <strong>Barman Cloud Plugin</strong>이다. <code>ObjectStore</code> CRD를 만들고 <code>Cluster.spec.plugins</code>로 연결하면 백업/복구 로직이 오퍼레이터 밖으로 나오고, 오브젝트 스토어 정책을 한 곳에서 관리할 수 있다.</p>
+<p>그래서 랩에는 두 형태를 다 두었다. <code>manifests/cnpg-cluster.yaml</code>은 in-tree(지금도 동작), <code>manifests/barman-cloud-objectstore.yaml</code>은 플러그인 방식(63줄, <code>barmancloud.cnpg.io/v1</code>). <strong>둘을 동시에 적용하면 백업 설정이 두 곳에 존재하게 되므로, 이관할 때는 in-tree 블록을 먼저 제거한다.</strong> 플러그인을 설치하지 않았다면 그 파일은 적용하지 않는다 — 클러스터가 대기 상태가 된다. 이 주의를 파일 주석에 적어 둔 이유는, 6개월 뒤의 내가 순서를 잊기 때문이다.</p>
+<hr />
+<h2 id="7-관측-경로--지표는-한-곳-알람은-한-곳">7. 관측 경로 — 지표는 한 곳, 알람은 한 곳</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"> 각 파드 :9187 (CNPG 내장 exporter)  ── PodMonitor ────┐
+ kubelet (volume stats)              ── ServiceMonitor ─┤
+                                                        ▼
+                                                   Prometheus ──▶ Alertmanager ──▶ Slack / PagerDuty
+                                                        │
+                          PrometheusRule (알람 10종) ────┘
+                                                        │
+                                                        └──▶ Grafana (대시보드 27 패널)</code></pre></div>
+<p><code>monitoring.enablePodMonitor: true</code> 한 줄이면 오퍼레이터가 PodMonitor를 만들고, 파드마다 exporter가 붙는다. <strong>노드가 죽어도 나머지 2대의 지표는 계속 들어온다</strong> — 이게 노드 단위 exporter를 따로 두지 않은 이유다.</p>
+<p>별도 <code>postgres_exporter</code>는 두지 않았다. 지표 출처가 하나여야 "이 숫자가 어디서 왔나"를 물을 때 답이 하나다. 대신 <strong>디스크 사용률만은 kubelet 지표</strong>(<code>kubelet_volume_stats_*</code>)를 섞었다. PostgreSQL은 자기 볼륨이 얼마나 찼는지 모른다. DB 내부 지표만 보면 <strong>볼륨이 차는 것을 놓친다.</strong></p>
+<h3 id="71-알람이-안-오는-가장-흔한-이유">7.1 알람이 안 오는 가장 흔한 이유</h3>
+<p>kube-prometheus-stack을 기본값으로 설치하면, Prometheus가 <code>release: kube-prometheus-stack</code> 라벨이 붙은 것만 수집한다. CNPG가 만든 PodMonitor와 내가 쓴 PrometheusRule에는 그 라벨이 없으므로 <strong>조용히 무시된다.</strong> 파드는 잘 돌고, 대시보드는 비어 있고, 알람은 영원히 울리지 않는다. 에러도 안 난다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">helm upgrade --install kps prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace \
+  --<span class="t-kw">set</span> prometheus.prometheusSpec.podMonitorSelectorNilUsesHelmValues=false \
+  --<span class="t-kw">set</span> prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=false \
+  --<span class="t-kw">set</span> prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=false</code></pre></div>
+<p>이 세 줄이 랩 설치 절차에서 가장 중요한 부분이다. 설치 후에는 Prometheus UI에서 <code>cnpg_collector_up</code>으로 인스턴스 3개가 보이는지, Status → Rules에서 <code>cnpg.ha</code> 그룹이 보이는지를 <strong>눈으로 확인</strong>한다.</p>
+<hr />
+<h2 id="8-알람-10종--증상이-아니라-조치할-수-있는-지점에-건다">8. 알람 10종 — 증상이 아니라 조치할 수 있는 지점에 건다</h2>
+<p>알람은 세 그룹으로 나눴다. 가용성(<code>cnpg.ha</code>, 6종) · 용량(<code>cnpg.capacity</code>, 1종) · 백업·무결성(<code>cnpg.backup</code>, 3종). 그룹마다 <code>interval: 30s</code>, 모든 알람에 <code>for</code>(지속시간)가 있다. <strong>절대값 하나로 끝나는 알람은 하나도 없다.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>알람</th>
+<th>임계값</th>
+<th><code>for</code></th>
+<th>severity</th>
+<th>왜 이 값인가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>복제 지연 <code>CNPGReplicationLagHigh</code></td>
+<td><code>lag &gt; 5s</code></td>
+<td>2m</td>
+<td>warning</td>
+<td>async 복제에서 lag이 곧 <strong>RPO</strong>다. 5초 = "장애 시 최대 5초 유실"을 받아들인다는 선언. 2분은 체크포인트 폭주로 튀는 값을 거른다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>장기 트랜잭션 <code>CNPGLongRunningTransaction</code></td>
+<td><code>max_tx &gt; 60s</code></td>
+<td>2m</td>
+<td>warning</td>
+<td>60초 넘는 트랜잭션은 autovacuum을 막고(xmin 고정) 블로트·XID 소진을 앞당기며 DDL을 대기시킨다. OLTP에서 60초는 정상 업무가 아니다. 10분 지속이면 critical 승격</td>
+</tr>
+<tr>
+<td>3</td>
+<td>커넥션 포화 <code>CNPGConnectionSaturationHigh</code></td>
+<td><code>used/max &gt; 85%</code></td>
+<td>5m</td>
+<td>warning</td>
+<td>남은 15%는 슈퍼유저 예약(기본 3) + 모니터링 + 운영자 psql + 풀러 관리 접속 몫. 100%에 닿으면 신규 접속 거부로 <em>장애처럼</em> 보이지만, 85%면 아직 줄일 시간이 있다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>데드락 <code>CNPGDeadlockDetected</code></td>
+<td><code>increase &gt; 0</code> (10m)</td>
+<td>0m</td>
+<td>warning</td>
+<td>데드락은 세션을 죽여서 없애는 게 아니라 <strong>락 획득 순서를 고쳐서</strong> 없앤다. 이미 발생한 사실이므로 지연할 이유가 없다</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>XID 래프어라운드</strong> <code>CNPGTransactionIDWraparoundRisk</code></td>
+<td><code>age/2^31 &gt; 70%</code></td>
+<td>5m</td>
+<td><strong>critical</strong></td>
+<td>2^31의 70% ≈ 15.0억. 1,000 tx/s면 남은 30%(6.4억)를 7.5일, 10,000 tx/s면 <strong>18시간</strong>에 소진한다. 넘기면 쓰기가 멈춘다</td>
+</tr>
+<tr>
+<td>6</td>
+<td>캐시 히트율 급락 <code>CNPGCacheHitRatioDrop</code></td>
+<td><code>&lt; 90%</code> <strong>AND</strong> 1시간 대비 <code>5%p↓</code></td>
+<td>10m</td>
+<td>warning</td>
+<td>90%만 보면 한산한 새벽에 비율이 흔들려도 울린다. 절대값 + 추세를 함께 요구해 오탐을 줄였다. OLTP 정상은 99%대</td>
+</tr>
+<tr>
+<td>7</td>
+<td>PVC 사용률 <code>CNPGPersistentVolumeFillingUp</code></td>
+<td><code>&gt; 80%</code></td>
+<td>10m</td>
+<td>warning</td>
+<td>100%에서 쓰기가 멈춘다. VACUUM FULL은 테이블 크기만큼, 인덱스 재생성은 인덱스 크기만큼 여유를 더 요구한다. 80%에서 시작해 90% 전에 확장을 끝낸다</td>
+</tr>
+<tr>
+<td>8</td>
+<td>WAL 아카이빙 실패 <code>CNPGWALArchiveFailing</code></td>
+<td><code>increase &gt; 0</code> (15m)</td>
+<td>5m</td>
+<td><strong>critical</strong></td>
+<td>아카이빙 실패 = <strong>PITR 범위가 끊겼다.</strong> 게다가 <code>pg_wal</code>이 쌓여 디스크 고갈 → 쓰기 정지로 이어진다</td>
+</tr>
+<tr>
+<td>9</td>
+<td>인스턴스 부족 <code>CNPGInstanceDown</code></td>
+<td><code>desired − up &gt; 0</code></td>
+<td>5m</td>
+<td><strong>critical</strong></td>
+<td>파드가 사라진 경우와, 파드는 있는데 exporter가 DB에 못 붙는 경우를 함께 잡는다. 5분은 rolling switchover의 짧은 공백을 거른다</td>
+</tr>
+<tr>
+<td>10</td>
+<td>스트리밍 스탠바이 부족 <code>CNPGStreamingReplicasDegraded</code></td>
+<td><code>&lt; instances − 1</code></td>
+<td>5m</td>
+<td>warning</td>
+<td>파드는 살았는데 복제가 끊긴 상태(네트워크·슬롯·복구 실패). <strong>이 상태에서 failover하면 뒤처진 스탠바이로 승격되어 데이터가 유실된다.</strong> <code>instances-1</code>로 비교해 클러스터 크기를 바꿔도 규칙이 따라간다</td>
+</tr>
+</tbody>
+</table></div>
+<p>10종 중 critical은 3개(#5, #8, #9)다. critical은 호출, warning은 업무 채널로 라우팅하는 것을 전제로 했다.</p>
+<h3 id="81-임계값을-어떻게-정했나를-묻는다면">8.1 "임계값을 어떻게 정했나"를 묻는다면</h3>
+<ol>
+<li><strong>SLO에서 역산한다.</strong> lag 5초는 RPO 목표에서, PVC 80%는 "확장에 걸리는 시간 × 증가 속도"에서 나온다.</li>
+<li><strong>여유를 남기는 지점을 계산한다.</strong> 커넥션 85%는 "장애 대응에 필요한 접속 몫"이고, XID 70%는 "남은 30%를 소진하는 데 걸리는 시간"이다.</li>
+<li><strong>오탐을 먼저 줄인다.</strong> <code>for</code>, 두 조건(절대값 + 추세), <code>clamp_min</code>으로 0 나눗셈 방지. 알람이 하루에 몇 번 울리는지 세어 보고 조정한다.</li>
+<li><strong>알람이 울리면 할 일이 없으면 그 알람은 지운다.</strong> 런북 없는 알람은 소음이다.</li>
+</ol>
+<h3 id="82-xid는-왜-남은-시간이-아니라-비율인가">8.2 XID는 왜 "남은 시간"이 아니라 "비율"인가</h3>
+<p>XID 래프어라운드는 남은 시간이 처리량에 반비례해서 줄어드는 유일한 항목이다. 같은 30%가 1,000 tx/s에서는 7.5일이지만 10,000 tx/s에서는 18시간이다. 시간으로 알람을 걸면 트래픽이 늘어난 팀에서만 늦게 울린다. 그래서 <code>100 * xid_age / 2147483647</code>이라는 비율로 걸고, 70%에서 critical을 띄운다.</p>
+<p>이 알람의 런북은 "무엇이 XID를 붙잡고 있는가"를 찾는 순서다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 가장 오래된 데이터베이스부터</span>
+<span class="t-kw">SELECT</span> datname, age(datfrozenxid) <span class="t-kw">FROM</span> pg_database <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span>;
+
+<span class="t-cm">-- 2) xmin을 고정한 세션 (장기 트랜잭션)</span>
+<span class="t-kw">SELECT</span> pid, age(backend_xmin), <span class="t-kw">left</span>(query,<span class="t-num">80</span>)
+<span class="t-kw">FROM</span> pg_stat_activity <span class="t-kw">WHERE</span> backend_xmin <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span>;
+
+<span class="t-cm">-- 3) WAL을 붙잡은 비활성 복제 슬롯</span>
+<span class="t-kw">SELECT</span> slot_name, active,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn))
+<span class="t-kw">FROM</span> pg_replication_slots <span class="t-kw">WHERE</span> <span class="t-kw">NOT</span> active;
+
+<span class="t-cm">-- 4) 미완료 prepared transaction</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> pg_prepared_xacts;</code></pre></div>
+<p>이 네 개를 지우고 <code>VACUUM (FREEZE)</code> 우선순위 테이블을 정리하는 것이 조치다. 90%를 넘으면 maintenance window를 잡고 단일 사용자 모드 freeze를 검토한다.</p>
+<h3 id="83-promql에서-신경-쓴-것">8.3 PromQL에서 신경 쓴 것</h3>
+<p><strong>(1) 커넥션 포화는 pod 단위로 계산한다.</strong> 클러스터 합계로 나누면 스탠바이 연결이 섞여 비율이 희석된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">sum by (pod) (cnpg_backends_total)
+/
+max by (pod) (cnpg_pg_settings_setting{name="max_connections"})</code></pre></div>
+<p><strong>(2) 캐시 히트율은 두 조건이다.</strong> 절대값 미만 AND 1시간 전 대비 하락폭 초과. <code>offset 5m</code>으로 "5분 전에 끝난 1시간"과 현재 5분을 비교해, 창이 겹쳐 스스로를 상쇄하지 않게 했다.</p>
+<p><strong>(3) 트래픽이 0이 될 수 있는 비율에는 <code>clamp_min(…, 1)</code>.</strong> 새벽에 트래픽이 끊기면 분모가 0이 되어 NaN/Inf가 나오고, 그 값이 임계값 비교에서 조용히 이상하게 동작한다.</p>
+<p><strong>(4) 규칙 <code>expr</code>에는 Grafana 변수(<code>$cluster</code>)를 쓰지 않는다.</strong> 규칙은 전체 클러스터에 적용되고, 대상은 라벨(<code>cluster</code>, <code>namespace</code>)로 좁힌다. 검증기가 이걸 금지 규칙으로 잡고 있다(9장).</p>
+<h3 id="84-런북은-세-단계로-쓴다">8.4 런북은 세 단계로 쓴다</h3>
+<p>알람 하나에 붙는 런북의 형식은 항상 같다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">진단 SQL → 조치 → 확인</code></pre></div>
+<p>예를 들어 #10 스트리밍 스탠바이 부족이면 이렇다.</p>
+<ol>
+<li><strong>진단</strong> — primary에서 <code>SELECT client_addr, state, sync_state, write_lag, flush_lag, replay_lag FROM pg_stat_replication;</code> → <code>state</code>가 <code>streaming</code>이 아닌 행을 찾는다.</li>
+<li><strong>조치</strong> — 복제 슬롯 상태와 WAL 보존을 확인하고, 스탠바이가 오래됐으면 <code>kubectl cnpg destroy</code> 후 재조인한다. 재구축 중에도 primary는 계속 쓰기 가능하다.</li>
+<li><strong>확인</strong> — <code>state = streaming</code>인 행이 <code>instances - 1</code>개로 돌아왔는지, 알람이 해소됐는지.</li>
+</ol>
+<p>이 세 단계를 파일 주석과 <code>annotations.runbook</code>에 <strong>동시에</strong> 남겼다. 주석은 읽는 사람을 위한 것이고, annotation은 Alertmanager가 Slack으로 보낼 때 같이 따라가는 것이다. <code>runbook_url</code>은 사내 런북 주소 자리표시자다 — 공개 저장소에 내부 주소를 넣지 않는다.</p>
+<hr />
+<h2 id="9-메트릭-계약--화면은-멀쩡한데-알람이-안-울리는-상태를-막는-법">9. 메트릭 계약 — 화면은 멀쩡한데 알람이 안 울리는 상태를 막는 법</h2>
+<p>알람이 <code>cnpg_pg_database_xid_age</code>를 보고, 대시보드가 <code>cnpg_pg_database_xid_ages</code>를 보면 무슨 일이 생길까. 대시보드는 <strong>빈 패널</strong>을 보여 주고, 알람은 <strong>영원히 울리지 않는다.</strong> 둘 다 에러를 내지 않는다. 이건 6개월 뒤에 장애가 났을 때 발견된다.</p>
+<p>그래서 랩은 메트릭 목록을 <strong>계약</strong>으로 고정했다. <code>scripts/validate.py</code>의 <code>METRIC_CONTRACT</code>에 20개 메트릭과 출처(exporter / kubelet)를 적고, 알람과 대시보드가 계약 밖의 이름을 쓰면 실패로 처리한다.</p>
+<p>검증기는 376줄이고, 다섯 블록으로 되어 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>블록</th>
+<th>검사하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1) 클러스터</td>
+<td>인스턴스 3, <code>required</code> anti-affinity, WAL 볼륨 분리, requests/limits, initdb secret 참조, <code>enablePodMonitor</code>, barman <code>s3://</code>·자격증명 참조, <strong>평문 password 부재</strong>, CRD가 모르는 spec 키(오타로 조용히 무시되는 설정)</td>
+</tr>
+<tr>
+<td>2) 알람</td>
+<td>10종인지, 이름 중복, <code>for</code> 형식, severity, summary/description/runbook/runbook_url 존재, <code>expr</code>에 <code>$</code> 금지, 괄호·인용 균형, 알 수 없는 함수, <strong>계약에 없는 메트릭</strong></td>
+</tr>
+<tr>
+<td>3) 대시보드</td>
+<td>JSON 파싱, <code>id: null</code>·고정 <code>uid</code>, 템플릿 변수 3종, 패널 id 중복, 24칸 격자 초과, 모든 target의 datasource, unit, thresholds 기저값</td>
+</tr>
+<tr>
+<td>4) 교차</td>
+<td><strong>알람이 쓰는 메트릭이 대시보드에도 있는지</strong>, 계약에만 있고 아무도 안 쓰는 메트릭이 없는지</td>
+</tr>
+<tr>
+<td>5) (선택) 금지 문자열</td>
+<td><code>MINIDATA_DENY=/path</code> 로 본명·회사명·계정 목록을 <strong>저장소 밖에서</strong> 받아 전체 파일 검사. 목록 자체를 커밋하지 않기 위한 구조</td>
+</tr>
+</tbody>
+</table></div>
+<p>4번 블록이 이 랩의 핵심이다. 알람과 대시보드가 같은 숫자를 보는 것을 사람이 아니라 기계가 확인한다.</p>
+<p>실제로 돌린 결과다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">$ python3 scripts/validate.py
+· denylist 검사 건너뜀 (MINIDATA_DENY 미설정)
+· Cluster  : instances=3, anti-affinity=required, backup=prefer-standby
+· Alerts   : 10종 (critical=3)
+· Dashboard: panels=27
+
+✓ 검증 통과</code></pre></div>
+<p>CI에서는 <code>.github/workflows/validate.yml</code>이 push/PR마다 같은 검사를 돌린다. 의존성은 <code>pyyaml</code> 하나, 런타임은 Python 3.12다. 여기에 대시보드 JSON 문법(<code>python -m json.tool</code>)과 전체 YAML 파싱을 한 줄씩 더 붙였다.</p>
+<hr />
+<h2 id="10-이-환경에서-확인한-것과-클러스터에서-확인할-것">10. 이 환경에서 확인한 것과, 클러스터에서 확인할 것</h2>
+<p>여기서 정직하게 적어야 할 부분이 있다. <strong>이 랩을 만든 환경에는 컨테이너 런타임이 없다.</strong> Docker도, kind도, kubectl도, promtool도 없다. 그래서 클러스터를 실제로 띄우지 못했고, 알람이 실제로 울리는 것도, <code>promtool check rules</code>도 돌리지 못했다.</p>
+<p>대신 검증 범위를 나눠 적었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>검증 항목</th>
+<th>이 저장소에서</th>
+<th>클러스터에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>YAML 파싱·구조</td>
+<td>✅ <code>scripts/validate.py</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td>JSON 문법·구조</td>
+<td>✅ <code>json.tool</code> + <code>validate.py</code></td>
+<td>Grafana Import</td>
+</tr>
+<tr>
+<td>PromQL 문법</td>
+<td>⚠️ 괄호·함수·메트릭 계약까지만</td>
+<td><code>promtool check rules monitoring/postgres-alerts.yaml</code></td>
+</tr>
+<tr>
+<td>알람 발화</td>
+<td>❌</td>
+<td>10.1 드릴</td>
+</tr>
+<tr>
+<td>CNPG 기동·복제·failover</td>
+<td>❌</td>
+<td>원 저장소 README 7장 절차</td>
+</tr>
+<tr>
+<td>대시보드 렌더링</td>
+<td>⚠️ 패널 구조</td>
+<td>Grafana에서 데이터 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p>없는 측정값을 지어내지 않는 것이 알람 설계보다 먼저다. 그래서 설치·드릴 절차는 "명령 단위"로 적어 두었고, 이 글에도 실행 결과가 아니라 <strong>절차</strong>로 싣는다.</p>
+<h3 id="101-알람을-실제로-울려-보기-드릴-계획">10.1 알람을 실제로 울려 보기 (드릴 계획)</h3>
+<p>알람은 "만들었다"보다 "울리는 것을 봤다"가 증명이다. 난이도 순으로 계획을 세웠다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>대상</th>
+<th>재현</th>
+<th>확인 포인트</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>#2 장기 트랜잭션</td>
+<td><code>kubectl cnpg psql pg-orders -- -c "begin; select pg_sleep(90); commit;"</code></td>
+<td>60초를 넘기고 2분 뒤 warning. 대시보드 "최장 트랜잭션"이 계단처럼 올라간다</td>
+</tr>
+<tr>
+<td>#3 커넥션 포화</td>
+<td><code>pgbench -i -s 5 orders</code> 후 <code>pgbench -c 130 -T 120 orders</code></td>
+<td>130/150 = 87% → 5분 뒤 알람. <code>pg_stat_activity</code> state 분포와 함께 본다</td>
+</tr>
+<tr>
+<td>#1 복제 지연</td>
+<td>스탠바이에서 <code>select pg_wal_replay_pause();</code> 후 primary에서 <code>pgbench -c 8 -T 60 orders</code></td>
+<td>lag이 쌓이고 2분 뒤 알람. <code>pg_wal_replay_resume();</code>으로 해소</td>
+</tr>
+<tr>
+<td>#4 데드락</td>
+<td>두 세션이 서로 반대 순서로 UPDATE</td>
+<td><code>deadlock detected</code> 로그 + 알람 1건. 한쪽이 자동 롤백된다</td>
+</tr>
+<tr>
+<td>#8 WAL 아카이빙</td>
+<td>백업 Secret의 <code>ACCESS_KEY_SECRET</code>을 틀린 값으로 패치</td>
+<td>15분 안에 실패 카운터 증가 → critical. 복구 후 수동 백업 1회</td>
+</tr>
+<tr>
+<td>#9 인스턴스 부족</td>
+<td><code>instances: 4</code>로 패치</td>
+<td>desired 4 / up 3 → 5분 뒤 알람. 되돌리면 오퍼레이터가 정리</td>
+</tr>
+<tr>
+<td>#5 XID</td>
+<td><strong>즉시 재현 불가</strong> — 임계값을 0.01%로 낮춘 사본으로 경로만 확인하고 원복</td>
+<td>실제 값은 <code>select age(datfrozenxid) from pg_database;</code></td>
+</tr>
+<tr>
+<td>#6 캐시 히트율</td>
+<td>인위적으로 떨어뜨리기 어렵다</td>
+<td>두 조건 중 하나만 만족하면 울리지 않는 것을 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p>데드락 드릴용 테이블은 먼저 만들어 둔다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">create</span> <span class="t-kw">table</span> if <span class="t-kw">not</span> <span class="t-kw">exists</span> lab_deadlock(id int <span class="t-kw">primary</span> <span class="t-kw">key</span>, v int);
+<span class="t-kw">insert</span> <span class="t-kw">into</span> lab_deadlock <span class="t-kw">values</span> (<span class="t-num">1</span>,<span class="t-num">0</span>),(<span class="t-num">2</span>,<span class="t-num">0</span>) <span class="t-kw">on</span> conflict do nothing;</code></pre></div>
+<p>알람 #5와 #6을 "재현 불가"로 적어 둔 것도 설계의 일부다. 억지로 재현하려고 임계값을 낮춘 채 끝내면, 그 알람은 다음 사람에게 "원래 안 울리는 알람"이 된다.</p>
+<hr />
+<h2 id="11-운영으로-옮길-때--hardening-체크리스트">11. 운영으로 옮길 때 — hardening 체크리스트</h2>
+<p>랩과 운영의 차이는 클러스터 크기가 아니라 <strong>경계</strong>다. 이 랩은 재현 가능한 최소 구성이고, 아래 항목이 그 경계다.</p>
+<ul>
+<li>[ ] <strong>TLS</strong> — CNPG 자동 인증서 사용, <code>pg_hba</code>는 <code>hostssl</code>만, 앱은 <code>sslmode=verify-full</code></li>
+<li>[ ] <strong>superuser 차단</strong> — <code>enableSuperuserAccess: false</code>, 앱 롤은 최소권한 + <code>CONNECTION LIMIT</code>, 운영자 접속은 인증서 기반</li>
+<li>[ ] <strong>PgBouncer</strong> — <code>Pooler</code> CRD(transaction pooling)를 앞에 두고 <code>max_connections</code>는 실제 동시 실행 수 기준으로 낮춘다. 커넥션 포화의 근본 해법</li>
+<li>[ ] <strong>Secrets</strong> — Sealed Secrets/External Secrets, S3 키 로테이션, 만료 알람</li>
+<li>[ ] <strong>백업 리허설</strong> — 월 1회 PITR 복구를 실제로 수행하고 RTO를 기록. <strong>백업 성공률이 아니라 복구 성공이 지표</strong></li>
+<li>[ ] <strong>AZ 분산</strong> — <code>topology.kubernetes.io/zone</code> anti-affinity + 스토리지 zone 제약 확인</li>
+<li>[ ] <strong>PDB</strong> — 노드 drain 시 2대 이상 동시 축출을 막는 <code>PodDisruptionBudget</code></li>
+<li>[ ] <strong>QoS</strong> — requests=limits(Guaranteed), memory limit ≥ <code>shared_buffers</code> + 백엔드 예산</li>
+<li>[ ] <strong>NetworkPolicy</strong> — 앱 네임스페이스 → 5432 인바운드만, 이그레스는 S3·DNS만</li>
+<li>[ ] <strong>알람 라우팅</strong> — critical은 호출, warning은 업무 채널. <code>InstanceDown</code>이 뜨면 같은 클러스터의 lag 알람을 <strong>억제(inhibition)</strong> 해 중복 호출을 막는다</li>
+<li>[ ] <strong>런북 주소</strong> — <code>runbook_url</code>을 실제 사내 런북으로 교체(현재는 자리표시자)</li>
+</ul>
+<p>마지막 항목이 가장 자주 미뤄지는 부분이다. <code>runbook_url</code>이 자리표시자인 알람은, 새벽 3시에 링크를 눌렀을 때 404를 보여 준다.</p>
+<hr />
+<h2 id="12-정리--쿠버네티스-db-운영의-세-가지-질문">12. 정리 — 쿠버네티스 DB 운영의 세 가지 질문</h2>
+<p>이 랩을 만들고 나서 정리된 것은 세 줄이다.</p>
+<ol>
+<li><strong>무엇을 선언할 것인가.</strong> Cluster CR 1개. HA·스토리지·백업·모니터링을 선언하고, 승격 판단은 오퍼레이터에 맡긴다. 대신 RPO와 임계값은 내가 정한다.</li>
+<li><strong>무엇을 감시할 것인가.</strong> 10개. 그중 3개가 critical이고, 하나(#5)는 남은 시간이 처리량에 반비례하기 때문에 비율로 걸었다.</li>
+<li><strong>울리면 무엇을 먼저 볼 것인가.</strong> 진단 SQL → 조치 → 확인. 이 세 단계가 파일 주석과 annotation에 같이 남아 있지 않으면 그 알람은 소음이다.</li>
+</ol>
+<p>쿠버네티스는 DB를 쉽게 만들어 주지 않는다. 다만 <strong>"무엇이 달라졌는지"를 선언으로 남기게</strong> 해 준다. 그 선언이 6개월 뒤에도 썩지 않게 하는 것은 결국 검증기 한 개와, 알람마다 붙은 런북 열 줄이었다.</p>
+<h3 id="남은-질문-다음-노트-예고">남은 질문 (다음 노트 예고)</h3>
+<ul>
+<li><code>promtool</code> 단위 테스트로 10개 알람의 발화/비발화를 가상 시계열로 검증하기 — 지금은 구조·계약만 검사한다</li>
+<li><code>pg_stat_statements</code> 상위 쿼리, 테이블·인덱스 블로트, <strong>비활성 복제 슬롯이 잡고 있는 WAL 크기</strong>를 지표로 승격하기</li>
+<li>PgBouncer 풀 지표(<code>pgbouncer_pools_*</code>)로 대기 시간·풀 포화를 감시하기</li>
+<li>RPO/RTO 대시보드 — lag·아카이빙 지연·마지막 복구 리허설 결과를 한 화면에</li>
+<li>CNPG <code>replica</code> 클러스터(다른 리전)로 승격 가능한 읽기 복제 구성(DR)</li>
+</ul>
+<p>읽으면서 정리한 것 중 <strong>실제로 돌려 본 것과 아닌 것</strong>을 구분해 적었다. 틀린 부분이나 "우리 환경은 이렇게 다르다"는 사례가 있으면 알려 주세요. 다음 노트에 반영하겠습니다.</p>
+<hr />
+<p><em>이 글에서 정리한 모니터링·백업 설계와 체크리스트는 실무 가이드 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다</em></p>]]></content:encoded>
+  </item>
+  <item>
     <title>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/</guid>

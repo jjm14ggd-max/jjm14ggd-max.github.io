@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 5편">
+<meta name="description" content="PostgreSQL 태그의 글 6편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 5편">
+<meta property="og:description" content="PostgreSQL 태그의 글 6편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">5편의 글</p>
+  <p class="lede">6편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="PostgreSQL|pgvector|RAG|Text-to-SQL|인덱스">
@@ -79,6 +79,19 @@
     <h2>수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하는 법 (InnoDB Purge · 청크 삭제 · 파티션 DROP)</h2>
     <p class="card-desc">3천만 건 DELETE의 진짜 비용은 실행 시간이 아니라 undo·purge·복제 지연이고, DDL의 진짜 위험은 알고리즘이 아니라 메타데이터 락 대기열이다. 파티션 드롭, PK 워터마크 청크 삭제, VACUUM·autovacuum 튜닝, Online DDL 선택표, lock_timeout 전략과 중단 기준표.</p>
     <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#PostgreSQL</span><span class="tag">#InnoDB</span><span class="tag">#파티셔닝</span><span class="tag">#무중단 배포</span><span class="tag">#DDL</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Kubernetes|CloudNativePG|PostgreSQL|Prometheus|HA|모니터링">
+  <a class="card-hit" href="/posts/2026-12-11-k8s-cnpg-monitoring/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>27분</span>
+      <span class="series">연구노트 12 · K8s DB &amp; 모니터링</span>
+    </div>
+    <h2>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</h2>
+    <p class="card-desc">쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.</p>
+    <div class="card-tags"><span class="tag">#Kubernetes</span><span class="tag">#CloudNativePG</span><span class="tag">#PostgreSQL</span><span class="tag">#Prometheus</span><span class="tag">#HA</span><span class="tag">#모니터링</span></div>
   </a>
 </article>
 <article class="card" data-tags="SQL 튜닝|PostgreSQL|MySQL|데이터 모델링|실습·강의">
