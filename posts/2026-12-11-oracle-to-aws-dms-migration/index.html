@@ -174,7 +174,8 @@
 </tbody>
 </table></div>
 <p>GUI에서 <code>Create report</code> → <code>Save to PDF</code>로 뽑고, 여러 스키마를 한 번에 볼 때는 multiserver assessment로 CSV를 받는다. SCT CLI로도 같은 일을 한다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">CreateReport  -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># SCT CLI는 프로젝트를 열고 treePath 단위로 명령을 실행한다</span>
+CreateReport  -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
 SaveReportPDF -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
               -file: <span class="t-st">'/home/sct/output/assessment.pdf'</span> /
 SaveReportCSV -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /

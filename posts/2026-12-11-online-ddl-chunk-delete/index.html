@@ -740,6 +740,7 @@
 </table></div>
 <p>앞 글의 <code>db-doctor</code>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o before.md
+<span class="t-cm"># 작업</span>
 db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o after.md</code></pre></div>
 <hr />
 <h2 id="10-작은-규모로-확인한-것">10. 작은 규모로 확인한 것</h2>

@@ -126,7 +126,8 @@ scripts/validate.py                   위 세 파일의 "계약"을 검사하는
 </table></div>
 <p>표의 3번째 줄이 결정적이다. <strong>"누가 primary를 승격할 것인가"</strong> 를 직접 스크립트로 쓰면, 그 스크립트가 split-brain을 만들지 않는다는 것을 내가 증명해야 한다. 오퍼레이터는 이 문제를 릴리스마다 다듬어 왔고, 나는 그 판단을 빌려 쓰는 쪽을 택했다.</p>
 <p>대신 <strong>오퍼레이터가 대신해 주지 않는 것</strong>을 분명히 해 두었다. RPO가 몇 초인지, 알람 임계값이 얼마인지, 알람이 울리면 무엇을 먼저 볼지는 오퍼레이터가 정하지 않는다. 그게 DBA의 몫이고, 이 글의 5~8장이 그 부분이다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">apiVersion: postgresql.cnpg.io/v1
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"># manifests/cnpg-cluster.yaml (발췌)
+apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: pg-orders

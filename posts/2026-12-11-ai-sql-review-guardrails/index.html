@@ -656,7 +656,8 @@ BLOCKED = re.compile(
     main(sys.argv[<span class="t-num">1</span>])</code></pre></div>
 <p>이 스크립트가 하는 일은 세 가지다. <strong>허용된 문장인지 확인하고, 읽기 전용으로 실행하고, 계획의 거짓말을 찾는다.</strong> 판정이 <code>review</code>면 사람이 본다. <code>pass</code>도 승인이 아니라 "기계적 위험 신호 없음"일 뿐이다.</p>
 <h3 id="83-pr-게이트">8.3 PR 게이트</h3>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">name: sql-review
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"># .github/workflows/sql-review.yml
+name: sql-review
 on:
   pull_request:
     paths: ["migrations/**.sql", "queries/**.sql"]

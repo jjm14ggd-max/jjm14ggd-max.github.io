@@ -86,6 +86,7 @@ def file_hash(*paths: Path) -> str:
 # ---------------------------------------------------------------------------
 
 FM_RE = re.compile(r"\A---\n(.*?)\n---\n", re.S)
+FENCE_LINE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})")
 
 
 def parse_front_matter(text: str):
@@ -413,27 +414,38 @@ def derive_summary(body: str, title: str) -> str:
     return title
 
 
+def split_leading_h1(text: str):
+    """본문 앞부분의 H1(코드펜스 **밖**의 첫 `# ` 줄)을 제목 후보로 떼어낸다.
+
+    코드펜스 안의 `# ` 줄은 셸·YAML·파이썬 주석이므로 건드리지 않는다
+    (예: `# 파라미터 그룹에 남은 pending-reboot 확인`).
+    """
+    title = None
+    removed = False
+    in_code = False
+    out = []
+    for line in text.splitlines():
+        if FENCE_LINE_RE.match(line):
+            in_code = not in_code
+            out.append(line)
+            continue
+        if not in_code and not removed and line.startswith("# "):
+            title = line[2:].strip()
+            removed = True
+            continue
+        out.append(line)
+    return title, "\n".join(out)
+
+
 def load_posts():
     posts = []
     for path in sorted(POSTS_DIR.glob("*.md")):
         raw = path.read_text(encoding="utf-8")
         meta, body = parse_front_matter(raw)
-        title = meta.get("title")
-        lines = body.splitlines()
-        if not title:
-            for line in lines:
-                if line.startswith("# "):
-                    title = line[2:].strip()
-                    break
-        # 본문 첫 h1 은 템플릿 제목과 중복되므로 제거
-        stripped = []
-        removed = False
-        for line in lines:
-            if not removed and line.startswith("# "):
-                removed = True
-                continue
-            stripped.append(line)
-        body = "\n".join(stripped).strip("\n")
+        # 본문 첫 h1 은 템플릿 제목과 중복되므로 제거 (코드펜스 밖의 `# ` 줄만)
+        h1_title, body = split_leading_h1(body)
+        body = body.strip("\n")
+        title = meta.get("title") or h1_title
 
         date = None
         if meta.get("date"):
@@ -487,11 +499,7 @@ def import_inbox(posts):
             # 이미 다른 파일이 가져간 원고
             if meta["source"] in used:
                 continue
-        title = ""
-        for line in body.splitlines():
-            if line.startswith("# "):
-                title = line[2:].strip()
-                break
+        title = split_leading_h1(body)[0] or ""
         slug = src.stem
         for suffix in ("-게시본", "-연구노트"):
             slug = slug.replace(suffix, "")

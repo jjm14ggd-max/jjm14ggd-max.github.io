@@ -172,7 +172,8 @@
 <h3 id="23-메모리-비례-파라미터는-건드리지-않는-게-낫다">2.3 메모리 비례 파라미터는 건드리지 않는 게 낫다</h3>
 <p><code>innodb_buffer_pool_size</code>의 기본값은 <code>{DBInstanceClassMemory*3/4}</code> 같은 수식이다. 인스턴스 클래스를 바꾸면 자동으로 따라간다. 이걸 고정값으로 박아 두면, 다음 스케일다운에서 메모리 밖으로 넘쳐 인스턴스가 뜨지 않는다.</p>
 <p>실제로 봤던 사례: 32GiB 인스턴스에서 <code>innodb_buffer_pool_size</code>를 18,000,000,000바이트로 고정하고, 나중에 16GiB로 내렸더니 기동에 실패했다. 온프레미스에서는 서버 메모리를 내릴 일이 없으니 겪을 수 없는 종류의 사고다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">aws rds describe-db-instances \
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 파라미터 그룹에 남은 pending-reboot 확인</span>
+aws rds describe-db-instances \
   --query <span class="t-st">"DBInstances[].{id:DBInstanceIdentifier,pg:DBParameterGroups[0].ParameterApplyStatus}"</span> \
   --output table
 

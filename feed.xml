@@ -502,7 +502,8 @@ sparsevec   = <span class="t-num">8</span> * nnz + <span class="t-num">16</span>
 <li><strong>행 수 상한 주입</strong> — 결과를 <code>SELECT * FROM (&lt;sql&gt;) t LIMIT 1000</code>으로 감싼다. 집계 쿼리에는 영향이 없고, 원시 목록 조회의 폭주를 막는다. 단, <code>LIMIT</code>은 스캔 비용을 줄이지 않으므로 2단계와 함께 써야 한다.</li>
 <li><strong>결과 반환 상한</strong> — 커서로 <code>fetchmany(1000)</code>까지만 읽고, 초과 시 잘랐다는 사실을 응답에 명시한다.</li>
 </ol>
-<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">ast = pglast.parse_sql(sql)                  <span class="t-cm"># 1) 단일 SELECT인지</span>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm"># 검증 순서(의사 코드)</span>
+ast = pglast.parse_sql(sql)                  <span class="t-cm"># 1) 단일 SELECT인지</span>
 <span class="t-kw">assert</span> <span class="t-kw">len</span>(ast) == <span class="t-num">1</span> <span class="t-kw">and</span> is_select_only(ast)
 plan = conn.execute(f<span class="t-st">"EXPLAIN (FORMAT JSON) {sql}"</span>)  <span class="t-cm"># 2) 비용 사전 검사</span>
 <span class="t-kw">if</span> plan.total_cost &gt; 5_000_000 <span class="t-kw">or</span> has_unbounded_nested_loop(plan):
@@ -1345,7 +1346,8 @@ python3 scripts/summary.py results/2026-12-11/runs.csv</code></pre></div>
 </tbody>
 </table></div>
 <p>GUI에서 <code>Create report</code> → <code>Save to PDF</code>로 뽑고, 여러 스키마를 한 번에 볼 때는 multiserver assessment로 CSV를 받는다. SCT CLI로도 같은 일을 한다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">CreateReport  -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># SCT CLI는 프로젝트를 열고 treePath 단위로 명령을 실행한다</span>
+CreateReport  -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
 SaveReportPDF -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
               -file: <span class="t-st">'/home/sct/output/assessment.pdf'</span> /
 SaveReportCSV -treePath: <span class="t-st">'Servers.SOURCE_ORACLE.Schemas.MYSCHEMA'</span> /
@@ -4395,6 +4397,7 @@ DECLARE
 </table></div>
 <p>앞 글의 <code>db-doctor</code>는 이 중 MySQL의 HLL·락·bloat, PostgreSQL의 데드 튜플·bloat·락을 한 명령으로 본다. 대량 작업 전후로 같은 명령을 돌려 숫자가 어떻게 움직였는지 비교하는 식으로 쓴다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o before.md
+<span class="t-cm"># 작업</span>
 db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format markdown -o after.md</code></pre></div>
 <hr />
 <h2 id="10-작은-규모로-확인한-것">10. 작은 규모로 확인한 것</h2>
@@ -4545,7 +4548,8 @@ scripts/validate.py                   위 세 파일의 "계약"을 검사하는
 </table></div>
 <p>표의 3번째 줄이 결정적이다. <strong>"누가 primary를 승격할 것인가"</strong> 를 직접 스크립트로 쓰면, 그 스크립트가 split-brain을 만들지 않는다는 것을 내가 증명해야 한다. 오퍼레이터는 이 문제를 릴리스마다 다듬어 왔고, 나는 그 판단을 빌려 쓰는 쪽을 택했다.</p>
 <p>대신 <strong>오퍼레이터가 대신해 주지 않는 것</strong>을 분명히 해 두었다. RPO가 몇 초인지, 알람 임계값이 얼마인지, 알람이 울리면 무엇을 먼저 볼지는 오퍼레이터가 정하지 않는다. 그게 DBA의 몫이고, 이 글의 5~8장이 그 부분이다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">apiVersion: postgresql.cnpg.io/v1
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"># manifests/cnpg-cluster.yaml (발췌)
+apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
   name: pg-orders
@@ -7615,7 +7619,8 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <h3 id="23-메모리-비례-파라미터는-건드리지-않는-게-낫다">2.3 메모리 비례 파라미터는 건드리지 않는 게 낫다</h3>
 <p><code>innodb_buffer_pool_size</code>의 기본값은 <code>{DBInstanceClassMemory*3/4}</code> 같은 수식이다. 인스턴스 클래스를 바꾸면 자동으로 따라간다. 이걸 고정값으로 박아 두면, 다음 스케일다운에서 메모리 밖으로 넘쳐 인스턴스가 뜨지 않는다.</p>
 <p>실제로 봤던 사례: 32GiB 인스턴스에서 <code>innodb_buffer_pool_size</code>를 18,000,000,000바이트로 고정하고, 나중에 16GiB로 내렸더니 기동에 실패했다. 온프레미스에서는 서버 메모리를 내릴 일이 없으니 겪을 수 없는 종류의 사고다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">aws rds describe-db-instances \
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 파라미터 그룹에 남은 pending-reboot 확인</span>
+aws rds describe-db-instances \
   --query <span class="t-st">"DBInstances[].{id:DBInstanceIdentifier,pg:DBParameterGroups[0].ParameterApplyStatus}"</span> \
   --output table
 
@@ -8694,7 +8699,8 @@ BLOCKED = re.compile(
     main(sys.argv[<span class="t-num">1</span>])</code></pre></div>
 <p>이 스크립트가 하는 일은 세 가지다. <strong>허용된 문장인지 확인하고, 읽기 전용으로 실행하고, 계획의 거짓말을 찾는다.</strong> 판정이 <code>review</code>면 사람이 본다. <code>pass</code>도 승인이 아니라 "기계적 위험 신호 없음"일 뿐이다.</p>
 <h3 id="83-pr-게이트">8.3 PR 게이트</h3>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">name: sql-review
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"># .github/workflows/sql-review.yml
+name: sql-review
 on:
   pull_request:
     paths: ["migrations/**.sql", "queries/**.sql"]
