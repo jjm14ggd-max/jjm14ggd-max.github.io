@@ -439,7 +439,7 @@ db-doctor --dsn "$DSN" --format json -o report.json || [ $? -ne 2 ]
 - 복제 지연과 WAL·체크포인터 검사
 - `--watch N` — 장애 중 반복 샘플링
 - YAML 임계값 파일로 여러 인스턴스에 같은 기준 적용
-- ~~MySQL 8.0 통합 테스트~~ — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다([저장소](https://github.com/jjm14ggd-max/db-doctor))
+- **MySQL 8.0 통합 테스트** — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다([저장소](https://github.com/jjm14ggd-max/db-doctor)). 이 글을 쓸 때 비어 있던 자리입니다.
 
 ---
 

@@ -7490,7 +7490,7 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <li>복제 지연과 WAL·체크포인터 검사</li>
 <li><code>--watch N</code> — 장애 중 반복 샘플링</li>
 <li>YAML 임계값 파일로 여러 인스턴스에 같은 기준 적용</li>
-<li>~~MySQL 8.0 통합 테스트~~ — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다(<a href="https://github.com/jjm14ggd-max/db-doctor">저장소</a>)</li>
+<li><strong>MySQL 8.0 통합 테스트</strong> — v0.1.1에서 실제 8.0.43 서버로 10건을 붙였습니다(<a href="https://github.com/jjm14ggd-max/db-doctor">저장소</a>). 이 글을 쓸 때 비어 있던 자리입니다.</li>
 </ul>
 <hr />
 <h2 id="18-정리--좋은-진단-도구는-지루하다">18. 정리 — 좋은 진단 도구는 지루하다</h2>
