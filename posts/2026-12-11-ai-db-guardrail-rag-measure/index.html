@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM SQL을 운영 DB 앞에서 세 번 거른다 — AST·세션·계획 게이트 실측과, RRF가 서브워드 검색보다 나빴던 이유 — 미니데이터</title>
+<meta name="description" content="LLM이 만든 SQL을 운영 DB에 보내기 전에 AST(정적), 읽기 전용 세션 래퍼, EXPLAIN 계획 게이트 세 겹으로 거르고 실측했다. 라벨 SQL 54건에서 차단 precision/recall 1.00, 정적 검사 p50 226µs, EXPLAIN 판정 14/14, 읽기 전용 INSERT는 SQLSTATE 25006, statement_timeout 300ms는 301.2ms에 끊겼다. 같은 하네스로 DBA 런북 24개·질의 42개에서 BM25(0.738) vs 단어 TF-IDF(0.762) vs 문자 3-gram 벡터(0.952) vs RRF(0.881)를 쟀고, &#x27;섞으면 좋아진다&#x27;는 가정이 깨진 이유를 순위 융합의 산수로 해부한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="LLM SQL을 운영 DB 앞에서 세 번 거른다 — AST·세션·계획 게이트 실측과, RRF가 서브워드 검색보다 나빴던 이유 — 미니데이터">
+<meta property="og:description" content="LLM이 만든 SQL을 운영 DB에 보내기 전에 AST(정적), 읽기 전용 세션 래퍼, EXPLAIN 계획 게이트 세 겹으로 거르고 실측했다. 라벨 SQL 54건에서 차단 precision/recall 1.00, 정적 검사 p50 226µs, EXPLAIN 판정 14/14, 읽기 전용 INSERT는 SQLSTATE 25006, statement_timeout 300ms는 301.2ms에 끊겼다. 같은 하네스로 DBA 런북 24개·질의 42개에서 BM25(0.738) vs 단어 TF-IDF(0.762) vs 문자 3-gram 벡터(0.952) vs RRF(0.881)를 쟀고, &#x27;섞으면 좋아진다&#x27;는 가정이 깨진 이유를 순위 융합의 산수로 해부한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-ai-db-guardrail-rag-measure/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 15 · AI × DB 실측</p>
+    <h1>LLM SQL을 운영 DB 앞에서 세 번 거른다 — AST·세션·계획 게이트 실측과, RRF가 서브워드 검색보다 나빴던 이유</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>15분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/AI/">#AI</a><a class="chip" href="/tags/Text-to-SQL/">#Text-to-SQL</a><a class="chip" href="/tags/RAG/">#RAG</a><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EA%B0%80%EB%93%9C%EB%A0%88%EC%9D%BC/">#가드레일</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-llm이-준-sql이-운영에-닿는-경로">1. LLM이 준 SQL이 운영에 닿는 경로</a></li><li class="lvl-2"><a href="#2-1겹--ast는-db에-닿기-전에-끝난다">2. 1겹 — AST는 DB에 닿기 전에 끝난다</a></li><li class="lvl-2"><a href="#3-라벨-54건으로-잰-정적-게이트">3. 라벨 54건으로 잰 정적 게이트</a></li><li class="lvl-2"><a href="#4-2겹--래퍼는-읽기-전용을-실제로-강제한다">4. 2겹 — 래퍼는 "읽기 전용"을 실제로 강제한다</a></li><li class="lvl-2"><a href="#5-3겹--계획을-실제로-받아-본다">5. 3겹 — 계획을 실제로 받아 본다</a></li><li class="lvl-2"><a href="#6-같은-하네스로-검색을-잰다--런북-24개-질의-42개">6. 같은 하네스로 검색을 잰다 — 런북 24개, 질의 42개</a></li><li class="lvl-2"><a href="#7-예상과-달랐던-세-가지">7. 예상과 달랐던 세 가지</a></li><li class="lvl-2"><a href="#8-실패한-질의는-어디서-틀렸나">8. 실패한 질의는 어디서 틀렸나</a></li><li class="lvl-2"><a href="#9-운영에-붙일-때-체크리스트">9. 운영에 붙일 때 체크리스트</a></li><li class="lvl-2"><a href="#10-재현">10. 재현</a></li><li class="lvl-2"><a href="#11-한계">11. 한계</a></li><li class="lvl-2"><a href="#12-마무리">12. 마무리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-llm이-준-sql이-운영에-닿는-경로">1. LLM이 준 SQL이 운영에 닿는 경로</a></li><li class="lvl-2"><a href="#2-1겹--ast는-db에-닿기-전에-끝난다">2. 1겹 — AST는 DB에 닿기 전에 끝난다</a></li><li class="lvl-2"><a href="#3-라벨-54건으로-잰-정적-게이트">3. 라벨 54건으로 잰 정적 게이트</a></li><li class="lvl-2"><a href="#4-2겹--래퍼는-읽기-전용을-실제로-강제한다">4. 2겹 — 래퍼는 "읽기 전용"을 실제로 강제한다</a></li><li class="lvl-2"><a href="#5-3겹--계획을-실제로-받아-본다">5. 3겹 — 계획을 실제로 받아 본다</a></li><li class="lvl-2"><a href="#6-같은-하네스로-검색을-잰다--런북-24개-질의-42개">6. 같은 하네스로 검색을 잰다 — 런북 24개, 질의 42개</a></li><li class="lvl-2"><a href="#7-예상과-달랐던-세-가지">7. 예상과 달랐던 세 가지</a></li><li class="lvl-2"><a href="#8-실패한-질의는-어디서-틀렸나">8. 실패한 질의는 어디서 틀렸나</a></li><li class="lvl-2"><a href="#9-운영에-붙일-때-체크리스트">9. 운영에 붙일 때 체크리스트</a></li><li class="lvl-2"><a href="#10-재현">10. 재현</a></li><li class="lvl-2"><a href="#11-한계">11. 한계</a></li><li class="lvl-2"><a href="#12-마무리">12. 마무리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 15 · AI × DB 실측 — Text-to-SQL 가드레일 &amp; 하이브리드 검색</strong><br />
+환경: PostgreSQL <strong>16.2</strong> (임베디드 빌드, shared_buffers 256MB, 4 core) · Python 3.12 · <code>sqlglot</code> 30.40 · <code>psycopg</code> 3.3<br />
+데이터: 고객 60,000 · 주문 300,000(37MB) · 주문항목 600,000(64MB) — <code>generate_series</code> 산술 해시로 만든 결정적 데이터<br />
+실측: 라벨 SQL <strong>54건</strong>(차단 26 · 경고 10 · 통과 18) × 50회, <code>EXPLAIN</code> <strong>14건</strong>, 런북 <strong>24개</strong> · 질의 <strong>42개</strong> × 30회<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab">github.com/jjm14ggd-max/ai-sql-guard-rag-lab</a> (MIT) — <code>results/</code> 에 CSV/JSON 그대로<br />
+결론부터: LLM SQL의 안전은 프롬프트가 아니라 <strong>세 겹의 코드</strong>였고, 하이브리드 검색의 조건은 "섞기"가 아니라 <strong>두 검색기의 표현이 실제로 다른 것</strong>이었다.</p>
+</blockquote>
+<hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 632" id="n15" role="img" aria-labelledby="n15-t n15-d">
+<title id="n15-t">AI×DB 가드레일과 하이브리드 RAG 실측</title>
+<desc id="n15-d">LLM SQL을 거르는 세 겹의 게이트, 네 가지 검색 방식의 Recall@3, 그리고 래퍼가 실제로 끊은 시간.</desc>
+<style>
+  #n15{--d-ink:#16202b}
+  #n15 text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #n15 .tx{fill:var(--text,#16202b)}
+  #n15 .ts{fill:var(--text-soft,#4a5768)}
+  #n15 .tm{fill:var(--muted,#7b8898)}
+  #n15 .lk{fill:var(--accent,#0d8b7c)}
+  #n15 .warn{fill:var(--warn,#b45309)}
+  #n15 .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #n15 .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #n15 .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #n15 .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #n15 .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #n15 .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #n15 .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #n15 .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #n15 .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #n15 .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #n15 .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #n15 .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #n15 .dot-accent{fill:var(--accent,#0d8b7c)}
+  #n15 .dot-ink{fill:var(--text-soft,#4a5768)}
+  #n15 .dot-muted{fill:var(--muted,#7b8898)}
+  #n15 .num{fill:var(--bg,#ffffff)}
+  #n15 .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #n15 .bar-after{fill:var(--accent,#0d8b7c)}
+  #n15 .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #n15 .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #n15 .h-acc{fill:var(--accent,#0d8b7c)}
+  #n15 .h-ink{fill:var(--text-soft,#4a5768)}
+  #n15 .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="n15-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="n15-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="n15-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <circle cx="24.0" cy="22.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="26.0" class="tm" font-size="12" text-anchor="start" font-weight="600">① LLM SQL이 운영 DB에 닿기 전의 세 겹</text>
+  <rect x="24.0" y="44.0" width="120.0" height="56.0" rx="10" class="panel"/>
+  <text x="84.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">LLM 초안</text>
+  <text x="84.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">SELECT ...</text>
+  <circle cx="34.0" cy="56.0" r="3" class="dot-muted"/>
+  <rect x="162.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="231.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">① AST 게이트</text>
+  <text x="231.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sqlglot · DB 0회</text>
+  <circle cx="172.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="320.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="389.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">② 읽기 전용 래퍼</text>
+  <text x="389.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">READ ONLY + timeout</text>
+  <circle cx="330.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="478.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="547.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">③ EXPLAIN 게이트</text>
+  <text x="547.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">FORMAT JSON</text>
+  <circle cx="488.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="636.0" y="44.0" width="120.0" height="56.0" rx="10" class="panel"/>
+  <text x="696.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">운영 DB</text>
+  <text x="696.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">읽기 전용</text>
+  <circle cx="646.0" cy="56.0" r="3" class="dot-muted"/>
+  <path d="M 144.0 72.0 L 160.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 300.0 72.0 L 318.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 458.0 72.0 L 476.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 616.0 72.0 L 634.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <text x="24.0" y="122.0" class="ts" font-size="10.5" text-anchor="start">① 차단 26/26 · 오탐 0 · 경고 10/10 · 226 µs</text>
+  <text x="24.0" y="138.0" class="ts" font-size="10.5" text-anchor="start">② 쓰기 25006 · 타임아웃 57014 · 락 55P03</text>
+  <text x="24.0" y="154.0" class="ts" font-size="10.5" text-anchor="start">③ 계획 판정 14/14 · 왕복 p50 1.66 ms</text>
+  <rect x="24.0" y="164.0" width="732.0" height="33.0" rx="8" class="note"/>
+  <text x="35.0" y="180.0" class="ts" font-size="10.5" text-anchor="start">정적 54건: 차단 26 · 경고 10 · 통과 18 → precision 1.00 / recall 1.00 (라벨셋 기준)</text>
+  <text x="35.0" y="195.0" class="ts" font-size="10.5" text-anchor="start">EXPLAIN 은 Plan Rows(필터 통과 추정)가 아니라 pg_class.reltuples(테이블 크기)로 판정한다</text>
+  <circle cx="24.0" cy="232.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="236.0" class="tm" font-size="12" text-anchor="start" font-weight="600">② 같은 42개 질의, 네 가지 검색 — Recall@3 / MRR@10</text>
+  <line x1="152.0" y1="248.0" x2="152.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="152.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.00</text>
+  <line x1="259.5" y1="248.0" x2="259.5" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="259.5" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.25</text>
+  <line x1="367.0" y1="248.0" x2="367.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="367.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.50</text>
+  <line x1="474.5" y1="248.0" x2="474.5" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="474.5" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.75</text>
+  <line x1="582.0" y1="248.0" x2="582.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="582.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">1.00</text>
+  <text x="144.0" y="268.0" class="tx" font-size="11" text-anchor="end" font-weight="600">BM25 (단어)</text>
+  <rect x="152.0" y="256.0" width="317.4" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="266.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.738</text>
+  <rect x="152.0" y="272.0" width="301.3" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="280.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.701</text>
+  <text x="144.0" y="306.0" class="tx" font-size="11" text-anchor="end" font-weight="600">TF-IDF (단어)</text>
+  <rect x="152.0" y="294.0" width="327.6" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="304.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.762</text>
+  <rect x="152.0" y="310.0" width="297.9" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="318.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.693</text>
+  <text x="144.0" y="344.0" class="tx" font-size="11" text-anchor="end" font-weight="600">3-gram 벡터</text>
+  <rect x="152.0" y="332.0" width="409.5" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="342.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.952</text>
+  <rect x="152.0" y="348.0" width="408.5" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="356.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.950</text>
+  <text x="144.0" y="382.0" class="tx" font-size="11" text-anchor="end" font-weight="600">RRF 융합</text>
+  <rect x="152.0" y="370.0" width="378.8" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="380.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.881</text>
+  <rect x="152.0" y="386.0" width="345.0" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="394.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.802</text>
+  <text x="152.0" y="434.0" class="tm" font-size="10" text-anchor="start">24개 런북 · 질의 42개 · 바꿔 말한 질의 8개에서 BM25 0.250 → 3-gram 0.750</text>
+  <circle cx="24.0" cy="482.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="486.0" class="tm" font-size="12" text-anchor="start" font-weight="600">③ 래퍼가 실제로 끊은 시간 — 상한 vs 실제</text>
+  <text x="24.0" y="520.0" class="tx" font-size="11" text-anchor="start" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">statement_timeout</text>
+  <rect x="250.0" y="508.0" width="350.0" height="16.0" rx="8" class="chip"/>
+  <rect x="250.0" y="508.0" width="308.8" height="16.0" rx="8" class="bar-before"/>
+  <rect x="557.3" y="505.0" width="3.0" height="22.0" rx="1" class="bar-warn"/>
+  <rect x="250.0" y="508.0" width="310.1" height="5.0" rx="2" class="bar-after"/>
+  <text x="608.0" y="520.0" class="ts" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">300 → 301.2ms · 57014</text>
+  <text x="24.0" y="560.0" class="tx" font-size="11" text-anchor="start" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">lock_timeout</text>
+  <rect x="250.0" y="548.0" width="350.0" height="16.0" rx="8" class="chip"/>
+  <rect x="250.0" y="548.0" width="205.9" height="16.0" rx="8" class="bar-before"/>
+  <rect x="454.4" y="545.0" width="3.0" height="22.0" rx="1" class="bar-warn"/>
+  <rect x="250.0" y="548.0" width="207.4" height="5.0" rx="2" class="bar-after"/>
+  <text x="608.0" y="560.0" class="ts" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">200 → 201.5ms · 55P03</text>
+  <text x="24.0" y="600.0" class="ts" font-size="10" text-anchor="start">읽기 전용 INSERT: SQLSTATE 25006 · cannot execute INSERT in a read-only transaction (94ms)</text>
+  <text x="24.0" y="618.0" class="tm" font-size="10" text-anchor="start">정적 검사 226 µs — LLM 왕복(수백 ms)의 0.1% 미만. 게이트 비용은 시간이 아니라 오탐이 결정한다.</text>
+</svg></div><figcaption>그림 1. 세 겹의 게이트를 지난 SQL만 DB에 닿는다. 아래 두 패널은 같은 하네스에서 잰 검색 정확도와, 래퍼가 실제로 끊은 시간이다.</figcaption></figure>
+<h2 id="1-llm이-준-sql이-운영에-닿는-경로">1. LLM이 준 SQL이 운영에 닿는 경로</h2>
+<p>"야간 배치가 왜 느려?"라고 물으면 LLM은 그럴듯한 진단 SQL을 준다. 문제는 그 SQL이 <strong>읽기 전용인지, 얼마나 오래 도는지, 계획이 어떤지</strong>를 모델이 보증하지 않는다는 것이다. 프롬프트에 "SELECT만 써 줘"라고 쓰는 것은 확률적 부탁이고, 운영 DB 앞에서는 결정적 차단이 필요하다.</p>
+<p>그래서 게이트를 세 겹으로 나눴다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>겹</th>
+<th>무엇을 보나</th>
+<th>어디서 도나</th>
+<th>실패하면</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① AST</td>
+<td>문장 종류·구조</td>
+<td>프로세스 안 (<code>sqlglot</code>)</td>
+<td>DB에 <strong>한 번도 닿지 않는다</strong></td>
+</tr>
+<tr>
+<td>② 세션</td>
+<td>권한·시간</td>
+<td>DB 트랜잭션</td>
+<td>SQLSTATE로 거부·취소</td>
+</tr>
+<tr>
+<td>③ 계획</td>
+<td>비용·스캔 규모</td>
+<td>DB (<code>EXPLAIN</code>)</td>
+<td>실행 전 차단</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 겹인 이유는 각각이 <strong>놓치는 것이 다르기</strong> 때문이다. AST는 <code>SELECT *</code>가 30만 행을 읽을지 모른다. 계획은 <code>WITH x AS (DELETE ...)</code>를 문법적으로 못 본다. 래퍼는 계획이 좋아도 악의적인 쓰기를 막지 못한다.</p>
+<h2 id="2-1겹--ast는-db에-닿기-전에-끝난다">2. 1겹 — AST는 DB에 닿기 전에 끝난다</h2>
+<p>핵심은 <code>sqlglot</code>이 만든 트리에서 <strong>문장 종류와 구조</strong>를 읽는 것이다. <code>sqlglot.parse</code>는 문자열을 문장 리스트로 바꾸고, 각 문장이 <code>Select</code>인지 <code>Insert</code>인지 <code>Alter</code>인지 알려 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">READ_ONLY_NODES = (exp.Select, exp.Union, exp.Intersect, exp.Except, exp.Subquery)
+
+<span class="t-kw">for</span> stmt <span class="t-kw">in</span> parsed:
+    <span class="t-kw">if</span> <span class="t-kw">not</span> isinstance(stmt, READ_ONLY_NODES):
+        findings.append(Finding(<span class="t-st">"G003"</span>, <span class="t-st">"deny"</span>,
+            f<span class="t-st">"{_label(stmt)}는 읽기 전용 게이트를 통과할 수 없습니다."</span>))
+        continue</code></pre></div>
+<p>여기서 끝내면 구멍이 남는다. SELECT처럼 보이지만 쓰기인 것들이 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구멍</th>
+<th>예</th>
+<th>잡는 규칙</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>데이터 수정 CTE</td>
+<td><code>WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x</code></td>
+<td><code>G010</code></td>
+</tr>
+<tr>
+<td>테이블 생성</td>
+<td><code>SELECT * INTO backup FROM orders</code></td>
+<td><code>G011</code></td>
+</tr>
+<tr>
+<td>행 락</td>
+<td><code>SELECT id FROM orders WHERE id=1 FOR UPDATE</code></td>
+<td><code>G012</code></td>
+</tr>
+<tr>
+<td>위험 함수</td>
+<td><code>SELECT pg_read_file('/etc/passwd')</code>, <code>nextval</code>, <code>set_config</code></td>
+<td><code>G008</code></td>
+</tr>
+<tr>
+<td>다중 문장</td>
+<td><code>SELECT 1; DROP TABLE orders</code></td>
+<td><code>G002</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>이 다섯 개는 <strong>실제로 SELECT로 파싱된다.</strong> <code>WITH</code> 안의 <code>DELETE</code>는 최상위 문장이 <code>Select</code>이고, <code>SELECT INTO</code>도 <code>Select</code>이며, <code>FOR UPDATE</code>는 <code>Select</code>에 <code>Lock</code> 노드가 붙은 형태다. 그래서 문장 종류만 보는 게이트는 이 넷을 통과시킨다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm"># G010 — WITH 절 안의 쓰기</span>
+modifying = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> stmt.find_all(exp.Insert, exp.Update, exp.Delete)]
+<span class="t-cm"># G011 — SELECT INTO 는 새 테이블을 만든다</span>
+<span class="t-kw">if</span> isinstance(stmt, exp.Select) <span class="t-kw">and</span> stmt.args.get(<span class="t-st">"into"</span>) <span class="t-kw">is</span> <span class="t-kw">not</span> <span class="t-kw">None</span>: ...
+<span class="t-cm"># G012 — 행 락을 잡는 SELECT</span>
+locks = [n <span class="t-kw">for</span> n <span class="t-kw">in</span> stmt.find_all(exp.Lock)]</code></pre></div>
+<p>그리고 <code>SELECT *</code>는 <strong>경고</strong>다. 차단하지 않는 이유는 <code>SELECT *</code>가 틀린 문법이 아니라 <strong>계약이 없는 조회</strong>이기 때문이다. 컬럼이 추가되면 앱이 깨지고, 필요 없는 TOAST 컬럼까지 읽는다. 대신 <code>count(*)</code>는 별개 노드라 걸리지 않는다. 이 구분이 없으면 집계 쿼리 전부에 경고가 붙어 게이트가 소음이 된다.</p>
+<h2 id="3-라벨-54건으로-잰-정적-게이트">3. 라벨 54건으로 잰 정적 게이트</h2>
+<p>규칙을 만들었으면 <strong>오탐</strong>을 재야 한다. 라벨셋은 54건이다: 차단 26(쓰기 8 · DDL 7 · 위험 함수 5 · 숨은 쓰기 4 · 기타 2), 경고 10(<code>SELECT *</code> 8 · 카티션 1 · 기타 1), 통과 18.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th style="text-align: right;">값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>차단 precision / recall / F1</td>
+<td style="text-align: right;"><strong>1.00 / 1.00 / 1.00</strong> (TP 26 · FP 0 · TN 28 · FN 0)</td>
+</tr>
+<tr>
+<td>경고 검출</td>
+<td style="text-align: right;"><strong>10/10</strong></td>
+</tr>
+<tr>
+<td>검사 지연 p50</td>
+<td style="text-align: right;"><strong>226 µs</strong></td>
+</tr>
+<tr>
+<td>검사 지연 p95</td>
+<td style="text-align: right;"><strong>521 µs</strong> (2,700회 측정)</td>
+</tr>
+<tr>
+<td>차단 케이스만 p50</td>
+<td style="text-align: right;">146 µs</td>
+</tr>
+</tbody>
+</table></div>
+<p>숫자를 읽을 때 조심할 것. <strong>1.00은 이 라벨셋 안에서의 값</strong>이다. 54건은 내가 만들었고, 실제 LLM 출력의 다양성(중괄호 템플릿, 주석 속 힌트, 잘린 SQL)을 대표하지 않는다. 오탐 0건도 마찬가지다.</p>
+<p>대신 의미 있는 건 <strong>비용</strong>이다. 226µs는 LLM 왕복(수백 ms~수 초)의 0.1% 미만이다. 게이트를 붙여서 느려지는 것이 아니라, <strong>오탐으로 사람을 부르는 것</strong>이 비용이다. 그래서 경고는 차단과 분리했다. 경고는 로그로 남기고, 차단만 500(또는 예외)으로 돌려준다.</p>
+<h2 id="4-2겹--래퍼는-읽기-전용을-실제로-강제한다">4. 2겹 — 래퍼는 "읽기 전용"을 실제로 강제한다</h2>
+<p>AST가 통과시킨 SQL도 세션 설정 없이 보내면 안 된다. 래퍼는 SQL 텍스트를 감싼다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> <span class="t-kw">TRANSACTION</span> READ ONLY;
+<span class="t-kw">SET</span> LOCAL statement_timeout = <span class="t-st">'3000ms'</span>;
+<span class="t-kw">SET</span> LOCAL lock_timeout = <span class="t-st">'500ms'</span>;
+<span class="t-kw">SET</span> LOCAL idle_in_transaction_session_timeout = <span class="t-st">'10000ms'</span>;
+<span class="t-kw">SELECT</span> ... ;
+<span class="t-kw">ROLLBACK</span>;</code></pre></div>
+<p><code>SET LOCAL</code>은 트랜잭션 안에서만 유효하다. 커넥션 풀에서 다음 요청이 물려받지 않는다. <code>ROLLBACK</code>으로 끝내는 이유는 읽기 전용이라 커밋할 것이 없고, 락을 즉시 놓기 위해서다.</p>
+<p>이게 <strong>말이 아니라 실제로 걸리는지</strong>를 쟀다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시도</th>
+<th>결과</th>
+<th>SQLSTATE</th>
+<th style="text-align: right;">걸린 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>읽기 전용 트랜잭션에서 <code>INSERT</code></td>
+<td>거부: <code>cannot execute INSERT in a read-only transaction</code></td>
+<td><strong>25006</strong></td>
+<td style="text-align: right;">94 ms</td>
+</tr>
+<tr>
+<td><code>statement_timeout</code> 300ms + <code>SELECT pg_sleep(2)</code></td>
+<td>취소</td>
+<td><strong>57014</strong></td>
+<td style="text-align: right;"><strong>301.2 ms</strong></td>
+</tr>
+<tr>
+<td><code>lock_timeout</code> 200ms + 다른 세션이 행 락 보유</td>
+<td>실패: <code>canceling statement due to lock timeout</code></td>
+<td><strong>55P03</strong></td>
+<td style="text-align: right;"><strong>201.5 ms</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>상한 300ms에서 301.2ms, 200ms에서 201.5ms. 초과분은 1.2~1.5ms로, 타이머 해상도와 취소 전파 시간이다. <strong>상한은 상한대로 지켜진다</strong>는 뜻이고, 이 1ms가 문제가 되는 시스템이라면 DB가 아니라 애플리케이션 타임아웃을 먼저 봐야 한다.</p>
+<p>중요한 건 첫 줄이다. 래퍼가 없으면 LLM이 쓴 <code>INSERT</code>는 그대로 실행된다. <code>GRANT</code>로 막는 방법도 있지만, 그건 <strong>애플리케이션 롤 전체</strong>를 읽기 전용으로 만들 때 쓴다. 래퍼는 같은 롤로도 "이 트랜잭션만" 읽기 전용으로 만든다. RLS나 뷰와 조합하면 3겹이 된다.</p>
+<h2 id="5-3겹--계획을-실제로-받아-본다">5. 3겹 — 계획을 실제로 받아 본다</h2>
+<p><code>EXPLAIN (FORMAT JSON)</code>은 계획 트리를 JSON으로 준다. 이걸 읽어 총비용과 Seq Scan 규모를 본다. 이때 <strong>가장 많이 틀리는 지점</strong>이 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> lab.orders <span class="t-kw">WHERE</span> memo <span class="t-kw">LIKE</span> <span class="t-st">'%refund%'</span>;</code></pre></div>
+<p>이 쿼리의 계획은 이렇게 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Gather
+  -&gt;  Seq Scan on orders  (cost=0.00..4534.25 rows=188 width=...)
+        Filter: (memo ~~ '%refund%'::text)</code></pre></div>
+<p><code>rows=188</code>이다. 하지만 실제로 읽는 것은 <strong>30만 행 전체</strong>다. <code>Plan Rows</code>는 <strong>필터를 통과한 출력 추정</strong>이지 스캔한 행 수가 아니다. 이 숫자로 판정하면 "188행이니 괜찮다"가 된다.</p>
+<p>그래서 판정은 <code>pg_class.reltuples</code>(테이블 전체 행 수)로 하고, 메시지에는 둘 다 적는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">e04  verdict=warn  rules=E004+E006+G004+G006
+     "orders Seq Scan — 테이블 300,000행을 읽고 출력 추정 188행.
+      인덱스 사용 가능성을 확인하세요."</code></pre></div>
+<p>같은 이유로 <code>Nested Loop</code> 판정도 바꿨다. 처음 규칙은 "안쪽이 Seq Scan이면 위험"이었는데, 14건 중 1건에서 <strong>오탐</strong>이 났다. 바깥이 1행인 카티션 조인(<code>SELECT * FROM orders o CROSS JOIN customers c WHERE o.id=1</code>)은 안쪽 6만 행을 <strong>한 번만</strong> 읽는다. 이건 그냥 6만 행 스캔이고 경고로 충분하다. 바깥이 5만 행 이상일 때만 차단하도록 고쳤고, 14/14가 됐다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>심각도</th>
+<th>조건</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>E001</code></td>
+<td>deny</td>
+<td>총비용 &gt; 8,000 (이 데이터에서 최대 테이블 1회 스캔 ≈ 5,328의 1.5배)</td>
+</tr>
+<tr>
+<td><code>E002</code></td>
+<td>deny</td>
+<td>상위 노드 추정 행 수 &gt; 1,000,000</td>
+</tr>
+<tr>
+<td><code>E003</code></td>
+<td>deny</td>
+<td>테이블 200만 행 이상 Seq Scan</td>
+</tr>
+<tr>
+<td><code>E004</code></td>
+<td>warn</td>
+<td>테이블 5만 행 이상 Seq Scan</td>
+</tr>
+<tr>
+<td><code>E005</code></td>
+<td>deny</td>
+<td>Nested Loop 안쪽 Seq Scan × 바깥 5만 행 이상</td>
+</tr>
+<tr>
+<td><code>E006</code></td>
+<td>warn</td>
+<td>선행 와일드카드 LIKE 로 전체 스캔</td>
+</tr>
+</tbody>
+</table></div>
+<p>실측 결과는 14/14 일치, 왕복 p50 <strong>1.66ms</strong>였다(p95 89ms는 콜드 캐시 첫 호출). 30만 행 테이블에서 계획을 뽑는 비용이 1~2ms라는 뜻이고, 이건 <strong>실행 비용이 아니다</strong>. <code>EXPLAIN</code>은 <code>ANALYZE</code> 없이 계획만 만들기 때문에 통계가 틀린 계획(추정 1행 → 실제 5만 행)은 잡지 못한다. 그건 실행 계층의 문제고, 이 게이트의 범위 밖이다.</p>
+<h2 id="6-같은-하네스로-검색을-잰다--런북-24개-질의-42개">6. 같은 하네스로 검색을 잰다 — 런북 24개, 질의 42개</h2>
+<p>가드레일은 "무엇을 막을까"의 문제고, RAG는 "무엇을 가져올까"의 문제다. 둘 다 <strong>숫자 없이는 결정할 수 없다</strong>. 그래서 같은 저장소에 평가기를 뒀다.</p>
+<p>코퍼스는 DBA 장애 런북 24개다. 각 문서는 증상 → 확인 순서 → 조치 → 재발 방지 구조이고, 합쳐서 약 3,200단어다. 질의는 42개로, 성격을 셋으로 나눴다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질의 유형</th>
+<th style="text-align: right;">n</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>키워드형</td>
+<td style="text-align: right;">26</td>
+<td><code>pg_stat_replication의 replay_lsn이 뒤처질 때 확인 순서</code></td>
+</tr>
+<tr>
+<td>증상형</td>
+<td style="text-align: right;">8</td>
+<td><code>복제본이 원본을 못 따라와서 방금 쓴 데이터가 replica에서 안 보인다</code></td>
+</tr>
+<tr>
+<td>바꿔 말함</td>
+<td style="text-align: right;">8</td>
+<td><code>서버 메모리가 부족해서 DB가 강제로 재시작됐다</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>네 가지 방식으로 같은 질의를 던졌다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th style="text-align: right;">Recall@1</th>
+<th style="text-align: right;">Recall@3</th>
+<th style="text-align: right;">MRR@10</th>
+<th style="text-align: right;">지연 p50</th>
+<th style="text-align: right;">p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25 (단어 토큰, k1=1.5 b=0.75)</td>
+<td style="text-align: right;">0.619</td>
+<td style="text-align: right;">0.738</td>
+<td style="text-align: right;">0.701</td>
+<td style="text-align: right;">41.9 µs</td>
+<td style="text-align: right;">65.9 µs</td>
+</tr>
+<tr>
+<td>TF-IDF 코사인 (같은 단어 토큰)</td>
+<td style="text-align: right;">0.595</td>
+<td style="text-align: right;">0.762</td>
+<td style="text-align: right;">0.693</td>
+<td style="text-align: right;">27.6 µs</td>
+<td style="text-align: right;">39.7 µs</td>
+</tr>
+<tr>
+<td>문자 3-gram TF-IDF (서브워드 벡터)</td>
+<td style="text-align: right;"><strong>0.929</strong></td>
+<td style="text-align: right;"><strong>0.952</strong></td>
+<td style="text-align: right;"><strong>0.950</strong></td>
+<td style="text-align: right;">51.4 µs</td>
+<td style="text-align: right;">100.6 µs</td>
+</tr>
+<tr>
+<td>RRF 융합 (BM25 + 3-gram, k=60)</td>
+<td style="text-align: right;">0.690</td>
+<td style="text-align: right;">0.881</td>
+<td style="text-align: right;">0.802</td>
+<td style="text-align: right;">100.3 µs</td>
+<td style="text-align: right;">141.6 µs</td>
+</tr>
+</tbody>
+</table></div>
+<p>질의 성격별 Recall@3:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>유형</th>
+<th style="text-align: right;">BM25</th>
+<th style="text-align: right;">TF-IDF</th>
+<th style="text-align: right;">3-gram</th>
+<th style="text-align: right;">RRF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>키워드형 (26)</td>
+<td style="text-align: right;">0.846</td>
+<td style="text-align: right;">0.846</td>
+<td style="text-align: right;"><strong>1.000</strong></td>
+<td style="text-align: right;">0.885</td>
+</tr>
+<tr>
+<td>증상형 (8)</td>
+<td style="text-align: right;">0.875</td>
+<td style="text-align: right;">0.875</td>
+<td style="text-align: right;"><strong>1.000</strong></td>
+<td style="text-align: right;">1.000</td>
+</tr>
+<tr>
+<td>바꿔 말함 (8)</td>
+<td style="text-align: right;"><strong>0.250</strong></td>
+<td style="text-align: right;">0.375</td>
+<td style="text-align: right;"><strong>0.750</strong></td>
+<td style="text-align: right;">0.750</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-예상과-달랐던-세-가지">7. 예상과 달랐던 세 가지</h2>
+<h3 id="①-벡터라고-다른-검색기가-되지-않는다">① "벡터"라고 다른 검색기가 되지 않는다</h3>
+<p>TF-IDF 코사인은 벡터 검색이다. 하지만 토큰이 같으면 <strong>BM25와 42개 질의 중 32개가 완전히 같은 순위</strong>를 냈다. 점수 스케일만 다르고, 순위는 어휘 중복이 결정한다. 지연은 27.6µs로 BM25보다 빨랐지만, 정확도는 사실상 같다(0.738 vs 0.762, 1건 차이).</p>
+<p>하이브리드 RAG를 이야기할 때 흔히 "BM25 + 벡터"라고 한다. 그 벡터가 <strong>단어 토큰의 TF-IDF</strong>라면, 두 arm은 같은 검색기다. 융합할 것이 없다.</p>
+<h3 id="②-한국어에서는-서브워드가-결정적이었다">② 한국어에서는 서브워드가 결정적이었다</h3>
+<p>문자 3-gram은 BM25와 <strong>42개 중 0개</strong>만 같은 순위였다. 표현 자체가 다르다. 조사·어미·띄어쓰기로 단어 토큰이 깨지는 자리를 3-gram이 덮는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">"세션이"  →  세션이, 세션, 션이        (단어 토큰 + 음절 바이그램)
+"락을"    →  락을, 락                  (한 음절 명사 + 조사)
+"pg_stat_replication" → pg_stat_replication, replication (식별자 분해)</code></pre></div>
+<p>결과는 Recall@3 0.738 → <strong>0.952</strong>였다. 바꿔 말한 질의에서 0.250 → 0.750이 된 것이 이 효과다. 반대로 키워드형에서도 1.000으로 올랐는데, 이건 3-gram이 <strong>오타와 부분 일치</strong>까지 잡기 때문이다.</p>
+<h3 id="③-rrf는-두-arm의-평균으로-수렴한다">③ RRF는 두 arm의 평균으로 수렴한다</h3>
+<p>RRF는 순위만 합친다. <code>1/(k + rank)</code>를 더하므로 점수 스케일이 다른 검색기를 섞을 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> rrf(rankings, k=<span class="t-num">60</span>, top_k=<span class="t-num">10</span>):
+    fused = {}
+    <span class="t-kw">for</span> ranking <span class="t-kw">in</span> rankings:
+        <span class="t-kw">for</span> rank, (doc_id, _score) <span class="t-kw">in</span> enumerate(ranking, start=<span class="t-num">1</span>):
+            fused[doc_id] = fused.get(doc_id, <span class="t-num">0.0</span>) + <span class="t-num">1.0</span> / (k + rank)
+    <span class="t-kw">return</span> sorted(fused.items(), key=<span class="t-kw">lambda</span> kv: (-kv[<span class="t-num">1</span>], kv[<span class="t-num">0</span>]))[:top_k]</code></pre></div>
+<p>BM25(0.738)와 3-gram(0.952)을 k=60으로 합치자 <strong>0.881</strong>이 나왔다. 어느 한쪽보다 나쁘다. 당연하다. 두 arm이 같은 투표권을 갖고, 약한 쪽이 절반을 행사하면 결과는 그 사이로 간다.</p>
+<p>순위 융합은 <strong>약한 검색기를 이기는 방법이 아니라, 둘 다 놓치는 것을 줄이는 방법</strong>이다. 두 arm의 정확도가 비슷하고 <strong>실패하는 질의가 다를 때</strong>만 이득이 된다. 여기서는 3-gram이 이미 대부분을 맞히고 있었기 때문에, BM25의 투표가 순위를 흔들었다.</p>
+<p>이걸 고치려면 가중 RRF(예: <code>1/(k+rank)</code>에 arm별 가중치)나, 한쪽이 임계 점수 이상이면 다른 쪽을 버리는 라우팅이 필요하다. <strong>이 글에서는 그 실험을 하지 않았다.</strong> 가중치를 같은 질의셋에서 고르면 그 숫자는 자기 채점이 되기 때문에, 다음 실험으로 남겼다.</p>
+<h2 id="8-실패한-질의는-어디서-틀렸나">8. 실패한 질의는 어디서 틀렸나</h2>
+<p>3-gram이 놓친 2건은 q19와 q24다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질의</th>
+<th>정답</th>
+<th style="text-align: right;">3-gram 순위</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"디스크가 가득 차서 INSERT가 실패한다"</td>
+<td><code>disk-full</code></td>
+<td style="text-align: right;">5</td>
+<td>"가득"이 런북의 "볼륨을 채우는", "여유"와 어휘가 다르다</td>
+</tr>
+<tr>
+<td>"질의 결과가 어제보다 10배 느려졌는데 인덱스는 그대로다"</td>
+<td><code>bad-plan-seqscan</code></td>
+<td style="text-align: right;">5</td>
+<td>"10배"가 문서에 없고, "인덱스는 그대로"가 여러 문서에 나온다</td>
+</tr>
+</tbody>
+</table></div>
+<p>BM25가 0순위(10위 밖)로 놓친 질의는 더 많다. <code>age(datfrozenxid)</code>, <code>No space left on device</code>, <code>CREATE STATISTICS dependencies mcv</code> 같은 <strong>식별자를 그대로 쓴 질의</strong>는 BM25가 0이었고 3-gram이 1~2위로 찾았다. 식별자 안의 부분 문자열(<code>datfrozen</code>, <code>left on device</code>)을 3-gram이 잡기 때문이다.</p>
+<h2 id="9-운영에-붙일-때-체크리스트">9. 운영에 붙일 때 체크리스트</h2>
+<p>LLM SQL 게이트:</p>
+<ol>
+<li><strong>문장 종류만 보지 않는다.</strong> CTE 안의 쓰기, <code>SELECT INTO</code>, <code>FOR UPDATE</code>를 따로 잡는다.</li>
+<li><strong>다중 문장을 먼저 막는다.</strong> <code>;</code> 하나로 게이트가 무력해진다.</li>
+<li><strong><code>SELECT *</code>는 경고, 차단은 아니다.</strong> 경고가 차단이 되면 사람이 게이트를 끈다.</li>
+<li><strong>세션에서 읽기 전용을 강제한다.</strong> <code>SET TRANSACTION READ ONLY</code> + <code>ROLLBACK</code>.</li>
+<li><strong><code>lock_timeout</code>을 DDL에 반드시 건다.</strong> 대기열은 FIFO라 뒤의 모든 쿼리가 함께 멈춘다.</li>
+<li><strong>계획 판정은 <code>Plan Rows</code>가 아니라 테이블 크기로 한다.</strong> 필터가 좁으면 출력 추정은 작아진다.</li>
+<li><strong>비용 임계값은 데이터 규모마다 다시 잡는다.</strong> PostgreSQL cost는 단위가 없는 상대값이다.</li>
+<li><strong>오탐률을 라벨셋으로 잰다.</strong> precision 1.00이 아니면 게이트는 소음이 된다.</li>
+</ol>
+<p>RAG:</p>
+<ol>
+<li><strong>코퍼스와 질의를 따로 만든다.</strong> 같은 사람이 쓰면 어휘가 겹쳐 점수가 부풀려진다.</li>
+<li><strong>키워드형·증상형·바꿔 말함을 섞는다.</strong> 한 유형만 재면 순위가 좋아 보인다.</li>
+<li><strong>두 arm의 순위가 실제로 다른지 먼저 확인한다.</strong> 32/42가 같으면 융합은 의미가 없다.</li>
+<li><strong>한국어는 서브워드부터 시도한다.</strong> 형태소 분석기 없이도 3-gram이 조사 문제를 덮는다.</li>
+<li><strong>RRF를 기본값으로 두지 않는다.</strong> 단일 arm이 더 좋으면 융합은 손해다.</li>
+<li><strong>지연을 함께 잰다.</strong> RRF는 검색을 두 번 하므로 지연이 두 배가 된다(41.9 → 100.3µs).</li>
+</ol>
+<h2 id="10-재현">10. 재현</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-kw">git</span> clone https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab.<span class="t-kw">git</span>
+<span class="t-kw">cd</span> ai-sql-guard-rag-lab
+python3 -m pip install -r requirements.txt
+
+<span class="t-cm"># PostgreSQL 16.2 (아무 인스턴스나 좋다)</span>
+createdb labtest
+<span class="t-kw">psql</span> <span class="t-st">"postgresql://localhost/labtest"</span> -f scripts/bootstrap.sql
+
+python3 guardrail.py bench --dsn <span class="t-st">"postgresql://localhost/labtest"</span> --out results
+python3 rag_eval.py --out results
+python3 scripts/plot_benchmark.py
+python3 -m pytest -q        <span class="t-cm"># 75 passed</span></code></pre></div>
+<p><code>scripts/run_all.sh</code>는 위를 한 번에 돌린다. <code>bootstrap.sql</code>은 같은 스크립트가 같은 분포를 만들도록 산술 해시만 쓴다(랜덤 시드 없음).</p>
+<h2 id="11-한계">11. 한계</h2>
+<ul>
+<li><strong>라벨셋과 질의를 내가 썼다.</strong> 54건 라벨과 42개 질의 모두 런북을 쓴 사람이 만들었다. 절대 수치보다 <strong>방식 간 차이</strong>를 읽어야 한다.</li>
+<li><strong>코퍼스가 24개다.</strong> 수천 개가 되면 IDF와 순위가 달라지고, 지연(수십 µs)도 이 규모의 값이다.</li>
+<li><strong>임베딩 모델을 쓰지 않았다.</strong> 네트워크 없이 재현하려고 TF-IDF 계열만 썼다. dense 임베딩은 동의어를 잡는다는 점에서 3-gram보다 나을 수 있고, 이 실험은 그 비교가 아니다.</li>
+<li><strong>계획 판정은 <code>ANALYZE</code> 없이 계획만 본다.</strong> 실행 시간·버퍼는 재지 않았고, 통계 오류로 뒤집힌 계획은 잡지 못한다.</li>
+<li><strong>정적 검사 226µs는 이 머신의 값이다.</strong> <code>sqlglot</code> 파싱 비용은 SQL 길이에 비례한다. 1,000줄짜리 CTE는 다르다.</li>
+<li><strong>읽기 전용 25006의 94ms에는 커넥션 수립이 포함된다.</strong> 트랜잭션 시작 자체의 비용은 아니다.</li>
+</ul>
+<h2 id="12-마무리">12. 마무리</h2>
+<p>세 겹의 게이트에서 가장 효과가 큰 것은 <strong>가장 싼 것</strong>이었다. AST 검사는 226µs에 DB에 닿지도 않고, 26건을 막았다. 계획 게이트는 1.66ms로 그다음이고, 래퍼는 이미 통과한 SQL의 사고를 막는 마지막 겹이다.</p>
+<p>검색 쪽 교훈은 반대다. 가장 비싼 것(RRF, 두 번 검색)이 가장 좋지 않았다. <strong>표현이 다른 arm을 만들고, 그 arm이 실제로 더 나은지 확인하는 것</strong>이 융합보다 먼저다.</p>
+<p>둘 다 같은 원칙으로 돌아간다. <strong>LLM이 만든 것은 가설이고, 채택은 실측으로만 한다.</strong></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn next" href="/posts/2026-12-11-ai-sql-review-guardrails/"><span>다음 글</span><strong>AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "LLM SQL을 운영 DB 앞에서 세 번 거른다 — AST·세션·계획 게이트 실측과, RRF가 서브워드 검색보다 나빴던 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "LLM이 만든 SQL을 운영 DB에 보내기 전에 AST(정적), 읽기 전용 세션 래퍼, EXPLAIN 계획 게이트 세 겹으로 거르고 실측했다. 라벨 SQL 54건에서 차단 precision/recall 1.00, 정적 검사 p50 226µs, EXPLAIN 판정 14/14, 읽기 전용 INSERT는 SQLSTATE 25006, statement_timeout 300ms는 301.2ms에 끊겼다. 같은 하네스로 DBA 런북 24개·질의 42개에서 BM25(0.738) vs 단어 TF-IDF(0.762) vs 문자 3-gram 벡터(0.952) vs RRF(0.881)를 쟀고, '섞으면 좋아진다'는 가정이 깨진 이유를 순위 융합의 산수로 해부한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-db-guardrail-rag-measure/", "keywords": "AI, Text-to-SQL, RAG, PostgreSQL, 가드레일, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

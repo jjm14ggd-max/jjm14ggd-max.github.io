@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 632" id="n15" role="img" aria-labelledby="n15-t n15-d">
+<title id="n15-t">AI×DB 가드레일과 하이브리드 RAG 실측</title>
+<desc id="n15-d">LLM SQL을 거르는 세 겹의 게이트, 네 가지 검색 방식의 Recall@3, 그리고 래퍼가 실제로 끊은 시간.</desc>
+<style>
+  #n15{--d-ink:#16202b}
+  #n15 text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #n15 .tx{fill:var(--text,#16202b)}
+  #n15 .ts{fill:var(--text-soft,#4a5768)}
+  #n15 .tm{fill:var(--muted,#7b8898)}
+  #n15 .lk{fill:var(--accent,#0d8b7c)}
+  #n15 .warn{fill:var(--warn,#b45309)}
+  #n15 .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #n15 .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #n15 .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #n15 .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #n15 .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #n15 .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #n15 .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #n15 .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #n15 .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #n15 .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #n15 .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #n15 .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #n15 .dot-accent{fill:var(--accent,#0d8b7c)}
+  #n15 .dot-ink{fill:var(--text-soft,#4a5768)}
+  #n15 .dot-muted{fill:var(--muted,#7b8898)}
+  #n15 .num{fill:var(--bg,#ffffff)}
+  #n15 .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #n15 .bar-after{fill:var(--accent,#0d8b7c)}
+  #n15 .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #n15 .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #n15 .h-acc{fill:var(--accent,#0d8b7c)}
+  #n15 .h-ink{fill:var(--text-soft,#4a5768)}
+  #n15 .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="n15-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="n15-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="n15-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <circle cx="24.0" cy="22.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="26.0" class="tm" font-size="12" text-anchor="start" font-weight="600">① LLM SQL이 운영 DB에 닿기 전의 세 겹</text>
+  <rect x="24.0" y="44.0" width="120.0" height="56.0" rx="10" class="panel"/>
+  <text x="84.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">LLM 초안</text>
+  <text x="84.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">SELECT ...</text>
+  <circle cx="34.0" cy="56.0" r="3" class="dot-muted"/>
+  <rect x="162.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="231.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">① AST 게이트</text>
+  <text x="231.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sqlglot · DB 0회</text>
+  <circle cx="172.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="320.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="389.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">② 읽기 전용 래퍼</text>
+  <text x="389.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">READ ONLY + timeout</text>
+  <circle cx="330.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="478.0" y="44.0" width="138.0" height="56.0" rx="10" class="panel"/>
+  <text x="547.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">③ EXPLAIN 게이트</text>
+  <text x="547.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">FORMAT JSON</text>
+  <circle cx="488.0" cy="56.0" r="3" class="dot-accent"/>
+  <rect x="636.0" y="44.0" width="120.0" height="56.0" rx="10" class="panel"/>
+  <text x="696.0" y="67.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">운영 DB</text>
+  <text x="696.0" y="83.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">읽기 전용</text>
+  <circle cx="646.0" cy="56.0" r="3" class="dot-muted"/>
+  <path d="M 144.0 72.0 L 160.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 300.0 72.0 L 318.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 458.0 72.0 L 476.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <path d="M 616.0 72.0 L 634.0 72.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#n15-arrow)"/>
+  <text x="24.0" y="122.0" class="ts" font-size="10.5" text-anchor="start">① 차단 26/26 · 오탐 0 · 경고 10/10 · 226 µs</text>
+  <text x="24.0" y="138.0" class="ts" font-size="10.5" text-anchor="start">② 쓰기 25006 · 타임아웃 57014 · 락 55P03</text>
+  <text x="24.0" y="154.0" class="ts" font-size="10.5" text-anchor="start">③ 계획 판정 14/14 · 왕복 p50 1.66 ms</text>
+  <rect x="24.0" y="164.0" width="732.0" height="33.0" rx="8" class="note"/>
+  <text x="35.0" y="180.0" class="ts" font-size="10.5" text-anchor="start">정적 54건: 차단 26 · 경고 10 · 통과 18 → precision 1.00 / recall 1.00 (라벨셋 기준)</text>
+  <text x="35.0" y="195.0" class="ts" font-size="10.5" text-anchor="start">EXPLAIN 은 Plan Rows(필터 통과 추정)가 아니라 pg_class.reltuples(테이블 크기)로 판정한다</text>
+  <circle cx="24.0" cy="232.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="236.0" class="tm" font-size="12" text-anchor="start" font-weight="600">② 같은 42개 질의, 네 가지 검색 — Recall@3 / MRR@10</text>
+  <line x1="152.0" y1="248.0" x2="152.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="152.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.00</text>
+  <line x1="259.5" y1="248.0" x2="259.5" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="259.5" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.25</text>
+  <line x1="367.0" y1="248.0" x2="367.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="367.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.50</text>
+  <line x1="474.5" y1="248.0" x2="474.5" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="474.5" y="422.0" class="tm" font-size="9.5" text-anchor="middle">0.75</text>
+  <line x1="582.0" y1="248.0" x2="582.0" y2="408.0" class="grid" stroke-width="1"/>
+  <text x="582.0" y="422.0" class="tm" font-size="9.5" text-anchor="middle">1.00</text>
+  <text x="144.0" y="268.0" class="tx" font-size="11" text-anchor="end" font-weight="600">BM25 (단어)</text>
+  <rect x="152.0" y="256.0" width="317.4" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="266.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.738</text>
+  <rect x="152.0" y="272.0" width="301.3" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="280.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.701</text>
+  <text x="144.0" y="306.0" class="tx" font-size="11" text-anchor="end" font-weight="600">TF-IDF (단어)</text>
+  <rect x="152.0" y="294.0" width="327.6" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="304.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.762</text>
+  <rect x="152.0" y="310.0" width="297.9" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="318.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.693</text>
+  <text x="144.0" y="344.0" class="tx" font-size="11" text-anchor="end" font-weight="600">3-gram 벡터</text>
+  <rect x="152.0" y="332.0" width="409.5" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="342.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.952</text>
+  <rect x="152.0" y="348.0" width="408.5" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="356.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.950</text>
+  <text x="144.0" y="382.0" class="tx" font-size="11" text-anchor="end" font-weight="600">RRF 융합</text>
+  <rect x="152.0" y="370.0" width="378.8" height="12.0" rx="3" class="bar-after"/>
+  <text x="590.0" y="380.0" class="tx" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.881</text>
+  <rect x="152.0" y="386.0" width="345.0" height="7.0" rx="2" class="bar-before"/>
+  <text x="590.0" y="394.0" class="tm" font-size="9" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MRR 0.802</text>
+  <text x="152.0" y="434.0" class="tm" font-size="10" text-anchor="start">24개 런북 · 질의 42개 · 바꿔 말한 질의 8개에서 BM25 0.250 → 3-gram 0.750</text>
+  <circle cx="24.0" cy="482.0" r="3" class="dot-lk"/>
+  <text x="33.0" y="486.0" class="tm" font-size="12" text-anchor="start" font-weight="600">③ 래퍼가 실제로 끊은 시간 — 상한 vs 실제</text>
+  <text x="24.0" y="520.0" class="tx" font-size="11" text-anchor="start" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">statement_timeout</text>
+  <rect x="250.0" y="508.0" width="350.0" height="16.0" rx="8" class="chip"/>
+  <rect x="250.0" y="508.0" width="308.8" height="16.0" rx="8" class="bar-before"/>
+  <rect x="557.3" y="505.0" width="3.0" height="22.0" rx="1" class="bar-warn"/>
+  <rect x="250.0" y="508.0" width="310.1" height="5.0" rx="2" class="bar-after"/>
+  <text x="608.0" y="520.0" class="ts" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">300 → 301.2ms · 57014</text>
+  <text x="24.0" y="560.0" class="tx" font-size="11" text-anchor="start" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">lock_timeout</text>
+  <rect x="250.0" y="548.0" width="350.0" height="16.0" rx="8" class="chip"/>
+  <rect x="250.0" y="548.0" width="205.9" height="16.0" rx="8" class="bar-before"/>
+  <rect x="454.4" y="545.0" width="3.0" height="22.0" rx="1" class="bar-warn"/>
+  <rect x="250.0" y="548.0" width="207.4" height="5.0" rx="2" class="bar-after"/>
+  <text x="608.0" y="560.0" class="ts" font-size="10" text-anchor="start" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">200 → 201.5ms · 55P03</text>
+  <text x="24.0" y="600.0" class="ts" font-size="10" text-anchor="start">읽기 전용 INSERT: SQLSTATE 25006 · cannot execute INSERT in a read-only transaction (94ms)</text>
+  <text x="24.0" y="618.0" class="tm" font-size="10" text-anchor="start">정적 검사 226 µs — LLM 왕복(수백 ms)의 0.1% 미만. 게이트 비용은 시간이 아니라 오탐이 결정한다.</text>
+</svg>

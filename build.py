@@ -921,6 +921,24 @@ PF_PROJECTS = [
         "repo": "https://github.com/jjm14ggd-max/k8s-db-monitoring-lab",
         "post": "12",
     },
+    {
+        "id": "ai-sql-guard-rag-lab",
+        "name": "ai-sql-guard-rag-lab",
+        "kicker": "AI × DB · 실측",
+        "lead": "LLM SQL을 세 겹으로 거르고, 검색을 같은 질의로 잰다",
+        "body": (
+            "sqlglot AST로 SELECT 외 문장과 숨은 쓰기(데이터 수정 CTE·SELECT INTO·FOR UPDATE)를 "
+            "DB에 닿기 전에 막고, 읽기 전용 트랜잭션과 statement_timeout/lock_timeout을 강제한 뒤, "
+            "EXPLAIN (FORMAT JSON)의 총비용과 Seq Scan 규모로 마지막 판정을 합니다. "
+            "Plan Rows(필터 통과 추정)가 아니라 pg_class.reltuples(테이블 크기)로 보는 것이 핵심입니다. "
+            "같은 하네스에서 DBA 런북 24개·질의 42개로 BM25·TF-IDF·3-gram 벡터·RRF를 비교했습니다."
+        ),
+        "svg": "assets/diagrams/pj-ai-sql-guard.svg",
+        "facts": [("54", "라벨 SQL"), ("226µs", "정적 검사 p50"), ("14/14", "계획 판정"), ("0.952", "3-gram Recall@3")],
+        "tags": ["Python", "PostgreSQL 16.2", "sqlglot", "RAG"],
+        "repo": "https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab",
+        "post": "15",
+    },
 ]
 
 PF_STACK = [
@@ -969,6 +987,8 @@ PF_RESULTS = [
     ("인덱스의 쓰기 비용", "29ms → 138ms", "4.7배 느려짐", "주문 2만 건 적재, 인덱스 0 → 4개"),
     ("Oracle 배치 지연", "41분 → 11분", "통계 복원 + SPM", "바인드 피킹으로 뒤집힌 계획 되돌리기"),
     ("진단 자동화", "12문장 · 6검사", "141 테스트", "장애를 실제로 만들어 통합 테스트 12건"),
+    ("LLM SQL 차단", "26/26 · 오탐 0", "226µs p50", "AST 규칙 12개, 라벨 54건"),
+    ("하이브리드 검색", "BM25 0.738 → 3-gram 0.952", "RRF 0.881", "런북 24개 · 질의 42개 Recall@3"),
 ]
 
 
