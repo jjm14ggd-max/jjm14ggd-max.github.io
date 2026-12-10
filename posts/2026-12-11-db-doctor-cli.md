@@ -131,6 +131,8 @@ def render(sql: str, ctx: Context) -> str:
 
 ---
 
+{{diagram:assets/diagrams/05-db-doctor-architecture.svg|그림 1. db-doctor 모듈 구조 — 검사 하나는 SQL 묶음과 판정 함수의 쌍이고, 그래서 판정 코드는 엔진을 모른다.}}
+
 ## 5. 락: 3단 체인을 화이트보드처럼 그린다
 
 `pg_locks`는 "잡힌 락"과 "기다리는 락"을 모두 담고 있지만, 그 자체로는 이야기가 안 된다. 필요한 건 **누가 누구 뒤에 있는가**다. PostgreSQL에는 `pg_blocking_pids(pid)`가 있어서 이걸 바로 물어볼 수 있다.

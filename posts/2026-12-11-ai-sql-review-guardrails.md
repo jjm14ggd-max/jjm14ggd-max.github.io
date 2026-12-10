@@ -432,6 +432,8 @@ sql_guard.py: 문장 검사 → 읽기 전용 실행 → 계획 파싱 → 판�
 배포 파이프라인: DDL 실행 (별도 권한, lock_timeout)
 ```
 
+{{diagram:assets/diagrams/07-ai-sql-guardrails.svg|그림 1. 후보 생성에서 배포까지 — 다섯 단계는 각각 증거를 남기고, 증거가 없는 제안은 다음 단계로 가지 못한다.}}
+
 ### 8.2 `sql_guard.py` — 판정 스크립트
 
 ```python

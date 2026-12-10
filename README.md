@@ -46,14 +46,40 @@ cards: [assets/2026-12-12-innodb/01.png]   # 없으면 줄을 지웁니다
 인용문, 이미지, 링크, 굵게/기울임, 구분선. 외부 패키지 없이 빌드됩니다
 (`markdown` 패키지가 설치돼 있으면 그쪽을 사용).
 
+## 본문 다이어그램 (인라인 SVG)
+
+그림은 `assets/diagrams/*.svg` 로 두고, 본문에 한 줄로 넣습니다.
+
+```markdown
+{{diagram:assets/diagrams/02-pgvector-pipeline.svg|그림 1. 캡션}}
+```
+
+`build.py` 가 파일을 읽어 `<figure>` 안에 **그대로 인라인**합니다. 그래서
+라이트/다크 테마 변수(`var(--surface)` 등)를 그림이 따라가고, 확대해도 글자가 선명합니다.
+그림은 코드로 그립니다 — 수치를 고치면 막대 길이도 같이 바뀝니다.
+
+```bash
+python3 tools/make_diagrams.py     # assets/diagrams/*.svg 다시 생성
+python3 tools/preview_diagrams.py  # PNG 미리보기(tool-results/), resvg 필요
+```
+
+## 포트폴리오
+
+`/portfolio/` 는 `build.py` 의 `PF_PROJECTS` · `PF_STACK` · `PF_RESULTS` 에서 생성됩니다.
+프로젝트를 추가하면 `NAV` 와 `/portfolio/` 카드가 함께 갱신됩니다.
+실명·회사명·연락처는 넣지 않고, 공개 저장소 링크만 노출합니다.
+
 ## 파일 구조
 
 ```
 build.py          사이트 생성기 (의존성 없음)
 posts/*.md        원고 (front matter + 본문)
+tools/            다이어그램 생성기 (make_diagrams.py, svgkit.py)
+assets/diagrams/  본문에 인라인되는 SVG
+portfolio/        생성물 — 포트폴리오 허브
 style.css         라이트/다크 테마, 모바일·데스크톱 레이아웃
 app.js            테마 전환, 태그 필터, 코드 복사, 카드뉴스 라이트박스
-assets/           카드뉴스 이미지, 파비콘
+assets/           카드뉴스 이미지, 다이어그램, 파비콘
 index.html        생성물 — 직접 수정하지 말 것
 posts/  tags/     생성물
 feed.xml  sitemap.xml  robots.txt   생성물

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 516" id="fig-index" role="img" aria-labelledby="fig-index-t fig-index-d">
+<title id="fig-index-t">복합 인덱스 적용 전후 실행 시간</title>
+<desc id="fig-index-d">70만 건 편향 데이터 랩의 6개 실습. 세로축은 로그 눈금(ms)이다.</desc>
+<style>
+  #fig-index{--d-ink:#16202b}
+  #fig-index text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-index .tx{fill:var(--text,#16202b)}
+  #fig-index .ts{fill:var(--text-soft,#4a5768)}
+  #fig-index .tm{fill:var(--muted,#7b8898)}
+  #fig-index .lk{fill:var(--accent,#0d8b7c)}
+  #fig-index .warn{fill:var(--warn,#b45309)}
+  #fig-index .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-index .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-index .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-index .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-index .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-index .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-index .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-index .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-index .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-index .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-index .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-index .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-index .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-index .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-index .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-index .num{fill:var(--bg,#ffffff)}
+  #fig-index .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-index .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-index .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-index .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-index .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-index .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-index .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-index-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-index-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-index-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="14.0" y="42.0" width="712.0" height="306.0" rx="12" class="panel-soft"/>
+  <line x1="214.0" y1="70.0" x2="214.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="214.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">0.01</text>
+  <line x1="299.5" y1="70.0" x2="299.5" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="299.5" y="64.0" class="tm" font-size="10.5" text-anchor="middle">0.1</text>
+  <line x1="385.0" y1="70.0" x2="385.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="385.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">1</text>
+  <line x1="470.5" y1="70.0" x2="470.5" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="470.5" y="64.0" class="tm" font-size="10.5" text-anchor="middle">10</text>
+  <line x1="556.0" y1="70.0" x2="556.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="556.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">100</text>
+  <text x="572.0" y="64.0" class="tm" font-size="10.5" text-anchor="start">ms</text>
+  <text x="202.0" y="105.0" class="ts" font-size="11.5" text-anchor="end">관리자 목록 (status, created_at)</text>
+  <rect x="214.0" y="90.0" width="316.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="105.0" width="95.0" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="100.0" class="tx" font-size="11" text-anchor="end">50.1 → 0.129 ms</text>
+  <text x="714.0" y="115.0" class="lk" font-size="11" text-anchor="end" font-weight="600">390배</text>
+  <text x="202.0" y="147.0" class="ts" font-size="11.5" text-anchor="end">조인 + 컬럼 함수</text>
+  <rect x="214.0" y="132.0" width="317.6" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="147.0" width="211.8" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="142.0" class="tx" font-size="11" text-anchor="end">51.8 → 3.0 ms</text>
+  <text x="714.0" y="157.0" class="lk" font-size="11" text-anchor="end" font-weight="600">17배</text>
+  <text x="202.0" y="189.0" class="ts" font-size="11.5" text-anchor="end">앞 와일드카드 LIKE</text>
+  <rect x="214.0" y="174.0" width="282.4" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="189.0" width="233.6" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="184.0" class="tx" font-size="11" text-anchor="end">20.1 → 5.4 ms</text>
+  <text x="714.0" y="199.0" class="lk" font-size="11" text-anchor="end" font-weight="600">3.7배</text>
+  <text x="202.0" y="231.0" class="ts" font-size="11.5" text-anchor="end">OR 조건</text>
+  <rect x="214.0" y="216.0" width="310.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="231.0" width="272.3" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="226.0" class="tx" font-size="11" text-anchor="end">42.6 → 15.3 ms</text>
+  <text x="714.0" y="241.0" class="lk" font-size="11" text-anchor="end" font-weight="600">2.8배</text>
+  <text x="202.0" y="273.0" class="ts" font-size="11.5" text-anchor="end">부정 조건</text>
+  <rect x="214.0" y="258.0" width="326.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="273.0" width="270.0" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="268.0" class="tx" font-size="11" text-anchor="end">65.5 → 14.4 ms</text>
+  <text x="714.0" y="283.0" class="lk" font-size="11" text-anchor="end" font-weight="600">4.5배</text>
+  <text x="202.0" y="315.0" class="ts" font-size="11.5" text-anchor="end">콜레이션 불일치</text>
+  <rect x="214.0" y="300.0" width="267.6" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="315.0" width="23.8" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="310.0" class="tx" font-size="11" text-anchor="end">13.5 → 0.019 ms</text>
+  <text x="714.0" y="325.0" class="lk" font-size="11" text-anchor="end" font-weight="600">700배</text>
+  <text x="14.0" y="372.0" class="tx" font-size="13" text-anchor="start" font-weight="600">B. 인덱스가 공짜가 아니라는 두 숫자</text>
+  <rect x="14.0" y="384.0" width="348.0" height="112.0" rx="12" class="panel"/>
+  <text x="28.0" y="408.0" class="tm" font-size="11" text-anchor="start">관리자 목록이 실제로 한 일</text>
+  <text x="28.0" y="436.0" class="tx" font-size="15" text-anchor="start" font-weight="700">474,837행 읽고 50행 반환</text>
+  <rect x="28.0" y="450.0" width="320.0" height="10.0" rx="5" class="bar-before"/>
+  <rect x="28.0" y="450.0" width="4.0" height="10.0" rx="2" class="bar-after"/>
+  <text x="28.0" y="480.0" class="ts" font-size="10.5" text-anchor="start">Rows Removed by Filter 474,837 · 반환은 0.01%</text>
+  <rect x="378.0" y="384.0" width="348.0" height="112.0" rx="12" class="panel"/>
+  <text x="392.0" y="408.0" class="tm" font-size="11" text-anchor="start">같은 랩 · 주문 2만 건 적재</text>
+  <text x="392.0" y="436.0" class="tx" font-size="15" text-anchor="start" font-weight="700">29ms → 138ms</text>
+  <rect x="392.0" y="450.0" width="46.0" height="10.0" rx="5" class="bar-after"/>
+  <rect x="392.0" y="466.0" width="220.0" height="10.0" rx="5" class="bar-warn"/>
+  <text x="444.0" y="459.0" class="ts" font-size="10" text-anchor="start">인덱스 0개</text>
+  <text x="618.0" y="475.0" class="ts" font-size="10" text-anchor="start">인덱스 4개</text>
+  <text x="392.0" y="490.0" class="warn" font-size="10.5" text-anchor="start">읽기를 사고 쓰기를 산다 — 4.7배</text>
+</svg>

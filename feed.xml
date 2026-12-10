@@ -20,6 +20,117 @@
 결론부터: 검색 품질을 정하는 건 임베딩 모델이 아니라 <strong>청킹·필터 결합·적재 동기화</strong>였고, Text-to-SQL 안전성은 프롬프트가 아니라 <strong>권한과 세션 설정</strong>이었다.</p>
 </blockquote>
 <hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 456" id="fig-rag" role="img" aria-labelledby="fig-rag-t fig-rag-d">
+<title id="fig-rag-t">pgvector 하이브리드 RAG 파이프라인</title>
+<desc id="fig-rag-d">적재 경로와 질의 경로, 그리고 적재 누락을 막는 운영 장치 세 가지.</desc>
+<style>
+  #fig-rag{--d-ink:#16202b}
+  #fig-rag text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-rag .tx{fill:var(--text,#16202b)}
+  #fig-rag .ts{fill:var(--text-soft,#4a5768)}
+  #fig-rag .tm{fill:var(--muted,#7b8898)}
+  #fig-rag .lk{fill:var(--accent,#0d8b7c)}
+  #fig-rag .warn{fill:var(--warn,#b45309)}
+  #fig-rag .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rag .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rag .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-rag .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-rag .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-rag .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rag .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-rag .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rag .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-rag .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-rag .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-rag .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-rag .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-rag .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rag .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-rag .num{fill:var(--bg,#ffffff)}
+  #fig-rag .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-rag .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-rag .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-rag .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-rag .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-rag .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rag .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-rag-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-rag-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-rag-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <circle cx="14.0" cy="22.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="26.0" class="tm" font-size="12" text-anchor="start" font-weight="600">① 적재 — 해시가 같으면 임베딩을 다시 부르지 않는다</text>
+  <rect x="14.0" y="38.0" width="118.0" height="60.0" rx="10" class="panel"/>
+  <text x="73.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">원본 문서</text>
+  <text x="73.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PDF · HTML · MD</text>
+  <rect x="158.0" y="38.0" width="112.0" height="60.0" rx="10" class="panel"/>
+  <text x="214.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">청킹</text>
+  <text x="214.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">512~1,024 tok</text>
+  <rect x="296.0" y="38.0" width="118.0" height="60.0" rx="10" class="panel"/>
+  <text x="355.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">임베딩 API</text>
+  <text x="355.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">batch 96</text>
+  <rect x="440.0" y="38.0" width="160.0" height="60.0" rx="10" class="panel"/>
+  <text x="520.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">doc_chunks</text>
+  <text x="520.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">vector(1536) · tsv</text>
+  <rect x="626.0" y="38.0" width="100.0" height="60.0" rx="10" class="panel"/>
+  <text x="676.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">HNSW</text>
+  <text x="676.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">m=16 · ef=40</text>
+  <path d="M 132.0 68.0 L 156.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 270.0 68.0 L 294.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 414.0 68.0 L 438.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 600.0 68.0 L 624.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <circle cx="14.0" cy="126.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="130.0" class="tm" font-size="12" text-anchor="start" font-weight="600">② 질의 — 점수는 못 더해도 순위는 합칠 수 있다</text>
+  <rect x="14.0" y="180.0" width="110.0" height="54.0" rx="10" class="panel"/>
+  <text x="69.0" y="202.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">사용자 질의</text>
+  <text x="69.0" y="218.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">한국어 + 필터</text>
+  <rect x="150.0" y="146.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="225.0" y="168.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">벡터 후보 Top 50</text>
+  <text x="225.0" y="184.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">&lt;=&gt; · ef_search=40</text>
+  <rect x="150.0" y="214.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="225.0" y="236.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">키워드 후보 Top 50</text>
+  <text x="225.0" y="252.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">websearch_to_tsquery</text>
+  <rect x="330.0" y="160.0" width="118.0" height="94.0" rx="10" class="panel"/>
+  <text x="389.0" y="197.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">RRF</text>
+  <text x="389.0" y="211.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">k=60</text>
+  <text x="389.0" y="225.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">순위 합산</text>
+  <rect x="480.0" y="160.0" width="118.0" height="94.0" rx="10" class="panel"/>
+  <text x="539.0" y="197.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">RLS</text>
+  <text x="539.0" y="211.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">tenant_id</text>
+  <text x="539.0" y="225.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">iterative_scan</text>
+  <rect x="630.0" y="160.0" width="96.0" height="94.0" rx="10" class="panel"/>
+  <text x="678.0" y="202.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">Top 10</text>
+  <text x="678.0" y="218.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">LLM 컨텍스트</text>
+  <path d="M 124.0 207.0 L 136.0 207.0 L 136.0 173.0 L 148.0 173.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 124.0 207.0 L 136.0 207.0 L 136.0 241.0 L 148.0 241.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 300.0 173.0 L 314.0 173.0 L 314.0 190.0 L 328.0 190.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 300.0 241.0 L 314.0 241.0 L 314.0 224.0 L 328.0 224.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 448.0 207.0 L 478.0 207.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 598.0 207.0 L 628.0 207.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <circle cx="14.0" cy="296.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="300.0" class="tm" font-size="12" text-anchor="start" font-weight="600">③ 운영 — 사고는 검색 품질이 아니라 적재 누락에서 난다</text>
+  <rect x="14.0" y="314.0" width="170.0" height="58.0" rx="10" class="panel"/>
+  <text x="99.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">doc_events (outbox)</text>
+  <text x="99.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">원본 트랜잭션 안에서 기록</text>
+  <text x="99.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">워커가 읽어 임베딩</text>
+  <rect x="204.0" y="314.0" width="120.0" height="58.0" rx="10" class="panel"/>
+  <text x="264.0" y="338.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">임베딩 워커</text>
+  <text x="264.0" y="354.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">해시 같으면 skip</text>
+  <rect x="344.0" y="314.0" width="190.0" height="58.0" rx="10" class="panel"/>
+  <text x="439.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">야간 정합성 점검 3종</text>
+  <text x="439.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">고아 청크 · 삭제 문서 청크</text>
+  <text x="439.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">embedding IS NULL</text>
+  <rect x="558.0" y="314.0" width="168.0" height="58.0" rx="10" class="panel"/>
+  <text x="642.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">삭제는 소프트 → 배치</text>
+  <text x="642.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">7일 뒤 DELETE</text>
+  <text x="642.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">파티션이면 DROP</text>
+  <path d="M 184.0 343.0 L 202.0 343.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <rect x="14.0" y="392.0" width="712.0" height="33.0" rx="8" class="panel-warn"/>
+  <text x="25.0" y="408.0" class="ts" font-size="11.5" text-anchor="start">필터를 WHERE에 그대로 붙이면 후보 50건이 내 테넌트 0건이 된다.</text>
+  <text x="25.0" y="423.0" class="ts" font-size="11.5" text-anchor="start">→ SET LOCAL hnsw.iterative_scan = relaxed_order (또는 테넌트 파티션)</text>
+</svg></div><figcaption>그림 1. 이 글의 지도 — 적재·질의·운영, 세 경로에서 실제로 사고가 나는 지점.</figcaption></figure>
 <h2 id="1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</h2>
 <p>RAG를 처음 붙이면 제일 먼저 고민하는 게 "벡터 전용 DB를 하나 더 띄울까"다. 결론부터 말하면 이번에는 <strong>기존 PostgreSQL에 pgvector로 붙였다.</strong> 이유는 벡터 검색 성능이 아니라 요구사항 세 가지였다.</p>
 <ol>
@@ -930,6 +1041,106 @@ lost          = committed_ids - present_ids      <span class="t-cm"># 앱이 "�
 </table></div>
 <p>합계: async 15회에서 커밋 221,212건 중 <strong>171건(0.077%) 유실</strong>, sync 8회에서 66,547건 중 <strong>0건</strong>.</p>
 <p>같은 스크립트·같은 데이터·같은 호스트인데도 RTO가 142ms에서 561ms까지 벌어졌다. 표본이 5회(일부 3회)뿐이라 p50과 min~max까지만 말할 수 있고, 소수점 비교는 의미가 없다.</p>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 540" id="fig-rto" role="img" aria-labelledby="fig-rto-t fig-rto-d">
+<title id="fig-rto-t">PostgreSQL Failover RTO 분해와 시나리오별 실측</title>
+<desc id="fig-rto-d">크래시에서 첫 커밋까지를 검지·promote·재연결로 나눈 타임라인과 23회 실측 분포.</desc>
+<style>
+  #fig-rto{--d-ink:#16202b}
+  #fig-rto text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-rto .tx{fill:var(--text,#16202b)}
+  #fig-rto .ts{fill:var(--text-soft,#4a5768)}
+  #fig-rto .tm{fill:var(--muted,#7b8898)}
+  #fig-rto .lk{fill:var(--accent,#0d8b7c)}
+  #fig-rto .warn{fill:var(--warn,#b45309)}
+  #fig-rto .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rto .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rto .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-rto .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-rto .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-rto .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rto .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-rto .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rto .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-rto .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-rto .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-rto .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-rto .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-rto .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rto .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-rto .num{fill:var(--bg,#ffffff)}
+  #fig-rto .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-rto .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-rto .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-rto .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-rto .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-rto .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rto .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-rto-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-rto-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-rto-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="14.0" y="34.0" width="712.0" height="160.0" rx="12" class="panel-soft"/>
+  <rect x="30.0" y="72.0" width="78.6" height="34.0" rx="3" class="bar-warn"/>
+  <text x="69.3" y="94.0" class="num" font-size="10.5" text-anchor="middle">검지 28ms</text>
+  <rect x="108.6" y="72.0" width="589.5" height="34.0" rx="3" class="bar-after"/>
+  <text x="403.3" y="94.0" class="num" font-size="10.5" text-anchor="middle">promote 212ms</text>
+  <rect x="698.1" y="72.0" width="11.9" height="34.0" rx="3" class="bar-before"/>
+  <line x1="704.0" y1="108.0" x2="704.0" y2="118.0" class="st-ink" stroke-width="1"/>
+  <text x="710.0" y="130.0" class="tm" font-size="10.5" text-anchor="end">재연결 4.3ms</text>
+  <text x="30.0" y="60.0" class="tm" font-size="10.5" text-anchor="start">크래시</text>
+  <text x="710.0" y="60.0" class="tm" font-size="10.5" text-anchor="end">새 primary 첫 커밋</text>
+  <line x1="30.0" y1="140.0" x2="710.0" y2="140.0" class="st-ink" stroke-width="1"/>
+  <line x1="30.0" y1="136.0" x2="30.0" y2="144.0" class="st-ink" stroke-width="1"/>
+  <line x1="710.0" y1="136.0" x2="710.0" y2="144.0" class="st-ink" stroke-width="1"/>
+  <text x="370.0" y="160.0" class="tx" font-size="12" text-anchor="middle" font-weight="600">RTO = 227.9ms (p50) — 그중 promote 가 212ms</text>
+  <text x="370.0" y="178.0" class="tm" font-size="10.5" text-anchor="middle">커넥션 풀·재시도 보정으로 줄일 수 있는 건 최대 43ms</text>
+  <text x="14.0" y="216.0" class="tx" font-size="13" text-anchor="start" font-weight="600">시나리오별 RTO p50 (ms) · 막대는 min~max · 23회</text>
+  <line x1="214.0" y1="238.0" x2="566.0" y2="238.0" class="grid" stroke-width="1"/>
+  <text x="214.0" y="232.0" class="tm" font-size="10" text-anchor="middle">0</text>
+  <text x="331.3" y="232.0" class="tm" font-size="10" text-anchor="middle">200</text>
+  <text x="448.7" y="232.0" class="tm" font-size="10" text-anchor="middle">400</text>
+  <text x="566.0" y="232.0" class="tm" font-size="10" text-anchor="middle">600</text>
+  <text x="202.0" y="263.0" class="ts" font-size="11" text-anchor="end" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">async-local</text>
+  <line x1="301.9" y1="262.0" x2="364.6" y2="262.0" class="st-ink" stroke-width="1"/>
+  <line x1="301.9" y1="257.0" x2="301.9" y2="267.0" class="st-ink" stroke-width="1"/>
+  <line x1="364.6" y1="257.0" x2="364.6" y2="267.0" class="st-ink" stroke-width="1"/>
+  <rect x="214.0" y="254.0" width="133.7" height="16.0" rx="3" class="bar-after"/>
+  <text x="340.7" y="266.0" class="num" font-size="10.5" text-anchor="end" font-weight="600">227.9</text>
+  <text x="726.0" y="266.0" class="ts" font-size="10.5" text-anchor="end">유실 3건</text>
+  <text x="202.0" y="307.0" class="ts" font-size="11" text-anchor="end" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">async-wan</text>
+  <line x1="299.1" y1="306.0" x2="468.3" y2="306.0" class="st-ink" stroke-width="1"/>
+  <line x1="299.1" y1="301.0" x2="299.1" y2="311.0" class="st-ink" stroke-width="1"/>
+  <line x1="468.3" y1="301.0" x2="468.3" y2="311.0" class="st-ink" stroke-width="1"/>
+  <rect x="214.0" y="298.0" width="89.3" height="16.0" rx="3" class="bar-after"/>
+  <text x="296.3" y="310.0" class="num" font-size="10.5" text-anchor="end" font-weight="600">152.2</text>
+  <text x="726.0" y="310.0" class="ts" font-size="10.5" text-anchor="end">유실 15건</text>
+  <text x="202.0" y="351.0" class="ts" font-size="11" text-anchor="end" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">async-wan-drop</text>
+  <line x1="297.4" y1="350.0" x2="406.9" y2="350.0" class="st-ink" stroke-width="1"/>
+  <line x1="297.4" y1="345.0" x2="297.4" y2="355.0" class="st-ink" stroke-width="1"/>
+  <line x1="406.9" y1="345.0" x2="406.9" y2="355.0" class="st-ink" stroke-width="1"/>
+  <rect x="214.0" y="342.0" width="88.9" height="16.0" rx="3" class="bar-after"/>
+  <text x="295.9" y="354.0" class="num" font-size="10.5" text-anchor="end" font-weight="600">151.5</text>
+  <text x="726.0" y="354.0" class="ts" font-size="10.5" text-anchor="end">유실 22건</text>
+  <text x="202.0" y="395.0" class="ts" font-size="11" text-anchor="end" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sync-local</text>
+  <line x1="297.6" y1="394.0" x2="465.4" y2="394.0" class="st-ink" stroke-width="1"/>
+  <line x1="297.6" y1="389.0" x2="297.6" y2="399.0" class="st-ink" stroke-width="1"/>
+  <line x1="465.4" y1="389.0" x2="465.4" y2="399.0" class="st-ink" stroke-width="1"/>
+  <rect x="214.0" y="386.0" width="143.9" height="16.0" rx="3" class="bar-after"/>
+  <text x="350.9" y="398.0" class="num" font-size="10.5" text-anchor="end" font-weight="600">245.3</text>
+  <text x="726.0" y="398.0" class="ts" font-size="10.5" text-anchor="end">유실 0건</text>
+  <text x="202.0" y="439.0" class="ts" font-size="11" text-anchor="end" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sync-wan</text>
+  <line x1="300.7" y1="438.0" x2="543.6" y2="438.0" class="st-ink" stroke-width="1"/>
+  <line x1="300.7" y1="433.0" x2="300.7" y2="443.0" class="st-ink" stroke-width="1"/>
+  <line x1="543.6" y1="433.0" x2="543.6" y2="443.0" class="st-ink" stroke-width="1"/>
+  <rect x="214.0" y="430.0" width="87.4" height="16.0" rx="3" class="bar-after"/>
+  <text x="294.4" y="442.0" class="num" font-size="10.5" text-anchor="end" font-weight="600">149.0</text>
+  <text x="726.0" y="442.0" class="ts" font-size="10.5" text-anchor="end">유실 0건 · TPS 82</text>
+  <rect x="14.0" y="474.0" width="712.0" height="50.0" rx="8" class="note"/>
+  <text x="25.0" y="490.0" class="ts" font-size="11.5" text-anchor="start">RTO 는 promote 가 지배한다 — 같은 조건에서도 112~124ms 군과 212~245ms 군으로 갈렸다.</text>
+  <text x="25.0" y="505.0" class="ts" font-size="11.5" text-anchor="start">sync 는 유실 0건 대신 커밋 p50 3.75→46.98ms, TPS 765→82 를 지불했다.</text>
+</svg></div><figcaption>그림 1. RTO를 검지·promote·재연결로 쪼갠 타임라인과, 5개 시나리오 23회의 분포.</figcaption></figure>
 <hr />
 <h2 id="5-promote는-안에서-무엇을-하는가-그리고-왜-112ms와-213ms로-갈렸나">5. promote는 안에서 무엇을 하는가 (그리고 왜 112ms와 213ms로 갈렸나)</h2>
 <p><code>pg_ctl promote</code>는 standby에 <code>pg_promote()</code>를 호출하게 만든다. 서버가 하는 일은 대략 이 순서다.</p>
@@ -3727,6 +3938,98 @@ DECLARE
 </ul>
 <p>겉보기에는 다른 문제다. 그런데 원인은 같다. <strong>"한 문장이 오래 잡고 있는 것"이 문제다.</strong> 지우는 일이든 구조를 바꾸는 일이든, 오래 잡는 순간 뒤에 있는 모든 것이 멈춘다.</p>
 <p>이 글은 그 두 가지를 각각의 엔진 동작부터 풀어서, 실제로 서비스가 안 멈추는 절차로 정리한 기록이다.</p>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 486" id="fig-ddl" role="img" aria-labelledby="fig-ddl-t fig-ddl-d">
+<title id="fig-ddl-t">청크 삭제 루프와 DDL 메타데이터 락 대기열</title>
+<desc id="fig-ddl-d">PK 워터마크로 5만 건씩 커밋하는 삭제 루프와, DDL이 세우는 MDL 대기열이 SELECT까지 막는 구조.</desc>
+<style>
+  #fig-ddl{--d-ink:#16202b}
+  #fig-ddl text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-ddl .tx{fill:var(--text,#16202b)}
+  #fig-ddl .ts{fill:var(--text-soft,#4a5768)}
+  #fig-ddl .tm{fill:var(--muted,#7b8898)}
+  #fig-ddl .lk{fill:var(--accent,#0d8b7c)}
+  #fig-ddl .warn{fill:var(--warn,#b45309)}
+  #fig-ddl .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-ddl .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-ddl .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-ddl .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-ddl .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-ddl .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-ddl .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-ddl .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-ddl .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-ddl .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-ddl .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-ddl .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-ddl .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-ddl .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-ddl .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-ddl .num{fill:var(--bg,#ffffff)}
+  #fig-ddl .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-ddl .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-ddl .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-ddl .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-ddl .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-ddl .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-ddl .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-ddl-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-ddl-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-ddl-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <text x="14.0" y="30.0" class="tx" font-size="13.5" text-anchor="start" font-weight="600">원칙 2 — 불가피하면 PK 워터마크로 잘라 지운다</text>
+  <rect x="14.0" y="46.0" width="402.0" height="50.0" rx="10" class="panel"/>
+  <text x="215.0" y="66.0" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">delete_job — 워터마크</text>
+  <text x="215.0" y="82.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">last_pk · target_max</text>
+  <rect x="14.0" y="116.0" width="402.0" height="58.0" rx="10" class="panel"/>
+  <text x="215.0" y="140.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">DELETE … WHERE id BETWEEN last_pk+1 AND last_pk+N</text>
+  <text x="215.0" y="156.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">N = 50,000 · 조건 인덱스 먼저 확인</text>
+  <rect x="14.0" y="194.0" width="402.0" height="42.0" rx="10" class="panel"/>
+  <text x="215.0" y="218.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">COMMIT — 청크마다 따로</text>
+  <rect x="14.0" y="256.0" width="402.0" height="58.0" rx="10" class="panel"/>
+  <text x="215.0" y="275.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">지표 샘플링</text>
+  <text x="215.0" y="289.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">Seconds_Behind_Source · HLL</text>
+  <text x="215.0" y="303.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">data_lock_waits · undo</text>
+  <rect x="14.0" y="334.0" width="402.0" height="56.0" rx="10" class="panel-warn"/>
+  <text x="215.0" y="357.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">중단 기준 초과?</text>
+  <text x="215.0" y="373.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">복제 5초 · HLL 100만 · 대기 세션</text>
+  <rect x="14.0" y="412.0" width="402.0" height="46.0" rx="10" class="panel-accent"/>
+  <text x="215.0" y="438.5" class="tx" font-size="12.5" text-anchor="middle" font-weight="600">잔여 0 → ANALYZE → 공간 회수 판단</text>
+  <path d="M 215.0 96.0 L 215.0 114.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 215.0 174.0 L 215.0 192.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 215.0 236.0 L 215.0 254.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 215.0 314.0 L 215.0 332.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 416 362 H 426 V 141 H 418" fill="none" class="st-accent" stroke-width="1.3" stroke-dasharray="6 5" marker-end="url(#fig-ddl-arrow)"/>
+  <text x="430.0" y="150.0" class="lk" font-size="11" text-anchor="start" font-weight="600">계속</text>
+  <path d="M 215.0 390.0 L 215.0 410.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <text x="456.0" y="30.0" class="tx" font-size="13.5" text-anchor="start" font-weight="600">원칙 3 — DDL은 알고리즘 선택 + 락 대기열</text>
+  <rect x="456.0" y="46.0" width="270.0" height="44.0" rx="10" class="panel"/>
+  <text x="591.0" y="71.5" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">ALTER TABLE …</text>
+  <rect x="456.0" y="104.0" width="128.0" height="62.0" rx="10" class="panel"/>
+  <text x="520.0" y="125.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">INPLACE</text>
+  <text x="520.0" y="139.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">재작성 없음</text>
+  <text x="520.0" y="153.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">짧게 끝난다</text>
+  <rect x="598.0" y="104.0" width="128.0" height="62.0" rx="10" class="panel"/>
+  <text x="662.0" y="125.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">COPY</text>
+  <text x="662.0" y="139.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">테이블 재작성</text>
+  <text x="662.0" y="153.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">MDL 길게 잡는다</text>
+  <path d="M 520.0 90.0 L 520.0 102.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 662.0 90.0 L 662.0 102.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <text x="456.0" y="196.0" class="tm" font-size="11.5" text-anchor="start" font-weight="600">MDL 대기열 — 먼저 온 트랜잭션이 끝나야 열린다</text>
+  <rect x="456.0" y="206.0" width="270.0" height="40.0" rx="10" class="panel"/>
+  <text x="591.0" y="229.5" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">세션 A — 긴 SELECT (트랜잭션 열림)</text>
+  <rect x="456.0" y="254.0" width="270.0" height="40.0" rx="10" class="panel-warn"/>
+  <text x="591.0" y="277.5" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">세션 B — ALTER TABLE (MDL 대기)</text>
+  <rect x="456.0" y="302.0" width="270.0" height="40.0" rx="10" class="panel-warn"/>
+  <text x="591.0" y="325.5" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">세션 C — SELECT (B 뒤에 줄 섬)</text>
+  <path d="M 470.0 246.0 L 470.0 252.0" fill="none" class="st-warn" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <path d="M 470.0 294.0 L 470.0 300.0" fill="none" class="st-warn" stroke-width="1.4" marker-end="url(#fig-ddl-arrow)"/>
+  <text x="456.0" y="364.0" class="warn" font-size="11.5" text-anchor="start">→ 대기열 뒤에 서면 읽기까지 같이 멈춘다</text>
+  <rect x="456.0" y="378.0" width="270.0" height="52.0" rx="8" class="note"/>
+  <text x="467.0" y="394.0" class="ts" font-size="11.5" text-anchor="start">lock_timeout = 3s</text>
+  <text x="467.0" y="409.0" class="ts" font-size="11.5" text-anchor="start">배포 창구에서만 실행</text>
+</svg></div><figcaption>그림 1. 이 글의 두 원칙 — 5만 건씩 끊어 커밋하는 삭제 루프와, DDL이 세우는 MDL 대기열.</figcaption></figure>
 <hr />
 <h2 id="2-innodb에서-delete는-삭제가-아니다">2. InnoDB에서 DELETE는 삭제가 아니다</h2>
 <p>먼저 오해를 하나 없애야 한다. MySQL에서 <code>DELETE</code>는 행을 지우지 않는다.</p>
@@ -6774,6 +7077,104 @@ $fn$;</code></pre></div>
 </table></div>
 <p>측정 환경은 PostgreSQL 16.2, <code>work_mem</code> 32MB, 병렬 실행 끔, 캐시 웜 상태다. MySQL 8.0은 병렬 실행이 없어서 같은 쿼리가 더 느리게 나오는 경향이 있으니, 숫자보다 <strong>읽은 행 수</strong>를 기준으로 설명하는 편이 안전하다.</p>
 <p>여기서 반드시 같이 보여줘야 하는 숫자가 하나 더 있다. 같은 랩에서 주문 2만 건을 넣어 보면, 인덱스가 없을 때 29ms이던 적재가 인덱스 4개를 건 뒤 <strong>138ms</strong>가 된다. 4.7배 느려진 것이다. 인덱스는 읽기를 사고 쓰기를 파는 거래라는 사실을, 이 랩은 두 숫자로 동시에 보여준다.</p>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 516" id="fig-index" role="img" aria-labelledby="fig-index-t fig-index-d">
+<title id="fig-index-t">복합 인덱스 적용 전후 실행 시간</title>
+<desc id="fig-index-d">70만 건 편향 데이터 랩의 6개 실습. 세로축은 로그 눈금(ms)이다.</desc>
+<style>
+  #fig-index{--d-ink:#16202b}
+  #fig-index text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-index .tx{fill:var(--text,#16202b)}
+  #fig-index .ts{fill:var(--text-soft,#4a5768)}
+  #fig-index .tm{fill:var(--muted,#7b8898)}
+  #fig-index .lk{fill:var(--accent,#0d8b7c)}
+  #fig-index .warn{fill:var(--warn,#b45309)}
+  #fig-index .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-index .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-index .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-index .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-index .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-index .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-index .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-index .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-index .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-index .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-index .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-index .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-index .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-index .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-index .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-index .num{fill:var(--bg,#ffffff)}
+  #fig-index .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-index .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-index .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-index .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-index .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-index .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-index .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-index-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-index-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-index-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="14.0" y="42.0" width="712.0" height="306.0" rx="12" class="panel-soft"/>
+  <line x1="214.0" y1="70.0" x2="214.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="214.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">0.01</text>
+  <line x1="299.5" y1="70.0" x2="299.5" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="299.5" y="64.0" class="tm" font-size="10.5" text-anchor="middle">0.1</text>
+  <line x1="385.0" y1="70.0" x2="385.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="385.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">1</text>
+  <line x1="470.5" y1="70.0" x2="470.5" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="470.5" y="64.0" class="tm" font-size="10.5" text-anchor="middle">10</text>
+  <line x1="556.0" y1="70.0" x2="556.0" y2="340.0" class="grid" stroke-width="1"/>
+  <text x="556.0" y="64.0" class="tm" font-size="10.5" text-anchor="middle">100</text>
+  <text x="572.0" y="64.0" class="tm" font-size="10.5" text-anchor="start">ms</text>
+  <text x="202.0" y="105.0" class="ts" font-size="11.5" text-anchor="end">관리자 목록 (status, created_at)</text>
+  <rect x="214.0" y="90.0" width="316.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="105.0" width="95.0" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="100.0" class="tx" font-size="11" text-anchor="end">50.1 → 0.129 ms</text>
+  <text x="714.0" y="115.0" class="lk" font-size="11" text-anchor="end" font-weight="600">390배</text>
+  <text x="202.0" y="147.0" class="ts" font-size="11.5" text-anchor="end">조인 + 컬럼 함수</text>
+  <rect x="214.0" y="132.0" width="317.6" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="147.0" width="211.8" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="142.0" class="tx" font-size="11" text-anchor="end">51.8 → 3.0 ms</text>
+  <text x="714.0" y="157.0" class="lk" font-size="11" text-anchor="end" font-weight="600">17배</text>
+  <text x="202.0" y="189.0" class="ts" font-size="11.5" text-anchor="end">앞 와일드카드 LIKE</text>
+  <rect x="214.0" y="174.0" width="282.4" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="189.0" width="233.6" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="184.0" class="tx" font-size="11" text-anchor="end">20.1 → 5.4 ms</text>
+  <text x="714.0" y="199.0" class="lk" font-size="11" text-anchor="end" font-weight="600">3.7배</text>
+  <text x="202.0" y="231.0" class="ts" font-size="11.5" text-anchor="end">OR 조건</text>
+  <rect x="214.0" y="216.0" width="310.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="231.0" width="272.3" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="226.0" class="tx" font-size="11" text-anchor="end">42.6 → 15.3 ms</text>
+  <text x="714.0" y="241.0" class="lk" font-size="11" text-anchor="end" font-weight="600">2.8배</text>
+  <text x="202.0" y="273.0" class="ts" font-size="11.5" text-anchor="end">부정 조건</text>
+  <rect x="214.0" y="258.0" width="326.3" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="273.0" width="270.0" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="268.0" class="tx" font-size="11" text-anchor="end">65.5 → 14.4 ms</text>
+  <text x="714.0" y="283.0" class="lk" font-size="11" text-anchor="end" font-weight="600">4.5배</text>
+  <text x="202.0" y="315.0" class="ts" font-size="11.5" text-anchor="end">콜레이션 불일치</text>
+  <rect x="214.0" y="300.0" width="267.6" height="8.0" rx="4" class="bar-before"/>
+  <rect x="214.0" y="315.0" width="23.8" height="8.0" rx="4" class="bar-after"/>
+  <text x="714.0" y="310.0" class="tx" font-size="11" text-anchor="end">13.5 → 0.019 ms</text>
+  <text x="714.0" y="325.0" class="lk" font-size="11" text-anchor="end" font-weight="600">700배</text>
+  <text x="14.0" y="372.0" class="tx" font-size="13" text-anchor="start" font-weight="600">B. 인덱스가 공짜가 아니라는 두 숫자</text>
+  <rect x="14.0" y="384.0" width="348.0" height="112.0" rx="12" class="panel"/>
+  <text x="28.0" y="408.0" class="tm" font-size="11" text-anchor="start">관리자 목록이 실제로 한 일</text>
+  <text x="28.0" y="436.0" class="tx" font-size="15" text-anchor="start" font-weight="700">474,837행 읽고 50행 반환</text>
+  <rect x="28.0" y="450.0" width="320.0" height="10.0" rx="5" class="bar-before"/>
+  <rect x="28.0" y="450.0" width="4.0" height="10.0" rx="2" class="bar-after"/>
+  <text x="28.0" y="480.0" class="ts" font-size="10.5" text-anchor="start">Rows Removed by Filter 474,837 · 반환은 0.01%</text>
+  <rect x="378.0" y="384.0" width="348.0" height="112.0" rx="12" class="panel"/>
+  <text x="392.0" y="408.0" class="tm" font-size="11" text-anchor="start">같은 랩 · 주문 2만 건 적재</text>
+  <text x="392.0" y="436.0" class="tx" font-size="15" text-anchor="start" font-weight="700">29ms → 138ms</text>
+  <rect x="392.0" y="450.0" width="46.0" height="10.0" rx="5" class="bar-after"/>
+  <rect x="392.0" y="466.0" width="220.0" height="10.0" rx="5" class="bar-warn"/>
+  <text x="444.0" y="459.0" class="ts" font-size="10" text-anchor="start">인덱스 0개</text>
+  <text x="618.0" y="475.0" class="ts" font-size="10" text-anchor="start">인덱스 4개</text>
+  <text x="392.0" y="490.0" class="warn" font-size="10.5" text-anchor="start">읽기를 사고 쓰기를 산다 — 4.7배</text>
+</svg></div><figcaption>그림 1. 6개 실습의 실행 시간(세로축 로그 눈금)과, 인덱스가 공짜가 아니라는 두 숫자.</figcaption></figure>
 <hr />
 <h2 id="7-데드락은-말로-설명할-수-없다">7. 데드락은 '말로' 설명할 수 없다</h2>
 <p>락 대기와 데드락은 그림으로 설명하면 다들 고개를 끄덕이지만, 두 터미널을 나란히 열어 놓고 실제로 멈추는 것을 보면 반응이 다르다. 그래서 두 세션 스크립트를 주석으로 나란히 적어 두었다.</p>
@@ -7049,6 +7450,127 @@ Score 40/100 (F)  |  2 critical, 2 warning, 2 notice</code></pre></div>
     <span class="t-cm"># %(name)s 자리를 임계값으로 바꾼다. LIKE 'a%' 같은 홀로 남은 %는 오류로 만든다.</span></code></pre></div>
 <p>이 "홀로 남은 <code>%</code>" 처리가 은근히 중요하다. <code>LIKE 'a%'</code>가 들어 있는 SQL을 <code>%</code> 치환에 그대로 넣으면 조용히 깨지거나 <code>TypeError</code>가 난다. 그래서 <code>%(…name…)s</code> 형태만 허용하고 나머지 <code>%</code>는 <code>ConfigError</code>로 막았다. 테스트도 하나 있다(<code>test_render_rejects_stray_percent</code>).</p>
 <hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 512" id="fig-dbdoctor" role="img" aria-labelledby="fig-dbdoctor-t fig-dbdoctor-d">
+<title id="fig-dbdoctor-t">db-doctor 모듈 구조</title>
+<desc id="fig-dbdoctor-d">cli → engine → checks → sql → drivers 로 이어지는 단방향 의존. 검사 하나는 SQL 묶음과 판정 함수의 쌍이다.</desc>
+<style>
+  #fig-dbdoctor{--d-ink:#16202b}
+  #fig-dbdoctor text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-dbdoctor .tx{fill:var(--text,#16202b)}
+  #fig-dbdoctor .ts{fill:var(--text-soft,#4a5768)}
+  #fig-dbdoctor .tm{fill:var(--muted,#7b8898)}
+  #fig-dbdoctor .lk{fill:var(--accent,#0d8b7c)}
+  #fig-dbdoctor .warn{fill:var(--warn,#b45309)}
+  #fig-dbdoctor .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-dbdoctor .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-dbdoctor .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-dbdoctor .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-dbdoctor .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-dbdoctor .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-dbdoctor .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-dbdoctor .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-dbdoctor .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-dbdoctor .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-dbdoctor .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-dbdoctor .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-dbdoctor .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-dbdoctor .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-dbdoctor .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-dbdoctor .num{fill:var(--bg,#ffffff)}
+  #fig-dbdoctor .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-dbdoctor .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-dbdoctor .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-dbdoctor .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-dbdoctor .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-dbdoctor .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-dbdoctor .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-dbdoctor-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-dbdoctor-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-dbdoctor-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <text x="14.0" y="26.0" class="tm" font-size="11.5" text-anchor="start">검사 하나 = (SQL 묶음, 판정 함수)의 쌍 — 판정 코드는 엔진을 모른다</text>
+  <rect x="14.0" y="38.0" width="100.0" height="66.0" rx="10" class="panel"/>
+  <text x="64.0" y="66.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">cli.py</text>
+  <text x="64.0" y="82.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">인자 · 종료코드</text>
+  <rect x="134.0" y="38.0" width="120.0" height="66.0" rx="10" class="panel"/>
+  <text x="194.0" y="66.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">engine.py</text>
+  <text x="194.0" y="82.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">실행 · 점수</text>
+  <rect x="274.0" y="38.0" width="176.0" height="66.0" rx="10" class="panel"/>
+  <text x="362.0" y="61.5" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sql/</text>
+  <text x="362.0" y="75.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">postgres.py | mysql.py</text>
+  <text x="362.0" y="89.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">두 엔진이 같은 컬럼 이름</text>
+  <rect x="470.0" y="38.0" width="130.0" height="66.0" rx="10" class="panel"/>
+  <text x="535.0" y="61.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">drivers/</text>
+  <text x="535.0" y="75.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">psycopg · PyMySQL</text>
+  <text x="535.0" y="89.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">연결할 때만 import</text>
+  <rect x="620.0" y="38.0" width="106.0" height="66.0" rx="10" class="panel-accent"/>
+  <text x="673.0" y="66.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">대상 DB</text>
+  <text x="673.0" y="82.0" class="ts" font-size="10" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PG 13+ / MySQL 8</text>
+  <path d="M 114.0 71.0 L 132.0 71.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-dbdoctor-arrow)"/>
+  <path d="M 254.0 71.0 L 272.0 71.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-dbdoctor-arrow)"/>
+  <path d="M 450.0 71.0 L 468.0 71.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-dbdoctor-arrow)"/>
+  <path d="M 600.0 71.0 L 618.0 71.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-dbdoctor-arrow)"/>
+  <text x="14.0" y="136.0" class="tm" font-size="11.5" text-anchor="start" font-weight="600">checks/ — 6개 검사, 12문장</text>
+  <rect x="14.0" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="69.0" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">locks</text>
+  <text x="69.0" y="182.0" class="ts" font-size="10.5" text-anchor="middle">1문장</text>
+  <rect x="134.4" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="189.4" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">transactions</text>
+  <text x="189.4" y="182.0" class="ts" font-size="10.5" text-anchor="middle">1문장</text>
+  <rect x="254.8" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="309.8" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">indexes</text>
+  <text x="309.8" y="182.0" class="ts" font-size="10.5" text-anchor="middle">4문장</text>
+  <rect x="375.2" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="430.2" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">bloat</text>
+  <text x="430.2" y="182.0" class="ts" font-size="10.5" text-anchor="middle">1문장</text>
+  <rect x="495.6" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="550.6" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">cache</text>
+  <text x="550.6" y="182.0" class="ts" font-size="10.5" text-anchor="middle">4문장</text>
+  <rect x="616.0" y="146.0" width="110.0" height="46.0" rx="9" class="chip-accent"/>
+  <text x="671.0" y="166.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">seqscan</text>
+  <text x="671.0" y="182.0" class="ts" font-size="10.5" text-anchor="middle">1문장</text>
+  <path d="M 194.0 104.0 L 194.0 144.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-dbdoctor-arrow)"/>
+  <text x="200.0" y="128.0" class="tm" font-size="10" text-anchor="start">6종 검사 실행</text>
+  <text x="14.0" y="222.0" class="tm" font-size="11.5" text-anchor="start" font-weight="600">지원 모듈</text>
+  <rect x="14.0" y="232.0" width="168.0" height="58.0" rx="10" class="panel"/>
+  <text x="98.0" y="251.5" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">models.py</text>
+  <text x="98.0" y="265.5" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">QuerySpec · Finding</text>
+  <text x="98.0" y="279.5" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">CheckResult · Thresholds</text>
+  <rect x="194.0" y="232.0" width="150.0" height="58.0" rx="10" class="panel"/>
+  <text x="269.0" y="251.5" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">dsn.py</text>
+  <text x="269.0" y="265.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">DSN 파싱</text>
+  <text x="269.0" y="279.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">비밀번호 마스킹</text>
+  <rect x="356.0" y="232.0" width="150.0" height="58.0" rx="10" class="panel"/>
+  <text x="431.0" y="251.5" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sqlset.py</text>
+  <text x="431.0" y="265.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">--export-sql</text>
+  <text x="431.0" y="279.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">12문장 그대로</text>
+  <rect x="518.0" y="232.0" width="208.0" height="58.0" rx="10" class="panel"/>
+  <text x="622.0" y="251.5" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">render/</text>
+  <text x="622.0" y="265.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">table · markdown · json</text>
+  <text x="622.0" y="279.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">CI는 JSON을 읽는다</text>
+  <rect x="14.0" y="310.0" width="712.0" height="66.0" rx="12" class="panel-soft"/>
+  <text x="28.0" y="334.0" class="tm" font-size="11" text-anchor="start">안전 모델</text>
+  <rect x="28.0" y="344.0" width="160.0" height="24.0" rx="12" class="chip"/>
+  <text x="108.0" y="360.0" class="tx" font-size="11" text-anchor="middle">SELECT 만</text>
+  <rect x="196.0" y="344.0" width="160.0" height="24.0" rx="12" class="chip"/>
+  <text x="276.0" y="360.0" class="tx" font-size="11" text-anchor="middle">read_only 세션</text>
+  <rect x="364.0" y="344.0" width="160.0" height="24.0" rx="12" class="chip"/>
+  <text x="444.0" y="360.0" class="tx" font-size="11" text-anchor="middle">statement_timeout</text>
+  <rect x="532.0" y="344.0" width="160.0" height="24.0" rx="12" class="chip"/>
+  <text x="612.0" y="360.0" class="tx" font-size="11" text-anchor="middle">쓰기 0건</text>
+  <rect x="14.0" y="392.0" width="712.0" height="106.0" rx="12" class="panel"/>
+  <text x="103.0" y="444.0" class="lk" font-size="26" text-anchor="middle" font-weight="800">6</text>
+  <text x="103.0" y="468.0" class="ts" font-size="11.5" text-anchor="middle">검사</text>
+  <text x="281.0" y="444.0" class="lk" font-size="26" text-anchor="middle" font-weight="800">12</text>
+  <text x="281.0" y="468.0" class="ts" font-size="11.5" text-anchor="middle">SQL 문장</text>
+  <text x="459.0" y="444.0" class="lk" font-size="26" text-anchor="middle" font-weight="800">141</text>
+  <text x="459.0" y="468.0" class="ts" font-size="11.5" text-anchor="middle">자동화 테스트</text>
+  <text x="637.0" y="444.0" class="lk" font-size="26" text-anchor="middle" font-weight="800">0</text>
+  <text x="637.0" y="468.0" class="ts" font-size="11.5" text-anchor="middle">런타임 의존성</text>
+  <text x="370.0" y="490.0" class="tm" font-size="10.5" text-anchor="middle">PostgreSQL 16.2 / MySQL 8.0.43 에서 검증</text>
+</svg></div><figcaption>그림 1. db-doctor 모듈 구조 — 검사 하나는 SQL 묶음과 판정 함수의 쌍이고, 그래서 판정 코드는 엔진을 모른다.</figcaption></figure>
 <h2 id="5-락-3단-체인을-화이트보드처럼-그린다">5. 락: 3단 체인을 화이트보드처럼 그린다</h2>
 <p><code>pg_locks</code>는 "잡힌 락"과 "기다리는 락"을 모두 담고 있지만, 그 자체로는 이야기가 안 된다. 필요한 건 <strong>누가 누구 뒤에 있는가</strong>다. PostgreSQL에는 <code>pg_blocking_pids(pid)</code>가 있어서 이걸 바로 물어볼 수 있다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
@@ -8614,6 +9136,95 @@ sql_guard.py: 문장 검사 → 읽기 전용 실행 → 계획 파싱 → 판�
 사람: 채택/기각 (기준표)
    ↓
 배포 파이프라인: DDL 실행 (별도 권한, lock_timeout)</code></pre></div>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 614" id="fig-guard" role="img" aria-labelledby="fig-guard-t fig-guard-d">
+<title id="fig-guard-t">AI SQL 리뷰 5대 가드레일</title>
+<desc id="fig-guard-d">느린 쿼리에서 배포까지. 각 단계는 앞 단계의 증거를 통과해야 다음으로 넘어간다.</desc>
+<style>
+  #fig-guard{--d-ink:#16202b}
+  #fig-guard text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-guard .tx{fill:var(--text,#16202b)}
+  #fig-guard .ts{fill:var(--text-soft,#4a5768)}
+  #fig-guard .tm{fill:var(--muted,#7b8898)}
+  #fig-guard .lk{fill:var(--accent,#0d8b7c)}
+  #fig-guard .warn{fill:var(--warn,#b45309)}
+  #fig-guard .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-guard .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-guard .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-guard .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-guard .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-guard .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-guard .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-guard .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-guard .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-guard .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-guard .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-guard .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-guard .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-guard .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-guard .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-guard .num{fill:var(--bg,#ffffff)}
+  #fig-guard .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-guard .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-guard .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-guard .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-guard .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-guard .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-guard .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-guard-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-guard-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-guard-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <circle cx="14.0" cy="20.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="24.0" class="tm" font-size="12" text-anchor="start" font-weight="600">후보 생성 → 판정 → 사람 승인 → 배포: 증거가 없으면 다음 단계로 못 간다</text>
+  <rect x="14.0" y="44.0" width="712.0" height="76.0" rx="10" class="panel"/>
+  <circle cx="40.0" cy="82.0" r="13" class="dot-accent"/>
+  <text x="40.0" y="87.0" class="num" font-size="13" text-anchor="middle" font-weight="700">1</text>
+  <text x="64.0" y="74.0" class="tx" font-size="13.5" text-anchor="start" font-weight="700">계획 없는 제안은 반려</text>
+  <text x="64.0" y="94.0" class="ts" font-size="11" text-anchor="start">증거는 EXPLAIN ANALYZE 하나 — Rows Removed by Filter, Buffers, actual rows</text>
+  <rect x="556.0" y="71.0" width="158.0" height="22.0" rx="11" class="chip-accent"/>
+  <text x="635.0" y="86.0" class="lk" font-size="10.5" text-anchor="middle" font-weight="600">EXPLAIN ANALYZE</text>
+  <path d="M 40.0 120.0 L 40.0 136.0" fill="none" class="st-accent" stroke-width="1.4" marker-end="url(#fig-guard-arrow)"/>
+  <rect x="14.0" y="142.0" width="712.0" height="76.0" rx="10" class="panel"/>
+  <circle cx="40.0" cy="180.0" r="13" class="dot-accent"/>
+  <text x="40.0" y="185.0" class="num" font-size="13" text-anchor="middle" font-weight="700">2</text>
+  <text x="64.0" y="172.0" class="tx" font-size="13.5" text-anchor="start" font-weight="700">실행은 읽기 전용 샌드박스에서만</text>
+  <text x="64.0" y="192.0" class="ts" font-size="11" text-anchor="start">read-only 롤 + 3중 타임아웃, 운영과 같은 cost 설정의 복제본</text>
+  <rect x="556.0" y="169.0" width="158.0" height="22.0" rx="11" class="chip-accent"/>
+  <text x="635.0" y="184.0" class="lk" font-size="10.5" text-anchor="middle" font-weight="600">read_only</text>
+  <path d="M 40.0 218.0 L 40.0 234.0" fill="none" class="st-accent" stroke-width="1.4" marker-end="url(#fig-guard-arrow)"/>
+  <rect x="14.0" y="240.0" width="712.0" height="76.0" rx="10" class="panel"/>
+  <circle cx="40.0" cy="278.0" r="13" class="dot-accent"/>
+  <text x="40.0" y="283.0" class="num" font-size="13" text-anchor="middle" font-weight="700">3</text>
+  <text x="64.0" y="270.0" class="tx" font-size="13.5" text-anchor="start" font-weight="700">인덱스는 가설 → 가상 검증 → 승인</text>
+  <text x="64.0" y="290.0" class="ts" font-size="11" text-anchor="start">hypopg 로 비용을 먼저 보고, 중복·접두사·쓰기 증폭을 계산</text>
+  <rect x="556.0" y="267.0" width="158.0" height="22.0" rx="11" class="chip-accent"/>
+  <text x="635.0" y="282.0" class="lk" font-size="10.5" text-anchor="middle" font-weight="600">hypopg</text>
+  <path d="M 40.0 316.0 L 40.0 332.0" fill="none" class="st-accent" stroke-width="1.4" marker-end="url(#fig-guard-arrow)"/>
+  <rect x="14.0" y="338.0" width="712.0" height="76.0" rx="10" class="panel"/>
+  <circle cx="40.0" cy="376.0" r="13" class="dot-accent"/>
+  <text x="40.0" y="381.0" class="num" font-size="13" text-anchor="middle" font-weight="700">4</text>
+  <text x="64.0" y="368.0" class="tx" font-size="13.5" text-anchor="start" font-weight="700">DDL은 락 계산서 없이 실행하지 않는다</text>
+  <text x="64.0" y="388.0" class="ts" font-size="11" text-anchor="start">ACCESS EXCLUSIVE / MDL 대기열과 lock_timeout 을 먼저 적는다</text>
+  <rect x="556.0" y="365.0" width="158.0" height="22.0" rx="11" class="chip-accent"/>
+  <text x="635.0" y="380.0" class="lk" font-size="10.5" text-anchor="middle" font-weight="600">lock_timeout</text>
+  <path d="M 40.0 414.0 L 40.0 430.0" fill="none" class="st-accent" stroke-width="1.4" marker-end="url(#fig-guard-arrow)"/>
+  <rect x="14.0" y="436.0" width="712.0" height="76.0" rx="10" class="panel"/>
+  <circle cx="40.0" cy="474.0" r="13" class="dot-accent"/>
+  <text x="40.0" y="479.0" class="num" font-size="13" text-anchor="middle" font-weight="700">5</text>
+  <text x="64.0" y="466.0" class="tx" font-size="13.5" text-anchor="start" font-weight="700">AI 출력은 &#x27;제안&#x27;으로만</text>
+  <text x="64.0" y="486.0" class="ts" font-size="11" text-anchor="start">금지 구문은 코드로 차단 — DROP · TRUNCATE · WHERE 없는 UPDATE</text>
+  <rect x="556.0" y="463.0" width="158.0" height="22.0" rx="11" class="chip-accent"/>
+  <text x="635.0" y="478.0" class="lk" font-size="10.5" text-anchor="middle" font-weight="600">금지 구문 차단</text>
+  <path d="M 370.0 534.0 L 370.0 552.0" fill="none" class="st-accent" stroke-width="1.4" marker-end="url(#fig-guard-arrow)"/>
+  <rect x="14.0" y="554.0" width="348.0" height="48.0" rx="10" class="panel"/>
+  <text x="188.0" y="573.0" class="tx" font-size="12.5" text-anchor="middle" font-weight="600">사람 — 기준표로 채택 / 기각</text>
+  <text x="188.0" y="589.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">속도·쓰기 비용·락 시간을 나란히 놓고 정한다</text>
+  <rect x="378.0" y="554.0" width="348.0" height="48.0" rx="10" class="panel-accent"/>
+  <text x="552.0" y="573.0" class="tx" font-size="12.5" text-anchor="middle" font-weight="600">배포 — 별도 권한 · lock_timeout</text>
+  <text x="552.0" y="589.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PR 게이트가 판정 JSON 없으면 막는다</text>
+</svg></div><figcaption>그림 1. 후보 생성에서 배포까지 — 다섯 단계는 각각 증거를 남기고, 증거가 없는 제안은 다음 단계로 가지 못한다.</figcaption></figure>
 <h3 id="82-sql_guardpy--판정-스크립트">8.2 <code>sql_guard.py</code> — 판정 스크립트</h3>
 <div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-cm">#!/usr/bin/env python3</span>
 <span class="t-st">"""제안된 SELECT를 읽기 전용으로 실행하고 계획을 판정한다."""</span>

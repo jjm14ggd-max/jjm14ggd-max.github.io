@@ -109,6 +109,8 @@ lost          = committed_ids - present_ids      # 앱이 "저장됐다"고 믿�
 
 같은 스크립트·같은 데이터·같은 호스트인데도 RTO가 142ms에서 561ms까지 벌어졌다. 표본이 5회(일부 3회)뿐이라 p50과 min~max까지만 말할 수 있고, 소수점 비교는 의미가 없다.
 
+{{diagram:assets/diagrams/08-failover-rto.svg|그림 1. RTO를 검지·promote·재연결로 쪼갠 타임라인과, 5개 시나리오 23회의 분포.}}
+
 ---
 
 ## 5. promote는 안에서 무엇을 하는가 (그리고 왜 112ms와 213ms로 갈렸나)

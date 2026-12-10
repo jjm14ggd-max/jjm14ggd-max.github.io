@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=4af0b053">
+<link rel="stylesheet" href="/style.css?v=70296519">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -27,7 +27,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -45,7 +45,7 @@
     <div class="post-meta">
       <time datetime="2026-12-11">2026.12.11</time>
       <span class="dot"></span>
-      <span>26분 읽기</span>
+      <span>27분 읽기</span>
     </div>
     <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/pgvector/">#pgvector</a><a class="chip" href="/tags/RAG/">#RAG</a><a class="chip" href="/tags/Text-to-SQL/">#Text-to-SQL</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a></div>
   </header>
@@ -61,6 +61,117 @@
 결론부터: 검색 품질을 정하는 건 임베딩 모델이 아니라 <strong>청킹·필터 결합·적재 동기화</strong>였고, Text-to-SQL 안전성은 프롬프트가 아니라 <strong>권한과 세션 설정</strong>이었다.</p>
 </blockquote>
 <hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 456" id="fig-rag" role="img" aria-labelledby="fig-rag-t fig-rag-d">
+<title id="fig-rag-t">pgvector 하이브리드 RAG 파이프라인</title>
+<desc id="fig-rag-d">적재 경로와 질의 경로, 그리고 적재 누락을 막는 운영 장치 세 가지.</desc>
+<style>
+  #fig-rag{--d-ink:#16202b}
+  #fig-rag text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #fig-rag .tx{fill:var(--text,#16202b)}
+  #fig-rag .ts{fill:var(--text-soft,#4a5768)}
+  #fig-rag .tm{fill:var(--muted,#7b8898)}
+  #fig-rag .lk{fill:var(--accent,#0d8b7c)}
+  #fig-rag .warn{fill:var(--warn,#b45309)}
+  #fig-rag .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rag .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #fig-rag .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #fig-rag .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #fig-rag .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #fig-rag .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rag .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #fig-rag .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #fig-rag .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #fig-rag .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #fig-rag .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #fig-rag .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #fig-rag .dot-accent{fill:var(--accent,#0d8b7c)}
+  #fig-rag .dot-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rag .dot-muted{fill:var(--muted,#7b8898)}
+  #fig-rag .num{fill:var(--bg,#ffffff)}
+  #fig-rag .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #fig-rag .bar-after{fill:var(--accent,#0d8b7c)}
+  #fig-rag .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #fig-rag .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #fig-rag .h-acc{fill:var(--accent,#0d8b7c)}
+  #fig-rag .h-ink{fill:var(--text-soft,#4a5768)}
+  #fig-rag .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="fig-rag-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="fig-rag-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="fig-rag-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <circle cx="14.0" cy="22.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="26.0" class="tm" font-size="12" text-anchor="start" font-weight="600">① 적재 — 해시가 같으면 임베딩을 다시 부르지 않는다</text>
+  <rect x="14.0" y="38.0" width="118.0" height="60.0" rx="10" class="panel"/>
+  <text x="73.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">원본 문서</text>
+  <text x="73.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PDF · HTML · MD</text>
+  <rect x="158.0" y="38.0" width="112.0" height="60.0" rx="10" class="panel"/>
+  <text x="214.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">청킹</text>
+  <text x="214.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">512~1,024 tok</text>
+  <rect x="296.0" y="38.0" width="118.0" height="60.0" rx="10" class="panel"/>
+  <text x="355.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">임베딩 API</text>
+  <text x="355.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">batch 96</text>
+  <rect x="440.0" y="38.0" width="160.0" height="60.0" rx="10" class="panel"/>
+  <text x="520.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">doc_chunks</text>
+  <text x="520.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">vector(1536) · tsv</text>
+  <rect x="626.0" y="38.0" width="100.0" height="60.0" rx="10" class="panel"/>
+  <text x="676.0" y="63.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">HNSW</text>
+  <text x="676.0" y="79.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">m=16 · ef=40</text>
+  <path d="M 132.0 68.0 L 156.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 270.0 68.0 L 294.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 414.0 68.0 L 438.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 600.0 68.0 L 624.0 68.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <circle cx="14.0" cy="126.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="130.0" class="tm" font-size="12" text-anchor="start" font-weight="600">② 질의 — 점수는 못 더해도 순위는 합칠 수 있다</text>
+  <rect x="14.0" y="180.0" width="110.0" height="54.0" rx="10" class="panel"/>
+  <text x="69.0" y="202.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">사용자 질의</text>
+  <text x="69.0" y="218.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">한국어 + 필터</text>
+  <rect x="150.0" y="146.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="225.0" y="168.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">벡터 후보 Top 50</text>
+  <text x="225.0" y="184.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">&lt;=&gt; · ef_search=40</text>
+  <rect x="150.0" y="214.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="225.0" y="236.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">키워드 후보 Top 50</text>
+  <text x="225.0" y="252.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">websearch_to_tsquery</text>
+  <rect x="330.0" y="160.0" width="118.0" height="94.0" rx="10" class="panel"/>
+  <text x="389.0" y="197.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">RRF</text>
+  <text x="389.0" y="211.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">k=60</text>
+  <text x="389.0" y="225.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">순위 합산</text>
+  <rect x="480.0" y="160.0" width="118.0" height="94.0" rx="10" class="panel"/>
+  <text x="539.0" y="197.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">RLS</text>
+  <text x="539.0" y="211.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">tenant_id</text>
+  <text x="539.0" y="225.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">iterative_scan</text>
+  <rect x="630.0" y="160.0" width="96.0" height="94.0" rx="10" class="panel"/>
+  <text x="678.0" y="202.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">Top 10</text>
+  <text x="678.0" y="218.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">LLM 컨텍스트</text>
+  <path d="M 124.0 207.0 L 136.0 207.0 L 136.0 173.0 L 148.0 173.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 124.0 207.0 L 136.0 207.0 L 136.0 241.0 L 148.0 241.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 300.0 173.0 L 314.0 173.0 L 314.0 190.0 L 328.0 190.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 300.0 241.0 L 314.0 241.0 L 314.0 224.0 L 328.0 224.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 448.0 207.0 L 478.0 207.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <path d="M 598.0 207.0 L 628.0 207.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <circle cx="14.0" cy="296.0" r="3" class="dot-lk"/>
+  <text x="23.0" y="300.0" class="tm" font-size="12" text-anchor="start" font-weight="600">③ 운영 — 사고는 검색 품질이 아니라 적재 누락에서 난다</text>
+  <rect x="14.0" y="314.0" width="170.0" height="58.0" rx="10" class="panel"/>
+  <text x="99.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">doc_events (outbox)</text>
+  <text x="99.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">원본 트랜잭션 안에서 기록</text>
+  <text x="99.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">워커가 읽어 임베딩</text>
+  <rect x="204.0" y="314.0" width="120.0" height="58.0" rx="10" class="panel"/>
+  <text x="264.0" y="338.0" class="tx" font-size="13" text-anchor="middle" font-weight="600">임베딩 워커</text>
+  <text x="264.0" y="354.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">해시 같으면 skip</text>
+  <rect x="344.0" y="314.0" width="190.0" height="58.0" rx="10" class="panel"/>
+  <text x="439.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">야간 정합성 점검 3종</text>
+  <text x="439.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">고아 청크 · 삭제 문서 청크</text>
+  <text x="439.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">embedding IS NULL</text>
+  <rect x="558.0" y="314.0" width="168.0" height="58.0" rx="10" class="panel"/>
+  <text x="642.0" y="333.5" class="tx" font-size="13" text-anchor="middle" font-weight="600">삭제는 소프트 → 배치</text>
+  <text x="642.0" y="347.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">7일 뒤 DELETE</text>
+  <text x="642.0" y="361.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">파티션이면 DROP</text>
+  <path d="M 184.0 343.0 L 202.0 343.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#fig-rag-arrow)"/>
+  <rect x="14.0" y="392.0" width="712.0" height="33.0" rx="8" class="panel-warn"/>
+  <text x="25.0" y="408.0" class="ts" font-size="11.5" text-anchor="start">필터를 WHERE에 그대로 붙이면 후보 50건이 내 테넌트 0건이 된다.</text>
+  <text x="25.0" y="423.0" class="ts" font-size="11.5" text-anchor="start">→ SET LOCAL hnsw.iterative_scan = relaxed_order (또는 테넌트 파티션)</text>
+</svg></div><figcaption>그림 1. 이 글의 지도 — 적재·질의·운영, 세 경로에서 실제로 사고가 나는 지점.</figcaption></figure>
 <h2 id="1-왜-전용-벡터db를-쓰지-않았나">1. 왜 전용 벡터DB를 쓰지 않았나</h2>
 <p>RAG를 처음 붙이면 제일 먼저 고민하는 게 "벡터 전용 DB를 하나 더 띄울까"다. 결론부터 말하면 이번에는 <strong>기존 PostgreSQL에 pgvector로 붙였다.</strong> 이유는 벡터 검색 성능이 아니라 요구사항 세 가지였다.</p>
 <ol>

@@ -14,6 +14,8 @@ source: 2026-12-11_pgvector-rag-게시본.md
 
 ---
 
+{{diagram:assets/diagrams/02-pgvector-pipeline.svg|그림 1. 이 글의 지도 — 적재·질의·운영, 세 경로에서 실제로 사고가 나는 지점.}}
+
 ## 1. 왜 전용 벡터DB를 쓰지 않았나
 
 RAG를 처음 붙이면 제일 먼저 고민하는 게 "벡터 전용 DB를 하나 더 띄울까"다. 결론부터 말하면 이번에는 **기존 PostgreSQL에 pgvector로 붙였다.** 이유는 벡터 검색 성능이 아니라 요구사항 세 가지였다.

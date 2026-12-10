@@ -374,6 +374,8 @@ def markdown_to_html(text: str):
     # 표를 감싸 가로 스크롤
     body = re.sub(r"<table>", '<div class="table-wrap"><table>', body)
     body = body.replace("</table>", "</table></div>")
+    # {{diagram:...}} 자리에 인라인 SVG 를 넣는다
+    body = expand_diagrams(body)
     return body, toc
 
 
@@ -546,6 +548,7 @@ def import_inbox(posts):
 # ---------------------------------------------------------------------------
 
 NAV = [
+    ("/portfolio/", "포트폴리오"),
     ("/", "글"),
     ("/tags/", "태그"),
     ("/feed.xml", "RSS"),
@@ -676,6 +679,7 @@ def render_index(posts):
     <h1>데이터베이스와 AI 시스템을<br>운영하며 남긴 기록</h1>
     <p class="lede">Oracle·PostgreSQL·MySQL 튜닝과 장애 대응, 벡터 검색과 Text-to-SQL까지.
     직접 재현하고 숫자로 확인한 것만 적습니다.</p>
+    <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 3종</a></p>
     <div class="hero-meta">
       <span>최근 업데이트 {human_date(latest)}</span>
       <span class="dot"></span>
@@ -826,6 +830,290 @@ def render_404():
     return page(f"404 — {SITE_TITLE}", "페이지를 찾을 수 없습니다", SITE_URL + "/404.html", content)
 
 
+# ---------------------------------------------------------------------------
+# 인라인 SVG 다이어그램
+# ---------------------------------------------------------------------------
+
+DIAGRAM_RE = re.compile(r"(?:<p>\s*)?\{\{diagram:([^|}]+?)(?:\|([^}]*))?\}\}\s*(?:</p>)?")
+
+
+def inline_svg(rel: str) -> str:
+    """assets/ 아래 SVG 파일을 페이지 안에 그대로 넣는다.
+
+    인라인이라 라이트/다크 테마의 CSS 변수를 그대로 받고, 글자도 선명하다.
+    파일이 없으면 조용히 빈 칸을 두지 않고 빌드를 세운다.
+    """
+    path = ROOT / rel
+    if not path.is_file():
+        raise FileNotFoundError(f"다이어그램 파일이 없습니다: {rel}")
+    svg = path.read_text(encoding="utf-8").strip()
+    if svg.startswith("<?xml"):
+        svg = svg[svg.index("?>") + 2:].strip()
+    return svg
+
+
+def expand_diagrams(html_text: str) -> str:
+    def rep(m):
+        src, caption = m.group(1).strip(), (m.group(2) or "").strip()
+        cap = f"<figcaption>{esc(caption)}</figcaption>" if caption else ""
+        return (
+            '<figure class="diagram">'
+            f'<div class="diagram-scroll">{inline_svg(src)}</div>{cap}'
+            "</figure>"
+        )
+
+    return DIAGRAM_RE.sub(rep, html_text)
+
+
+def series_key(p):
+    m = re.search(r"(\d{2})", p.get("series") or "")
+    return (0, int(m.group(1))) if m else (1, 0)
+
+
+PF_PROJECTS = [
+    {
+        "id": "db-doctor",
+        "name": "db-doctor",
+        "kicker": "진단 CLI",
+        "lead": "운영 DB 30초 헬스체크",
+        "body": (
+            "장애 첫 5분에 실제로 던지는 질문 여섯 개를 (SQL 묶음, 판정 함수) 쌍으로 만들었습니다. "
+            "모든 문장은 읽기 전용 세션과 statement_timeout 안에서만 돌고, 연결 없이 "
+            "<code>--export-sql</code>로 같은 12문장을 뽑아 쓸 수 있습니다. "
+            "출력은 터미널·Markdown·JSON 세 가지라 장애 채널과 CI 가 같은 결과를 봅니다."
+        ),
+        "svg": "assets/diagrams/pj-db-doctor.svg",
+        "facts": [("6", "검사"), ("12", "SQL 문장"), ("141", "테스트"), ("0", "런타임 의존성")],
+        "tags": ["Python", "PostgreSQL 13+", "MySQL 8.0", "CLI"],
+        "repo": "https://github.com/jjm14ggd-max/db-doctor",
+        "post": "06",
+    },
+    {
+        "id": "ha-failover-lab",
+        "name": "ha-failover-lab",
+        "kicker": "실측 하네스",
+        "lead": "Failover RTO 를 내 환경에서 다시 잰다",
+        "body": (
+            "PostgreSQL 16.2 스트리밍 복제를 띄우고, 부하가 흐르는 중에 primary 를 죽이고, "
+            "standby 를 promote 해서 앱이 다시 커밋을 받기까지를 23회 쟀습니다. "
+            "유실은 '커밋 성공 응답을 받은 행' 기준으로 세고, RTO 는 검지·promote·재연결로 쪼개서 봅니다. "
+            "결과 원자료와 RDS Multi-AZ Terraform 이 함께 있습니다."
+        ),
+        "svg": "assets/diagrams/pj-ha-failover.svg",
+        "facts": [("23회", "5 시나리오"), ("150~245ms", "RTO p50"), ("0.077%", "async 유실"), ("0건", "sync 유실")],
+        "tags": ["PostgreSQL 16.2", "Streaming Replication", "Terraform", "RDS Multi-AZ"],
+        "repo": "https://github.com/jjm14ggd-max/ha-failover-lab",
+        "post": "08",
+    },
+    {
+        "id": "k8s-db-monitoring-lab",
+        "name": "k8s-db-monitoring-lab",
+        "kicker": "K8s · 모니터링",
+        "lead": "쿠버네티스에서 DB 를 운영한다는 것",
+        "body": (
+            "CloudNativePG 3노드 HA 클러스터를 매니페스트 하나로 선언하고, DBA 가 실제로 조치해야 하는 "
+            "10개 지점에 PromQL 알람·런북·Grafana 대시보드(27패널)를 붙였습니다. "
+            "매니페스트와 알람이 같은 메트릭 이름을 쓰는지 validate.py 가 CI 에서 검사합니다."
+        ),
+        "svg": "assets/diagrams/pj-k8s-cnpg.svg",
+        "facts": [("3노드", "HA 클러스터"), ("10종", "알람 + 런북"), ("27개", "대시보드 패널"), ("CI", "계약 검증")],
+        "tags": ["Kubernetes", "CloudNativePG", "Prometheus", "Grafana"],
+        "repo": "https://github.com/jjm14ggd-max/k8s-db-monitoring-lab",
+        "post": "12",
+    },
+]
+
+PF_STACK = [
+    ("Oracle", [
+        "AWR 대기 이벤트 Top 5 분해와 병목 추적",
+        "바인드 피킹·히스토그램·SPM 으로 계획 고정",
+        "ORA-01555 — 언두·리텐션·배치 트랜잭션 설계",
+        "SCT · DMS CDC 로 무중단 이관 설계",
+    ]),
+    ("PostgreSQL", [
+        "VACUUM·autovacuum, bloat 추정과 회수 판단",
+        "pgvector HNSW/IVFFlat 선택과 RRF 하이브리드 검색",
+        "스트리밍 복제와 failover RTO·유실 측정",
+        "pg_stat_statements · HypoPG 로 계획 검증",
+    ]),
+    ("MySQL · InnoDB", [
+        "Gap Lock·Next-Key Lock 과 데드락 로그 4단 해부",
+        "Online DDL 알고리즘 선택과 MDL 대기열",
+        "PK 워터마크 청크 삭제 · purge/HLL 관측",
+        "파티션 DROP 으로 삭제 비용 없애기",
+    ]),
+    ("AWS", [
+        "RDS · Aurora Blue/Green 과 Parameter Group 함정",
+        "Replica Lag, RDS Proxy pinning, failover 패턴",
+        "DMS CDC + 정합성 검증(체크섬·카운트)",
+        "Terraform 으로 Multi-AZ · Read Replica 재현",
+    ]),
+    ("Kubernetes", [
+        "CloudNativePG 3노드 HA, anti-affinity · PVC",
+        "Prometheus 알람 10종 + 런북 annotation",
+        "Grafana DBA 대시보드와 SLO 지표",
+        "매니페스트·알람 계약을 CI 로 검증",
+    ]),
+    ("AI × DB 운영", [
+        "Claude Code 에 운영 SQL 리뷰를 맡기는 5단 가드레일",
+        "계획(EXPLAIN JSON) 기반 판정, 금지 구문 코드 차단",
+        "Text-to-SQL 읽기 전용 롤 · 세션 · RLS 3겹",
+        "하루 1회 정합성 점검 파이프라인",
+    ]),
+]
+
+PF_RESULTS = [
+    ("관리자 목록 쿼리", "50.1ms → 0.129ms", "약 390배", "70만 건 편향 데이터 랩, EXPLAIN ANALYZE BUFFERS"),
+    ("Failover RTO", "p50 150~245ms", "142.1~561.8ms", "PG 16.2 스트리밍 복제, 5 시나리오 × 23회"),
+    ("Failover 유실", "async 0.077%", "sync 0건", "커밋 ack 를 받은 행 집합의 차집합"),
+    ("인덱스의 쓰기 비용", "29ms → 138ms", "4.7배 느려짐", "주문 2만 건 적재, 인덱스 0 → 4개"),
+    ("Oracle 배치 지연", "41분 → 11분", "통계 복원 + SPM", "바인드 피킹으로 뒤집힌 계획 되돌리기"),
+    ("진단 자동화", "12문장 · 6검사", "141 테스트", "장애를 실제로 만들어 통합 테스트 12건"),
+]
+
+
+def render_portfolio(posts):
+    metrics = "".join(
+        f'<li><b>{esc(v)}</b><span>{esc(k)}</span></li>'
+        for v, k in [
+            ("390×", "쿼리 실행 시간 개선 (50.1→0.129ms)"),
+            ("150~245ms", "Failover RTO p50 (23회 실측)"),
+            ("141", "자동화 테스트 (db-doctor)"),
+            (f"{len(posts)}편", "재현·측정 연구노트"),
+        ]
+    )
+
+    projects = []
+    for i, pj in enumerate(PF_PROJECTS, 1):
+        facts = "".join(f"<li><b>{esc(v)}</b>{esc(k)}</li>" for v, k in pj["facts"])
+        tags = "".join(f'<span class="pf-tag">{esc(t)}</span>' for t in pj["tags"])
+        projects.append(
+            f"""<article class="pf-project" id="{pj['id']}">
+  <header>
+    <span class="pf-badge">{i:02d}</span>
+    <h3>{esc(pj['name'])}</h3>
+    <span class="pf-kicker">{esc(pj['kicker'])}</span>
+    <a class="pf-repo" href="{attr(pj['repo'])}" rel="noopener">GitHub ↗</a>
+  </header>
+  <p class="pf-lead">{esc(pj['lead'])}</p>
+  <p>{pj['body']}</p>
+  <figure class="diagram pf-diagram"><div class="diagram-scroll">{inline_svg(pj['svg'])}</div></figure>
+  <ul class="pf-facts">{facts}</ul>
+  <div class="pf-tags">{tags}</div>
+</article>"""
+        )
+
+    stack = "".join(
+        f'<div class="pf-card"><h3>{esc(name)}</h3><ul>'
+        + "".join(f"<li>{esc(item)}</li>" for item in items)
+        + "</ul></div>"
+        for name, items in PF_STACK
+    )
+
+    rows = "".join(
+        f"<tr><td>{esc(a)}</td><td class=\"pf-num-cell\">{esc(b)}</td>"
+        f"<td>{esc(c)}</td><td class=\"pf-how\">{esc(d)}</td></tr>"
+        for a, b, c, d in PF_RESULTS
+    )
+
+    ordered = sorted(posts, key=series_key)
+    notes = []
+    project_no = 0
+    for p in ordered:
+        m = re.search(r"(\d{2})", p.get("series") or "")
+        if m:
+            num = m.group(1)
+        else:
+            project_no += 1
+            num = f"P{project_no}"
+        notes.append(
+            f'<li><span class="pf-num">{num}</span>'
+            f'<a href="/posts/{url_path(p["slug"])}/">{esc(p["title"])}</a>'
+            f'<span class="pf-note-tag">{esc(p["tags"][0] if p["tags"] else "")}</span></li>'
+        )
+
+    jsonld = json.dumps(
+        {
+            "@context": "https://schema.org",
+            "@type": "ProfilePage",
+            "mainEntity": {
+                "@type": "Person",
+                "name": "미니데이터",
+                "alternateName": "minidata",
+                "jobTitle": "Database Engineer",
+                "description": "Oracle·PostgreSQL·MySQL 운영과 장애 대응, 벡터 검색과 Text-to-SQL 가드레일을 재현·측정으로 정리하는 DBA.",
+                "url": "https://github.com/jjm14ggd-max",
+                "knowsAbout": [
+                    "Oracle", "PostgreSQL", "MySQL", "InnoDB", "AWS RDS", "Aurora",
+                    "Kubernetes", "CloudNativePG", "pgvector", "Text-to-SQL", "Database Reliability",
+                ],
+            },
+        },
+        ensure_ascii=False,
+    )
+
+    content = f"""
+<section class="pf-hero">
+  <div class="wrap">
+    <p class="eyebrow">PORTFOLIO · DATABASE RELIABILITY</p>
+    <h1>장애를 재현하고,<br>숫자로 증명합니다</h1>
+    <p class="lede">
+      Oracle·PostgreSQL·MySQL 을 운영하며 겪은 문제를 그대로 두지 않고, 다시 만들어 재고 기록합니다.
+      문서에 적힌 RTO 대신 내 환경의 RTO 를 재고, AI 가 제안한 인덱스를 계획과 실측으로 검증합니다.
+      아래 세 프로젝트는 코드·원자료·재현 절차가 모두 공개 저장소에 있습니다.
+    </p>
+    <ul class="pf-metrics">{metrics}</ul>
+    <p class="pf-hero-links">
+      <a class="btn" href="https://github.com/jjm14ggd-max" rel="noopener">GitHub 저장소</a>
+      <a class="pf-link" href="#notes">연구노트 {len(posts)}편 보기 →</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap pf-section" id="projects">
+  <h2>오픈소스·인프라 프로젝트</h2>
+  <p class="pf-sub">셋 다 “설치해 봤다”에서 끝내지 않고, 측정값과 런북을 남기는 것을 목표로 했습니다.</p>
+  {''.join(projects)}
+</section>
+
+<section class="wrap pf-section" id="stack">
+  <h2>다루는 스택</h2>
+  <p class="pf-sub">도구 이름보다, 그 도구에서 무엇을 보고 무엇을 판단하는지를 적었습니다.</p>
+  <div class="pf-stack">{stack}</div>
+</section>
+
+<section class="wrap pf-section" id="results">
+  <h2>검증된 성과</h2>
+  <p class="pf-sub">모두 이 블로그의 연구노트에 실험 조건과 원자료가 함께 있는 숫자입니다.</p>
+  <div class="table-wrap pf-table">
+    <table>
+      <thead><tr><th>검증한 것</th><th>실측</th><th>비교 · 범위</th><th>어떻게 쟀나</th></tr></thead>
+      <tbody>{rows}</tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap pf-section" id="notes">
+  <h2>연구노트 · {len(ordered)}편</h2>
+  <p class="pf-sub">가설 → 실험 → 실측 → 체크리스트 순서로 쓴 기록입니다. 숫자가 없는 글은 올리지 않았습니다.
+  번호는 글에 적힌 연구노트 번호이고, P 는 프로젝트 글입니다.</p>
+  <ol class="pf-notes">{''.join(notes)}</ol>
+</section>
+
+<section class="wrap pf-section pf-cta">
+  <h2>코드와 원자료</h2>
+  <p class="pf-sub">글에 쓴 실험 조건과 원자료, 랩 스크립트를 저장소에 함께 두었습니다.
+  질문이나 피드백은 GitHub 이슈로 주시면 됩니다.</p>
+  <p><a class="btn" href="https://github.com/jjm14ggd-max" rel="noopener">github.com/jjm14ggd-max</a></p>
+</section>
+<script type="application/ld+json">{jsonld}</script>"""
+    desc = (
+        "Oracle·PostgreSQL·MySQL 운영과 장애 대응을 재현·측정으로 정리한 DBA 포트폴리오. "
+        "db-doctor, ha-failover-lab, k8s-db-monitoring-lab 과 실측 성과."
+    )
+    return page("포트폴리오 — 미니데이터", desc, f"{SITE_URL}/portfolio/", content)
+
+
 def render_feed(posts):
     items = []
     for p in posts:
@@ -858,7 +1146,11 @@ def render_feed(posts):
 
 
 def render_sitemap(posts):
-    urls = [(SITE_URL + "/", dt.date.today()), (SITE_URL + "/tags/", dt.date.today())]
+    urls = [
+        (SITE_URL + "/", dt.date.today()),
+        (SITE_URL + "/portfolio/", dt.date.today()),
+        (SITE_URL + "/tags/", dt.date.today()),
+    ]
     for p in posts:
         urls.append((f"{SITE_URL}/posts/{quote(p['slug'])}/", p["date"]))
         for t in p["tags"]:
@@ -922,6 +1214,8 @@ def main():
         out.write_text(render_tag_page(t, ps), encoding="utf-8")
 
     (ROOT / "index.html").write_text(render_index(posts), encoding="utf-8")
+    (ROOT / "portfolio").mkdir(exist_ok=True)
+    (ROOT / "portfolio" / "index.html").write_text(render_portfolio(posts), encoding="utf-8")
     (ROOT / "tags").mkdir(exist_ok=True)
     (ROOT / "tags" / "index.html").write_text(render_tag_index(posts), encoding="utf-8")
     (ROOT / "404.html").write_text(render_404(), encoding="utf-8")

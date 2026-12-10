@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>포트폴리오 — 미니데이터</title>
+<meta name="description" content="Oracle·PostgreSQL·MySQL 운영과 장애 대응을 재현·측정으로 정리한 DBA 포트폴리오. db-doctor, ha-failover-lab, k8s-db-monitoring-lab 과 실측 성과.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="포트폴리오 — 미니데이터">
+<meta property="og:description" content="Oracle·PostgreSQL·MySQL 운영과 장애 대응을 재현·측정으로 정리한 DBA 포트폴리오. db-doctor, ha-failover-lab, k8s-db-monitoring-lab 과 실측 성과.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/portfolio/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=70296519">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<section class="pf-hero">
+  <div class="wrap">
+    <p class="eyebrow">PORTFOLIO · DATABASE RELIABILITY</p>
+    <h1>장애를 재현하고,<br>숫자로 증명합니다</h1>
+    <p class="lede">
+      Oracle·PostgreSQL·MySQL 을 운영하며 겪은 문제를 그대로 두지 않고, 다시 만들어 재고 기록합니다.
+      문서에 적힌 RTO 대신 내 환경의 RTO 를 재고, AI 가 제안한 인덱스를 계획과 실측으로 검증합니다.
+      아래 세 프로젝트는 코드·원자료·재현 절차가 모두 공개 저장소에 있습니다.
+    </p>
+    <ul class="pf-metrics"><li><b>390×</b><span>쿼리 실행 시간 개선 (50.1→0.129ms)</span></li><li><b>150~245ms</b><span>Failover RTO p50 (23회 실측)</span></li><li><b>141</b><span>자동화 테스트 (db-doctor)</span></li><li><b>12편</b><span>재현·측정 연구노트</span></li></ul>
+    <p class="pf-hero-links">
+      <a class="btn" href="https://github.com/jjm14ggd-max" rel="noopener">GitHub 저장소</a>
+      <a class="pf-link" href="#notes">연구노트 12편 보기 →</a>
+    </p>
+  </div>
+</section>
+
+<section class="wrap pf-section" id="projects">
+  <h2>오픈소스·인프라 프로젝트</h2>
+  <p class="pf-sub">셋 다 “설치해 봤다”에서 끝내지 않고, 측정값과 런북을 남기는 것을 목표로 했습니다.</p>
+  <article class="pf-project" id="db-doctor">
+  <header>
+    <span class="pf-badge">01</span>
+    <h3>db-doctor</h3>
+    <span class="pf-kicker">진단 CLI</span>
+    <a class="pf-repo" href="https://github.com/jjm14ggd-max/db-doctor" rel="noopener">GitHub ↗</a>
+  </header>
+  <p class="pf-lead">운영 DB 30초 헬스체크</p>
+  <p>장애 첫 5분에 실제로 던지는 질문 여섯 개를 (SQL 묶음, 판정 함수) 쌍으로 만들었습니다. 모든 문장은 읽기 전용 세션과 statement_timeout 안에서만 돌고, 연결 없이 <code>--export-sql</code>로 같은 12문장을 뽑아 쓸 수 있습니다. 출력은 터미널·Markdown·JSON 세 가지라 장애 채널과 CI 가 같은 결과를 봅니다.</p>
+  <figure class="diagram pf-diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 128" id="pj-dbdoctor" role="img" aria-labelledby="pj-dbdoctor-t pj-dbdoctor-d">
+<title id="pj-dbdoctor-t">db-doctor 구조</title>
+<desc id="pj-dbdoctor-d">진단 CLI 가 검사 6종의 SQL 을 읽기 전용 세션에서 실행하고 3가지 형식으로 내보낸다.</desc>
+<style>
+  #pj-dbdoctor{--d-ink:#16202b}
+  #pj-dbdoctor text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #pj-dbdoctor .tx{fill:var(--text,#16202b)}
+  #pj-dbdoctor .ts{fill:var(--text-soft,#4a5768)}
+  #pj-dbdoctor .tm{fill:var(--muted,#7b8898)}
+  #pj-dbdoctor .lk{fill:var(--accent,#0d8b7c)}
+  #pj-dbdoctor .warn{fill:var(--warn,#b45309)}
+  #pj-dbdoctor .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-dbdoctor .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-dbdoctor .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #pj-dbdoctor .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #pj-dbdoctor .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #pj-dbdoctor .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-dbdoctor .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #pj-dbdoctor .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-dbdoctor .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #pj-dbdoctor .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #pj-dbdoctor .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #pj-dbdoctor .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #pj-dbdoctor .dot-accent{fill:var(--accent,#0d8b7c)}
+  #pj-dbdoctor .dot-ink{fill:var(--text-soft,#4a5768)}
+  #pj-dbdoctor .dot-muted{fill:var(--muted,#7b8898)}
+  #pj-dbdoctor .num{fill:var(--bg,#ffffff)}
+  #pj-dbdoctor .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #pj-dbdoctor .bar-after{fill:var(--accent,#0d8b7c)}
+  #pj-dbdoctor .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #pj-dbdoctor .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #pj-dbdoctor .h-acc{fill:var(--accent,#0d8b7c)}
+  #pj-dbdoctor .h-ink{fill:var(--text-soft,#4a5768)}
+  #pj-dbdoctor .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="pj-dbdoctor-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="pj-dbdoctor-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="pj-dbdoctor-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="10.0" y="34.0" width="118.0" height="60.0" rx="10" class="panel"/>
+  <text x="69.0" y="59.0" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">cli</text>
+  <text x="69.0" y="75.0" class="ts" font-size="10.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">exit 0 / 2 / 3</text>
+  <rect x="146.0" y="34.0" width="140.0" height="60.0" rx="10" class="panel"/>
+  <text x="216.0" y="59.0" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">engine</text>
+  <text x="216.0" y="75.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">checks 실행 · 점수</text>
+  <rect x="304.0" y="24.0" width="190.0" height="80.0" rx="10" class="panel"/>
+  <text x="399.0" y="54.5" class="tx" font-size="12" text-anchor="middle" font-weight="600">checks × 6</text>
+  <text x="399.0" y="68.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">locks · tx · indexes</text>
+  <text x="399.0" y="82.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">bloat · cache · seqscan</text>
+  <rect x="512.0" y="34.0" width="108.0" height="60.0" rx="10" class="panel"/>
+  <text x="566.0" y="59.0" class="tx" font-size="12" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">sql/</text>
+  <text x="566.0" y="75.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PG · MySQL</text>
+  <rect x="638.0" y="34.0" width="92.0" height="60.0" rx="10" class="panel-accent"/>
+  <text x="684.0" y="59.0" class="tx" font-size="12" text-anchor="middle" font-weight="600">DB</text>
+  <text x="684.0" y="75.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">read-only</text>
+  <path d="M 128.0 64.0 L 144.0 64.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-dbdoctor-arrow)"/>
+  <path d="M 286.0 64.0 L 302.0 64.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-dbdoctor-arrow)"/>
+  <path d="M 494.0 64.0 L 510.0 64.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-dbdoctor-arrow)"/>
+  <path d="M 620.0 64.0 L 636.0 64.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-dbdoctor-arrow)"/>
+  <text x="370.0" y="120.0" class="tm" font-size="10.5" text-anchor="middle">12문장 · 141 tests · 무의존성</text>
+</svg></div></figure>
+  <ul class="pf-facts"><li><b>6</b>검사</li><li><b>12</b>SQL 문장</li><li><b>141</b>테스트</li><li><b>0</b>런타임 의존성</li></ul>
+  <div class="pf-tags"><span class="pf-tag">Python</span><span class="pf-tag">PostgreSQL 13+</span><span class="pf-tag">MySQL 8.0</span><span class="pf-tag">CLI</span></div>
+</article><article class="pf-project" id="ha-failover-lab">
+  <header>
+    <span class="pf-badge">02</span>
+    <h3>ha-failover-lab</h3>
+    <span class="pf-kicker">실측 하네스</span>
+    <a class="pf-repo" href="https://github.com/jjm14ggd-max/ha-failover-lab" rel="noopener">GitHub ↗</a>
+  </header>
+  <p class="pf-lead">Failover RTO 를 내 환경에서 다시 잰다</p>
+  <p>PostgreSQL 16.2 스트리밍 복제를 띄우고, 부하가 흐르는 중에 primary 를 죽이고, standby 를 promote 해서 앱이 다시 커밋을 받기까지를 23회 쟀습니다. 유실은 '커밋 성공 응답을 받은 행' 기준으로 세고, RTO 는 검지·promote·재연결로 쪼개서 봅니다. 결과 원자료와 RDS Multi-AZ Terraform 이 함께 있습니다.</p>
+  <figure class="diagram pf-diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 132" id="pj-ha" role="img" aria-labelledby="pj-ha-t pj-ha-d">
+<title id="pj-ha-t">ha-failover-lab 구조</title>
+<desc id="pj-ha-d">2노드 스트리밍 복제에서 크래시 후 promote 까지의 RTO 를 재는 하네스.</desc>
+<style>
+  #pj-ha{--d-ink:#16202b}
+  #pj-ha text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #pj-ha .tx{fill:var(--text,#16202b)}
+  #pj-ha .ts{fill:var(--text-soft,#4a5768)}
+  #pj-ha .tm{fill:var(--muted,#7b8898)}
+  #pj-ha .lk{fill:var(--accent,#0d8b7c)}
+  #pj-ha .warn{fill:var(--warn,#b45309)}
+  #pj-ha .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-ha .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-ha .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #pj-ha .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #pj-ha .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #pj-ha .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-ha .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #pj-ha .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-ha .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #pj-ha .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #pj-ha .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #pj-ha .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #pj-ha .dot-accent{fill:var(--accent,#0d8b7c)}
+  #pj-ha .dot-ink{fill:var(--text-soft,#4a5768)}
+  #pj-ha .dot-muted{fill:var(--muted,#7b8898)}
+  #pj-ha .num{fill:var(--bg,#ffffff)}
+  #pj-ha .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #pj-ha .bar-after{fill:var(--accent,#0d8b7c)}
+  #pj-ha .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #pj-ha .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #pj-ha .h-acc{fill:var(--accent,#0d8b7c)}
+  #pj-ha .h-ink{fill:var(--text-soft,#4a5768)}
+  #pj-ha .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="pj-ha-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="pj-ha-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="pj-ha-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="24.0" y="30.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="99.0" y="52.0" class="tx" font-size="12" text-anchor="middle" font-weight="600">primary :15432</text>
+  <text x="99.0" y="68.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">4 워커 INSERT</text>
+  <rect x="248.0" y="30.0" width="150.0" height="54.0" rx="10" class="panel"/>
+  <text x="323.0" y="52.0" class="tx" font-size="12" text-anchor="middle" font-weight="600">standby :15433</text>
+  <text x="323.0" y="68.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">hot_standby</text>
+  <path d="M 174.0 57.0 L 246.0 57.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-ha-arrow)"/>
+  <text x="210.0" y="48.0" class="lk" font-size="10" text-anchor="middle">WAL</text>
+  <rect x="452.0" y="30.0" width="132.0" height="54.0" rx="10" class="panel"/>
+  <text x="518.0" y="52.0" class="tx" font-size="11.5" text-anchor="middle" font-weight="600" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">pg_ctl promote</text>
+  <text x="518.0" y="68.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">-w · 112~546ms</text>
+  <rect x="610.0" y="30.0" width="120.0" height="54.0" rx="10" class="panel-accent"/>
+  <text x="670.0" y="52.0" class="tx" font-size="12" text-anchor="middle" font-weight="600">앱 재연결</text>
+  <text x="670.0" y="68.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">0.2~43ms</text>
+  <path d="M 398.0 57.0 L 450.0 57.0" fill="none" class="st-warn" stroke-width="1.4" marker-end="url(#pj-ha-arrow)"/>
+  <text x="424.0" y="48.0" class="warn" font-size="10" text-anchor="middle">크래시</text>
+  <path d="M 584.0 57.0 L 608.0 57.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-ha-arrow)"/>
+  <text x="374.0" y="108.0" class="tm" font-size="10.5" text-anchor="middle">RTO = 크래시 → 새 primary 첫 커밋 · 23회 측정 · 유실 커밋까지 집계</text>
+  <text x="374.0" y="124.0" class="tm" font-size="10.5" text-anchor="middle">async 15회 0.077% 유실 / sync 8회 0건</text>
+</svg></div></figure>
+  <ul class="pf-facts"><li><b>23회</b>5 시나리오</li><li><b>150~245ms</b>RTO p50</li><li><b>0.077%</b>async 유실</li><li><b>0건</b>sync 유실</li></ul>
+  <div class="pf-tags"><span class="pf-tag">PostgreSQL 16.2</span><span class="pf-tag">Streaming Replication</span><span class="pf-tag">Terraform</span><span class="pf-tag">RDS Multi-AZ</span></div>
+</article><article class="pf-project" id="k8s-db-monitoring-lab">
+  <header>
+    <span class="pf-badge">03</span>
+    <h3>k8s-db-monitoring-lab</h3>
+    <span class="pf-kicker">K8s · 모니터링</span>
+    <a class="pf-repo" href="https://github.com/jjm14ggd-max/k8s-db-monitoring-lab" rel="noopener">GitHub ↗</a>
+  </header>
+  <p class="pf-lead">쿠버네티스에서 DB 를 운영한다는 것</p>
+  <p>CloudNativePG 3노드 HA 클러스터를 매니페스트 하나로 선언하고, DBA 가 실제로 조치해야 하는 10개 지점에 PromQL 알람·런북·Grafana 대시보드(27패널)를 붙였습니다. 매니페스트와 알람이 같은 메트릭 이름을 쓰는지 validate.py 가 CI 에서 검사합니다.</p>
+  <figure class="diagram pf-diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 150" id="pj-cnpg" role="img" aria-labelledby="pj-cnpg-t pj-cnpg-d">
+<title id="pj-cnpg-t">CloudNativePG 3노드 랩</title>
+<desc id="pj-cnpg-d">선언 1개로 3노드 HA 클러스터를 만들고, 알람 10종과 런북·대시보드를 붙인 구조.</desc>
+<style>
+  #pj-cnpg{--d-ink:#16202b}
+  #pj-cnpg text{font-family:var(--sans,'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif);letter-spacing:-0.01em}
+  #pj-cnpg .tx{fill:var(--text,#16202b)}
+  #pj-cnpg .ts{fill:var(--text-soft,#4a5768)}
+  #pj-cnpg .tm{fill:var(--muted,#7b8898)}
+  #pj-cnpg .lk{fill:var(--accent,#0d8b7c)}
+  #pj-cnpg .warn{fill:var(--warn,#b45309)}
+  #pj-cnpg .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-cnpg .panel-soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-cnpg .panel-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #pj-cnpg .panel-warn{fill:rgba(180,83,9,.08);stroke:var(--warn,#b45309);stroke-width:1.2}
+  #pj-cnpg .panel-dash{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.2;stroke-dasharray:5 5}
+  #pj-cnpg .chip{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-cnpg .chip-accent{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent-line,rgba(13,139,124,.35));stroke-width:1.1}
+  #pj-cnpg .note{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1.1}
+  #pj-cnpg .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.4}
+  #pj-cnpg .st-ink{fill:none;stroke:var(--text-soft,#4a5768);stroke-width:1.4}
+  #pj-cnpg .st-accent{fill:none;stroke:var(--accent,#0d8b7c);stroke-width:1.6}
+  #pj-cnpg .st-warn{fill:none;stroke:var(--warn,#b45309);stroke-width:1.5}
+  #pj-cnpg .dot-accent{fill:var(--accent,#0d8b7c)}
+  #pj-cnpg .dot-ink{fill:var(--text-soft,#4a5768)}
+  #pj-cnpg .dot-muted{fill:var(--muted,#7b8898)}
+  #pj-cnpg .num{fill:var(--bg,#ffffff)}
+  #pj-cnpg .bar-before{fill:var(--muted,#7b8898);opacity:.55}
+  #pj-cnpg .bar-after{fill:var(--accent,#0d8b7c)}
+  #pj-cnpg .bar-warn{fill:var(--warn,#b45309);opacity:.75}
+  #pj-cnpg .grid{stroke:var(--line-soft,#e9eef6);stroke-width:1}
+  #pj-cnpg .h-acc{fill:var(--accent,#0d8b7c)}
+  #pj-cnpg .h-ink{fill:var(--text-soft,#4a5768)}
+  #pj-cnpg .h-warn{fill:var(--warn,#b45309)}
+</style>
+<defs>
+  <marker id="pj-cnpg-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-acc"/></marker>
+  <marker id="pj-cnpg-arrow-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-ink"/></marker>
+  <marker id="pj-cnpg-arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="h-warn"/></marker>
+</defs>
+  <rect x="20.0" y="18.0" width="386.0" height="114.0" rx="12" class="panel-dash"/>
+  <text x="34.0" y="36.0" class="tm" font-size="10.5" text-anchor="start">Kubernetes · namespace: database</text>
+  <rect x="34.0" y="46.0" width="106.0" height="34.0" rx="10" class="panel-accent"/>
+  <text x="87.0" y="58.0" class="tx" font-size="11" text-anchor="middle" font-weight="600">pg-orders-1</text>
+  <text x="87.0" y="74.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">primary</text>
+  <rect x="148.0" y="46.0" width="106.0" height="34.0" rx="10" class="panel"/>
+  <text x="201.0" y="58.0" class="tx" font-size="11" text-anchor="middle" font-weight="600">pg-orders-2</text>
+  <text x="201.0" y="74.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">standby</text>
+  <rect x="262.0" y="46.0" width="106.0" height="34.0" rx="10" class="panel"/>
+  <text x="315.0" y="58.0" class="tx" font-size="11" text-anchor="middle" font-weight="600">pg-orders-3</text>
+  <text x="315.0" y="74.0" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">standby</text>
+  <rect x="34.0" y="90.0" width="334.0" height="30.0" rx="10" class="panel"/>
+  <text x="201.0" y="100.0" class="tx" font-size="10.5" text-anchor="middle" font-weight="600">Service pg-orders-rw → r / ro / rw</text>
+  <text x="201.0" y="116.0" class="ts" font-size="9.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">안티어피니티 · PVC 50Gi</text>
+  <path d="M 410.0 74.0 L 450.0 74.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-cnpg-arrow)"/>
+  <rect x="452.0" y="40.0" width="130.0" height="68.0" rx="10" class="panel"/>
+  <text x="517.0" y="64.5" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">Prometheus</text>
+  <text x="517.0" y="78.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">PromQL 알람 10종</text>
+  <text x="517.0" y="92.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">런북 annotation</text>
+  <rect x="600.0" y="40.0" width="126.0" height="68.0" rx="10" class="panel-accent"/>
+  <text x="663.0" y="64.5" class="tx" font-size="11.5" text-anchor="middle" font-weight="600">Grafana</text>
+  <text x="663.0" y="78.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">패널 27개</text>
+  <text x="663.0" y="92.5" class="ts" font-size="11.5" text-anchor="middle" font-family="var(--mono,'JetBrains Mono',ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'D2Coding',monospace)">DBA 대시보드</text>
+  <path d="M 582.0 74.0 L 598.0 74.0" fill="none" class="st" stroke-width="1.4" marker-end="url(#pj-cnpg-arrow)"/>
+</svg></div></figure>
+  <ul class="pf-facts"><li><b>3노드</b>HA 클러스터</li><li><b>10종</b>알람 + 런북</li><li><b>27개</b>대시보드 패널</li><li><b>CI</b>계약 검증</li></ul>
+  <div class="pf-tags"><span class="pf-tag">Kubernetes</span><span class="pf-tag">CloudNativePG</span><span class="pf-tag">Prometheus</span><span class="pf-tag">Grafana</span></div>
+</article>
+</section>
+
+<section class="wrap pf-section" id="stack">
+  <h2>다루는 스택</h2>
+  <p class="pf-sub">도구 이름보다, 그 도구에서 무엇을 보고 무엇을 판단하는지를 적었습니다.</p>
+  <div class="pf-stack"><div class="pf-card"><h3>Oracle</h3><ul><li>AWR 대기 이벤트 Top 5 분해와 병목 추적</li><li>바인드 피킹·히스토그램·SPM 으로 계획 고정</li><li>ORA-01555 — 언두·리텐션·배치 트랜잭션 설계</li><li>SCT · DMS CDC 로 무중단 이관 설계</li></ul></div><div class="pf-card"><h3>PostgreSQL</h3><ul><li>VACUUM·autovacuum, bloat 추정과 회수 판단</li><li>pgvector HNSW/IVFFlat 선택과 RRF 하이브리드 검색</li><li>스트리밍 복제와 failover RTO·유실 측정</li><li>pg_stat_statements · HypoPG 로 계획 검증</li></ul></div><div class="pf-card"><h3>MySQL · InnoDB</h3><ul><li>Gap Lock·Next-Key Lock 과 데드락 로그 4단 해부</li><li>Online DDL 알고리즘 선택과 MDL 대기열</li><li>PK 워터마크 청크 삭제 · purge/HLL 관측</li><li>파티션 DROP 으로 삭제 비용 없애기</li></ul></div><div class="pf-card"><h3>AWS</h3><ul><li>RDS · Aurora Blue/Green 과 Parameter Group 함정</li><li>Replica Lag, RDS Proxy pinning, failover 패턴</li><li>DMS CDC + 정합성 검증(체크섬·카운트)</li><li>Terraform 으로 Multi-AZ · Read Replica 재현</li></ul></div><div class="pf-card"><h3>Kubernetes</h3><ul><li>CloudNativePG 3노드 HA, anti-affinity · PVC</li><li>Prometheus 알람 10종 + 런북 annotation</li><li>Grafana DBA 대시보드와 SLO 지표</li><li>매니페스트·알람 계약을 CI 로 검증</li></ul></div><div class="pf-card"><h3>AI × DB 운영</h3><ul><li>Claude Code 에 운영 SQL 리뷰를 맡기는 5단 가드레일</li><li>계획(EXPLAIN JSON) 기반 판정, 금지 구문 코드 차단</li><li>Text-to-SQL 읽기 전용 롤 · 세션 · RLS 3겹</li><li>하루 1회 정합성 점검 파이프라인</li></ul></div></div>
+</section>
+
+<section class="wrap pf-section" id="results">
+  <h2>검증된 성과</h2>
+  <p class="pf-sub">모두 이 블로그의 연구노트에 실험 조건과 원자료가 함께 있는 숫자입니다.</p>
+  <div class="table-wrap pf-table">
+    <table>
+      <thead><tr><th>검증한 것</th><th>실측</th><th>비교 · 범위</th><th>어떻게 쟀나</th></tr></thead>
+      <tbody><tr><td>관리자 목록 쿼리</td><td class="pf-num-cell">50.1ms → 0.129ms</td><td>약 390배</td><td class="pf-how">70만 건 편향 데이터 랩, EXPLAIN ANALYZE BUFFERS</td></tr><tr><td>Failover RTO</td><td class="pf-num-cell">p50 150~245ms</td><td>142.1~561.8ms</td><td class="pf-how">PG 16.2 스트리밍 복제, 5 시나리오 × 23회</td></tr><tr><td>Failover 유실</td><td class="pf-num-cell">async 0.077%</td><td>sync 0건</td><td class="pf-how">커밋 ack 를 받은 행 집합의 차집합</td></tr><tr><td>인덱스의 쓰기 비용</td><td class="pf-num-cell">29ms → 138ms</td><td>4.7배 느려짐</td><td class="pf-how">주문 2만 건 적재, 인덱스 0 → 4개</td></tr><tr><td>Oracle 배치 지연</td><td class="pf-num-cell">41분 → 11분</td><td>통계 복원 + SPM</td><td class="pf-how">바인드 피킹으로 뒤집힌 계획 되돌리기</td></tr><tr><td>진단 자동화</td><td class="pf-num-cell">12문장 · 6검사</td><td>141 테스트</td><td class="pf-how">장애를 실제로 만들어 통합 테스트 12건</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap pf-section" id="notes">
+  <h2>연구노트 · 12편</h2>
+  <p class="pf-sub">가설 → 실험 → 실측 → 체크리스트 순서로 쓴 기록입니다. 숫자가 없는 글은 올리지 않았습니다.
+  번호는 글에 적힌 연구노트 번호이고, P 는 프로젝트 글입니다.</p>
+  <ol class="pf-notes"><li><span class="pf-num">01</span><a href="/posts/2026-12-11-oracle-bind-peeking/">새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</a><span class="pf-note-tag">Oracle</span></li><li><span class="pf-num">02</span><a href="/posts/2026-12-11-pgvector-rag/">RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</a><span class="pf-note-tag">PostgreSQL</span></li><li><span class="pf-num">03</span><a href="/posts/2026-12-11-online-ddl-chunk-delete/">수천만 건 테이블 DELETE와 DDL, 서비스 안 멈추고 처리하는 법 (InnoDB Purge · 청크 삭제 · 파티션 DROP)</a><span class="pf-note-tag">MySQL</span></li><li><span class="pf-num">06</span><a href="/posts/2026-12-11-aurora-rds-failure-patterns/">온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</a><span class="pf-note-tag">AWS</span></li><li><span class="pf-num">07</span><a href="/posts/2026-12-11-ai-sql-review-guardrails/">AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙</a><span class="pf-note-tag">AI</span></li><li><span class="pf-num">08</span><a href="/posts/2026-12-11-pg-failover-rto/">60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</a><span class="pf-note-tag">PostgreSQL</span></li><li><span class="pf-num">09</span><a href="/posts/2026-12-11-oracle-to-aws-dms-migration/">Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</a><span class="pf-note-tag">Oracle</span></li><li><span class="pf-num">10</span><a href="/posts/2026-12-11-innodb-gap-lock-deadlock/">MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</a><span class="pf-note-tag">MySQL</span></li><li><span class="pf-num">11</span><a href="/posts/2026-12-11-oracle-awr-ora01555/">Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계</a><span class="pf-note-tag">Oracle</span></li><li><span class="pf-num">12</span><a href="/posts/2026-12-11-k8s-cnpg-monitoring/">쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</a><span class="pf-note-tag">Kubernetes</span></li><li><span class="pf-num">P1</span><a href="/posts/2026-12-11-dummy-db-tuning-lab/">랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</a><span class="pf-note-tag">SQL 튜닝</span></li><li><span class="pf-num">P2</span><a href="/posts/2026-12-11-db-doctor-cli/">운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</a><span class="pf-note-tag">PostgreSQL</span></li></ol>
+</section>
+
+<section class="wrap pf-section pf-cta">
+  <h2>코드와 원자료</h2>
+  <p class="pf-sub">글에 쓴 실험 조건과 원자료, 랩 스크립트를 저장소에 함께 두었습니다.
+  질문이나 피드백은 GitHub 이슈로 주시면 됩니다.</p>
+  <p><a class="btn" href="https://github.com/jjm14ggd-max" rel="noopener">github.com/jjm14ggd-max</a></p>
+</section>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "mainEntity": {"@type": "Person", "name": "미니데이터", "alternateName": "minidata", "jobTitle": "Database Engineer", "description": "Oracle·PostgreSQL·MySQL 운영과 장애 대응, 벡터 검색과 Text-to-SQL 가드레일을 재현·측정으로 정리하는 DBA.", "url": "https://github.com/jjm14ggd-max", "knowsAbout": ["Oracle", "PostgreSQL", "MySQL", "InnoDB", "AWS RDS", "Aurora", "Kubernetes", "CloudNativePG", "pgvector", "Text-to-SQL", "Database Reliability"]}}</script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>
