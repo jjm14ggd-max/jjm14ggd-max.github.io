@@ -492,12 +492,13 @@ def import_inbox(posts):
             if line.startswith("# "):
                 title = line[2:].strip()
                 break
-        if not title:
-            continue
         slug = src.stem
         for suffix in ("-게시본", "-연구노트"):
             slug = slug.replace(suffix, "")
         date = dt.date.fromisoformat(slug[:10]) if re.match(r"\d{4}-\d{2}-\d{2}", slug) else dt.date.today()
+        if not title:
+            # 제목 줄이 없으면 파일명에서 만든다 (글을 조용히 건너뛰지 않도록)
+            title = slug[11:].replace("_", " ").replace("-", " ").strip() or slug
 
         cards = []
         card_dir = INBOX / f"{date.isoformat()}_카드"
