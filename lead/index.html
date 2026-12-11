@@ -32,6 +32,7 @@
   body{
     background:var(--bg); color:var(--text); font-family:var(--sans);
     font-size:16px; line-height:1.65; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
     overflow-x:hidden;
     -webkit-font-smoothing:antialiased;
   }
@@ -70,6 +71,7 @@
 
   /* ── hero ─────────────────────────────────────────────── */
   .hero{padding:26px 0 30px}
+  .hero-wrap{max-width:680px}
   .badge{
     display:inline-flex; align-items:center; gap:8px; margin:0 0 16px;
     font-size:12px; font-weight:800; letter-spacing:.04em; color:#ffe98a;
@@ -184,7 +186,7 @@
     box-shadow:0 14px 28px rgba(0,0,0,.5); transition:transform .2s ease;
     position:relative;
   }
-  .thumb img{display:block; width:100%; border-radius:8px}
+  .thumb img{display:block; width:100%; height:auto; border-radius:8px}
   .thumb.t1{width:47%; transform:rotate(-2.2deg); z-index:2}
   .thumb.t2{width:38%; margin-left:-9%; transform:rotate(2.6deg) translateY(12px)}
   .thumb:active{transform:scale(.985) rotate(0)}
@@ -307,7 +309,9 @@
     border:1px solid var(--line); background:var(--surface); text-decoration:none;
     font-size:13.5px; font-weight:700; color:#e6e9ee;
   }
-  .linkrow a span{color:var(--muted); font-weight:500; font-size:12px; display:block; margin-top:1px}
+  .linkrow .lr{display:flex; flex-direction:column; line-height:1.45; min-width:0}
+  .linkrow .lr b{font-size:13.5px; font-weight:800; letter-spacing:-.02em}
+  .linkrow .lr small{color:var(--muted); font-weight:500; font-size:11.5px; margin-top:2px; overflow-wrap:anywhere}
   .linkrow a i{margin-left:auto; color:var(--muted); font-style:normal}
 
   /* ── footer ───────────────────────────────────────────── */
@@ -357,7 +361,6 @@
     .wrap{padding:0 32px}
     .top-in{height:64px}
     .hero{padding:52px 0 44px}
-    .hero-grid{display:grid; grid-template-columns:1.05fr .95fr; gap:44px; align-items:center}
     .btn{width:auto; min-width:300px; display:inline-flex}
     .micro{text-align:left}
     .choices{grid-template-columns:repeat(3,1fr)}
@@ -391,9 +394,8 @@
   <!-- ── HERO ─────────────────────────────────────────── -->
   <section class="hero" id="top">
     <div class="wrap">
-      <div class="hero-grid">
-        <div>
-          <p class="badge"><i></i>무료 배포 · PDF 2종 · 총 22쪽</p>
+      <div class="hero-wrap">
+        <p class="badge"><i></i>무료 배포 · PDF 2종 · 총 22쪽</p>
           <h1>퇴근 후 1시간,<br><em>0원으로</em> 시작하는<br>부업 루틴</h1>
           <p class="sub">
             AI 프롬프트 10개와 무자본 30일 체크리스트.
@@ -405,13 +407,10 @@
           </a>
           <p class="micro"><b>가입 없음 · 이메일 입력 없음</b> · 누르면 바로 내려받습니다</p>
           <ul class="hero-facts">
-            <li><b>14쪽</b> 프롬프트 10선</li>
-            <li><b>8쪽</b> 무자본 체크리스트</li>
-            <li>A4 · 인쇄 가능</li>
+            <li>프롬프트 <b>14쪽</b></li>
+            <li>체크리스트 <b>8쪽</b></li>
+            <li><b>A4</b> 인쇄용</li>
           </ul>
-        </div>
-        <div class="hero-art" aria-hidden="true" style="display:none">
-        </div>
       </div>
     </div>
   </section>
@@ -573,7 +572,7 @@
             <li>
               <span class="n">03</span>
               <b>월 1회 — 숫자로 결산한다</b>
-              <p><code>프롬프트 09</code> 주간 결산 표와 체크리스트 6쪽 주간 체크로, 안 들어온 캐시백까지 확인합니다.</p>
+              <p><code>프롬프트 09</code>의 주간 결산 표와 체크리스트 6쪽 주간 체크로, 안 들어온 캐시백까지 확인합니다.</p>
             </li>
           </ol>
           <p class="note">
@@ -619,13 +618,11 @@
 
           <div class="linkrow">
             <a href="/">
-              기술 블로그 · DB &amp; AI 운영 기록
-              <span>jjm14ggd-max.github.io</span>
+              <span class="lr"><b>기술 블로그</b><small>DB &amp; AI 운영 기록 · jjm14ggd-max.github.io</small></span>
               <i aria-hidden="true">→</i>
             </a>
             <a href="https://github.com/jjm14ggd-max" target="_blank" rel="noopener">
-              GitHub · 만든 것들
-              <span>github.com/jjm14ggd-max</span>
+              <span class="lr"><b>GitHub</b><small>만든 것들 · github.com/jjm14ggd-max</small></span>
               <i aria-hidden="true">→</i>
             </a>
           </div>
