@@ -105,7 +105,7 @@ def render_summary(posts, page, url_path, projects):
   </section>
 
   <section class="sm-block">
-    <h2>프로젝트 6종 — 코드·원자료 공개</h2>
+    <h2>프로젝트 {len(projects)}종 — 코드·원자료 공개</h2>
     <div class="sm-table-wrap">
       <table class="sm-table">
         <thead><tr><th>저장소</th><th>무엇을</th><th>측정값</th><th>글</th></tr></thead>
@@ -136,7 +136,7 @@ def render_summary(posts, page, url_path, projects):
 
     desc = (
         "채용담당자용 1장 요약 — Oracle·PostgreSQL·MySQL 운영 DBA 미니데이터. 핵심 수치 6개, "
-        "프로젝트 6종, 다루는 스택과 일하는 방식."
+        f"프로젝트 {len(projects)}종, 다루는 스택과 일하는 방식."
     )
     return page("1장 요약 — 미니데이터", desc, "https://jjm14ggd-max.github.io/portfolio/summary/", content)
 
@@ -160,4 +160,6 @@ def _post_slug(posts, project):
         return "2026-12-11-pg-vacuum-xid-bloat"
     if name == "db-stats-anomaly-lab":
         return "2026-12-11-stats-cardinality-gap"
+    if name == "cdc-zero-downtime-lab":
+        return "2026-12-11-zero-downtime-cutover-761ms"
     return None
