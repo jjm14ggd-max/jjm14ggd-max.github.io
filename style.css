@@ -1860,6 +1860,11 @@ html[data-theme="dark"] {
 .rm-cta .rm-hero-links {
   justify-content: center;
 }
+.rm-study {
+  margin: 18px 0 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
 
 /* ── 1장 요약(/portfolio/summary/) ───────────────────────────────── */
 .sm-sheet {

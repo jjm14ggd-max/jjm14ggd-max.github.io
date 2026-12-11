@@ -422,6 +422,7 @@ def render_roadmap(posts, page, url_path):
     <a class="rm-link" href="/portfolio/">프로젝트 {repo_count}종 상세 →</a>
     <a class="rm-link" href="https://github.com/jjm14ggd-max" rel="noopener">github.com/jjm14ggd-max</a>
   </p>
+  <p class="rm-study">이 노선들의 교재가 된 공부 기록 — <a href="/study/">스터디 아카이브 (SQLP · AWS DB · SQL 코딩테스트 30제) →</a></p>
 </section>"""
 
     desc = (

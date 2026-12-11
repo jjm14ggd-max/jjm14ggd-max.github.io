@@ -130,7 +130,8 @@ def render_summary(posts, page, url_path, projects):
   <footer class="sm-foot">
     <p><b>지원 포지션</b> — 서비스 DBA · DBRE · 데이터 플랫폼 (PostgreSQL/Aurora 중심, 2~5년 차)</p>
     <p>이 요약의 모든 수치는 <a href="https://jjm14ggd-max.github.io/portfolio/">/portfolio/</a> 와
-    <a href="https://jjm14ggd-max.github.io/roadmap/">/roadmap/</a> 에서 원문으로 확인할 수 있습니다.</p>
+    <a href="https://jjm14ggd-max.github.io/roadmap/">/roadmap/</a> 에서 원문으로 확인할 수 있습니다.
+    공부 기록(SQLP · AWS DB · SQL 30제)은 <a href="https://jjm14ggd-max.github.io/study/">/study/</a> 에 있습니다.</p>
     <p class="sm-print-hint">인쇄하거나 PDF 로 저장하려면 <button type="button" class="sm-print-btn" onclick="window.print()">PDF 로 저장 / 인쇄</button></p>
   </footer>
 </article>"""
