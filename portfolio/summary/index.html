@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=d0c37990">
+<link rel="stylesheet" href="/style.css?v=66dd64b4">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -59,7 +59,8 @@
       <li><b>결론 전에 직접 재현합니다.</b> 70만 건 편향 데이터로 실행계획 변동을, PG 16.2 에서 failover RTO 를 23회,
       dead tuple·XID wraparound 를 실서버에서 쟀습니다. 이 블로그의 모든 숫자는 실험 조건과 원자료가 함께 있습니다.</li>
       <li><b>AI를 운영에 안전하게 붙입니다.</b> LLM 이 만든 SQL 을 AST·읽기 전용 세션·EXPLAIN 세 겹으로 거르고,
-      읽기 전용 진단 CLI(db-doctor)와 MCP 진단 서버로 장애 첫 5분을 자동화합니다.</li>
+      읽기 전용 진단 CLI(db-doctor)로 장애 첫 5분을 자동화합니다. 같은 진단을 AI 에이전트가 호출하는
+      MCP 서버로 넓히는 작업을 진행 중입니다.</li>
     </ol>
   </section>
 

@@ -2125,3 +2125,14 @@ html[data-theme="dark"] {
     color: inherit;
   }
 }
+
+/* 내비 글자는 줄바꿈하지 않는다 (좁은 화면에서 두 줄이 되면 헤더가 흐트러짐) */
+.nav a {
+  white-space: nowrap;
+}
+@media (max-width: 430px) {
+  .nav a {
+    font-size: 13px;
+    padding: 6px 5px;
+  }
+}

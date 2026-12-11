@@ -157,8 +157,8 @@ LINES = [
             },
             {
                 "t": 0.727,
-                "name": "db-doctor·MCP",
-                "full": "운영 DB 30초 헬스체크 CLI와 MCP 진단 서버",
+                "name": "db-doctor",
+                "full": "운영 DB 30초 헬스체크 CLI (+ MCP 진단 서버 진행 중)",
                 "metric": "검사 6종 · SQL 12문장 · 테스트 141건 · 런타임 의존성 0",
                 "post": "2026-12-11-db-doctor-cli",
                 "repo": "https://github.com/jjm14ggd-max/db-doctor",
@@ -343,6 +343,7 @@ def _station_row(line, st, posts, url_path) -> str:
 
 def render_roadmap(posts, page, url_path):
     by_slug = _post_by_slug(posts)
+    repo_count = len({st["repo"] for l in LINES for st in l["stations"] if st.get("repo")})
     total = sum(len(l["stations"]) for l in LINES)
     ready = 0
     for l in LINES:
@@ -415,10 +416,10 @@ def render_roadmap(posts, page, url_path):
 <section class="wrap rm-section rm-cta">
   <h2 class="rm-h2">이 노선도로 바로 지원하기</h2>
   <p>채용담당자에게 보낼 것은 <a href="/portfolio/summary/">1장 요약</a> 하나면 됩니다.
-  실측 글 {len(posts)}편과 코드 6개 저장소가 그 뒤에 있습니다.</p>
+  실측 글 {len(posts)}편과 코드 {repo_count}개 저장소가 그 뒤에 있습니다.</p>
   <p class="rm-hero-links">
     <a class="btn" href="/portfolio/summary/">1장 요약 보기</a>
-    <a class="rm-link" href="/portfolio/">프로젝트 6종 상세 →</a>
+    <a class="rm-link" href="/portfolio/">프로젝트 {repo_count}종 상세 →</a>
     <a class="rm-link" href="https://github.com/jjm14ggd-max" rel="noopener">github.com/jjm14ggd-max</a>
   </p>
 </section>"""
