@@ -382,8 +382,8 @@ def render_roadmap(posts, page, url_path):
     <h1>내 경력의 노선도</h1>
     <p class="lede">
       세 개 노선이 가운데 환승역에서 만납니다. 역을 누르면 그 역에서 실제로 잰 숫자와
-      재현 절차가 있는 글이 열리고, 역 아래 목록에는 코드가 있는 GitHub 저장소가 붙어 있습니다.
-      지금 <b>역 {total}개 중 {ready}개</b>가 실측 글로 연결돼 있습니다.
+      재현 절차가 있는 글이 열리고, 역 옆에 붙은 <b>GitHub ↗</b> 를 누르면 그 실험의 코드와
+      원자료가 있는 저장소가 열립니다. 지금 <b>역 {total}개 중 {ready}개</b>가 실측 글로 연결돼 있습니다.
     </p>
     <p class="rm-hero-links">
       <a class="btn" href="/portfolio/summary/">1장 요약 (서류 제출용)</a>
@@ -398,8 +398,10 @@ def render_roadmap(posts, page, url_path):
   <div class="rm-map-wrap">{render_map(posts, url_path)}</div>
   <ul class="rm-legend">{legend}</ul>
   <p class="rm-note">
-    <b>읽는 법</b> — 역 하나가 프로젝트·연구노트 한 건입니다. 흐린 점선 역은 실측 글이 아직 없는
-    자리이고, 채워지면 이 페이지가 자동으로 링크를 겁니다. 가운데 환승역을 누르면 포트폴리오 허브로 갑니다.
+    <b>읽는 법</b> — 역 하나가 프로젝트·연구노트 한 건입니다. 역을 누르면 실측 글, 옆의
+    <b>GitHub ↗</b> 는 코드와 원자료, 역 아래 목록은 둘을 한 줄로 정리한 것입니다.
+    흐린 점선 역은 실측 글이 아직 없는 자리이고, 글이 올라오면 이 페이지가 자동으로 링크를 겁니다.
+    가운데 환승역을 누르면 포트폴리오 허브로 갑니다.
   </p>
 </section>
 
