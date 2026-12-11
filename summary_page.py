@@ -31,7 +31,7 @@ STACK = [
     ("PostgreSQL", "VACUUM/XID/bloat · 스트리밍 복제 failover · pgvector · 확장 통계"),
     ("MySQL·InnoDB", "Gap/Next-Key Lock · 데드락 로그 · Online DDL · 청크 삭제"),
     ("AWS·K8s", "RDS/Aurora 운영 패턴 · Terraform 재현 · CloudNativePG 3노드 HA"),
-    ("AI×DB", "LLM SQL 3겹 가드레일 · 하이브리드 검색 · MCP 진단 서버"),
+    ("AI×DB", "LLM SQL 3겹 가드레일 · 하이브리드 검색 · MCP 진단 서버(진행 중)"),
     ("통계×운영", "q-error · 조인 비용 모델 · 임계값/Z/MAD/EWMA/KS 비교"),
 ]
 

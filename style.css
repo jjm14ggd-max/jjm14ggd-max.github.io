@@ -2060,6 +2060,11 @@ html[data-theme="dark"] {
   cursor: pointer;
 }
 
+@media (max-width: 760px) {
+  .sm-sheet {
+    padding: 28px 16px 48px;
+  }
+}
 @media (max-width: 640px) {
   .sm-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
