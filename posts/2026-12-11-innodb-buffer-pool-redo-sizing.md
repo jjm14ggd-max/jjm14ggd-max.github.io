@@ -8,7 +8,6 @@ cards: [assets/2026-12-11-innodb-redo-sizing/01.png, assets/2026-12-11-innodb-re
 source: "2026-12-11_innodb-buffer-pool-redo-사이징.md"
 ---
 
-
 > **연구노트 · MySQL 8.0 InnoDB 메모리와 리두**
 > 환경: MySQL **8.0.43** Community (minimal tarball), vCPU 4 · RAM 4GB 컨테이너, 단일 인스턴스
 > `innodb_page_size=16384`, `innodb_buffer_pool_size=128MiB` (instances 1, chunk 128MiB), `innodb_redo_log_capacity` 설정 100,197,376 → **실효 99,614,720 (95.0MiB)**, `innodb_flush_method=fsync`, `innodb_flush_log_at_trx_commit=1`, `log_bin=ON`(ROW), doublewrite ON
@@ -86,11 +85,12 @@ SELECT @@innodb_buffer_pool_size/1048576 AS pool_mib,
 
 InnoDB가 페이지를 필요로 하는데 풀에 없으면, 다음 순서로 빈 상자를 찾는다.
 
-1. **free list에서 꺼낸다** — 가장 싸다. 아무것도 안 기다린다.
-2. free list가 비었으면 **LRU의 old 꼬리에서 하나를 골라 내보낸다**.
-   - 그 페이지가 **clean**이면 즉시 재사용한다. 기다림이 없다.
-   - 그 페이지가 **dirty**면 디스크에 써야 재사용할 수 있다. 여기서 기다린다 → **`Innodb_buffer_pool_wait_free` 증가**.
-3. flush가 밀려 있으면 **백그라운드 flusher**가 flush list를 미리 줄여 준다(`innodb_io_capacity`, adaptive flushing).
+| 순서 | 하는 일 | 기다리는가 |
+|---|---|---|
+| 1 | **free list에서 꺼낸다** — 가장 싸다 | 안 기다린다 |
+| 2 | free list가 비었으면 **LRU의 old 꼬리에서 하나를 골라 내보낸다**. 그 페이지가 **clean**이면 즉시 재사용 | 안 기다린다 |
+| 3 | 골라낸 페이지가 **dirty**면 디스크에 써야 재사용할 수 있다 | **여기서 기다린다 → `Innodb_buffer_pool_wait_free` 증가** |
+| 4 | flush가 밀려 있으면 **백그라운드 flusher**가 flush list를 미리 줄여 준다 (`innodb_io_capacity`, adaptive flushing) | 대기 시간을 줄여 준다 |
 
 즉 `wait_free`는 "풀이 꽉 찼다"는 신호가 아니라 **"꽉 찬 풀에서 더러운 페이지를 내보내려고 기다렸다"**는 신호다. 이 차이가 진단을 가른다.
 

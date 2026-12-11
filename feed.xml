@@ -11761,13 +11761,37 @@ behind at LSN = 1011760761. Consider increasing innodb_redo_log_capacity.</code>
 </table></div>
 <h3 id="22-페이지-미스가-나면-무슨-일이-일어나는가">2.2 페이지 미스가 나면 무슨 일이 일어나는가</h3>
 <p>InnoDB가 페이지를 필요로 하는데 풀에 없으면, 다음 순서로 빈 상자를 찾는다.</p>
-<ol>
-<li><strong>free list에서 꺼낸다</strong> — 가장 싸다. 아무것도 안 기다린다.</li>
-<li>free list가 비었으면 <strong>LRU의 old 꼬리에서 하나를 골라 내보낸다</strong>.
-   - 그 페이지가 <strong>clean</strong>이면 즉시 재사용한다. 기다림이 없다.
-   - 그 페이지가 <strong>dirty</strong>면 디스크에 써야 재사용할 수 있다. 여기서 기다린다 → <strong><code>Innodb_buffer_pool_wait_free</code> 증가</strong>.</li>
-<li>flush가 밀려 있으면 <strong>백그라운드 flusher</strong>가 flush list를 미리 줄여 준다(<code>innodb_io_capacity</code>, adaptive flushing).</li>
-</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>순서</th>
+<th>하는 일</th>
+<th>기다리는가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>free list에서 꺼낸다</strong> — 가장 싸다</td>
+<td>안 기다린다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>free list가 비었으면 <strong>LRU의 old 꼬리에서 하나를 골라 내보낸다</strong>. 그 페이지가 <strong>clean</strong>이면 즉시 재사용</td>
+<td>안 기다린다</td>
+</tr>
+<tr>
+<td>3</td>
+<td>골라낸 페이지가 <strong>dirty</strong>면 디스크에 써야 재사용할 수 있다</td>
+<td><strong>여기서 기다린다 → <code>Innodb_buffer_pool_wait_free</code> 증가</strong></td>
+</tr>
+<tr>
+<td>4</td>
+<td>flush가 밀려 있으면 <strong>백그라운드 flusher</strong>가 flush list를 미리 줄여 준다 (<code>innodb_io_capacity</code>, adaptive flushing)</td>
+<td>대기 시간을 줄여 준다</td>
+</tr>
+</tbody>
+</table></div>
 <p>즉 <code>wait_free</code>는 "풀이 꽉 찼다"는 신호가 아니라 <strong>"꽉 찬 풀에서 더러운 페이지를 내보내려고 기다렸다"</strong>는 신호다. 이 차이가 진단을 가른다.</p>
 <p>실측으로 확인했다. 풀이 꽉 차서 <code>pages_free=0</code>이 계속되는 구간에서도, 더러운 페이지가 모두 씻긴 뒤에는 카운터가 <strong>멈췄다</strong>.</p>
 <div class="table-wrap"><table>
