@@ -987,6 +987,25 @@ PF_PROJECTS = [
         "repo": "https://github.com/jjm14ggd-max/db-stats-anomaly-lab",
         "post": "통계 01",
     },
+    {
+        "id": "cdc-zero-downtime-lab",
+        "name": "cdc-zero-downtime-lab",
+        "kicker": "CDC · 무중단 전환",
+        "lead": "논리 복제 지연과 컷오버를 내 환경 숫자로",
+        "body": (
+            "PostgreSQL 16.2 게시자 1대·구독자 2대를 띄우고 부하를 흘리며 논리 복제 지연을 "
+            "하트비트로 쟀습니다(적용 시각을 apply worker 트리거로 찍어 폴링 오차 제거). "
+            "구독자를 죽여 슬롯 WAL 적체를 재고, <code>max_slot_wal_keep_size</code>가 언제 "
+            "슬롯을 포기하는지(<code>unreserved</code>→<code>lost</code>) 확인한 뒤, 읽기전용 동결·"
+            "drain·시퀀스 동기화·승격·재지정 6단계 컷오버를 5회 돌렸습니다. "
+            "유실 0행·중복 0건, 총 761ms — 그중 79%가 drain 입니다."
+        ),
+        "svg": "assets/diagrams/13-cdc-arch.svg",
+        "facts": [("5회", "컷오버 · 유실 0행"), ("761ms", "컷오버 p50"), ("3.34MB/s", "슬롯 WAL 적체"), ("1,050 TPS", "적용 한계")],
+        "tags": ["PostgreSQL 16.2", "Logical Replication", "CDC", "Slot WAL", "Zero-downtime"],
+        "repo": "https://github.com/jjm14ggd-max/cdc-zero-downtime-lab",
+        "post": "13",
+    },
 ]
 
 PF_STACK = [
@@ -1038,6 +1057,8 @@ PF_RESULTS = [
     ("관리자 목록 쿼리", "50.1ms → 0.129ms", "약 390배", "70만 건 편향 데이터 랩, EXPLAIN ANALYZE BUFFERS"),
     ("Failover RTO", "p50 150~245ms", "142.1~561.8ms", "PG 16.2 스트리밍 복제, 5 시나리오 × 23회"),
     ("Failover 유실", "async 0.077%", "sync 0건", "커밋 ack 를 받은 행 집합의 차집합"),
+    ("CDC 동기화 지연", "p50 4.7ms", "p95 121~672ms @1,000 TPS", "PG 16.2 논리 복제, 하트비트 20초 × 2회"),
+    ("무중단 컷오버", "761ms p50", "유실 0행 · 중복 0건", "5회, 동결→drain→시퀀스→승격→재지정"),
     ("인덱스의 쓰기 비용", "29ms → 138ms", "4.7배 느려짐", "주문 2만 건 적재, 인덱스 0 → 4개"),
     ("Oracle 배치 지연", "41분 → 11분", "통계 복원 + SPM", "바인드 피킹으로 뒤집힌 계획 되돌리기"),
     ("진단 자동화", "12문장 · 6검사", "141 테스트", "장애를 실제로 만들어 통합 테스트 12건"),
@@ -1056,6 +1077,7 @@ def render_portfolio(posts):
         for v, k in [
             ("390×", "쿼리 실행 시간 개선 (50.1→0.129ms)"),
             ("150~245ms", "Failover RTO p50 (23회 실측)"),
+            ("761ms", "무중단 컷오버 p50 (5회, 유실 0행)"),
             ("141", "자동화 테스트 (db-doctor)"),
             (f"{len(posts)}편", "재현·측정 연구노트"),
         ]

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터</title>
+<meta name="description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 &#x27;적용이 끝났다&#x27;는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터">
+<meta property="og:description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 &#x27;적용이 끝났다&#x27;는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 21 · PostgreSQL CDC 실측</p>
+    <h1>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/">#무중단 전환</a><a class="chip" href="/tags/%EC%84%B1%EB%8A%A5/">#성능</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-drain은-무엇을-기다리는가">1. drain은 무엇을 기다리는가</a></li><li class="lvl-2"><a href="#2-단계별-비중-5회-p50">2. 단계별 비중 (5회 p50)</a></li><li class="lvl-2"><a href="#3-drain을-구성하는-네-가지">3. drain을 구성하는 네 가지</a></li><li class="lvl-2"><a href="#4-drain을-줄이는-방법">4. drain을 줄이는 방법</a></li><li class="lvl-2"><a href="#5-실전-체크-drain을-예측할-수-있게-만들기">5. 실전 체크: drain을 "예측"할 수 있게 만들기</a></li><li class="lvl-2"><a href="#6-컷오버를-계획할-때-시간-예산">6. 컷오버를 계획할 때 시간 예산</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-drain은-무엇을-기다리는가">1. drain은 무엇을 기다리는가</a></li><li class="lvl-2"><a href="#2-단계별-비중-5회-p50">2. 단계별 비중 (5회 p50)</a></li><li class="lvl-2"><a href="#3-drain을-구성하는-네-가지">3. drain을 구성하는 네 가지</a></li><li class="lvl-2"><a href="#4-drain을-줄이는-방법">4. drain을 줄이는 방법</a></li><li class="lvl-2"><a href="#5-실전-체크-drain을-예측할-수-있게-만들기">5. 실전 체크: drain을 "예측"할 수 있게 만들기</a></li><li class="lvl-2"><a href="#6-컷오버를-계획할-때-시간-예산">6. 컷오버를 계획할 때 시간 예산</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 21 · PostgreSQL 16.2 · 컷오버 단계 분해</strong><br />
+조건: 앱 200 TPS, 짧은 트랜잭션, 같은 호스트, 5회 반복<br />
+원자료: <code>results/2026-12-11/c_round_safe_r*.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>drain 603ms(p50)는 승격 39ms의 15배다. 컷오버 시간을 줄이는 일은 drain을 줄이는 일이다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-drain은-무엇을-기다리는가">1. drain은 무엇을 기다리는가</h2>
+<p>drain은 "동결 전에 커밋된 모든 변경이 구독자에 반영됐다"를 확인하는 단계다. 확인은 이렇게 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 게시자에서: 슬롯이 남은 WAL이 있는가</span>
+<span class="t-kw">SELECT</span> pg_wal_lsn_diff(pg_current_wal_insert_lsn(), confirmed_flush_lsn)
+<span class="t-kw">FROM</span> pg_replication_slots <span class="t-kw">WHERE</span> slot_name = <span class="t-st">'sub1_slot'</span>;</code></pre></div>
+<p><code>confirmed_flush_lsn</code>은 apply worker가 "여기까지 적용했다"고 게시자에 보고한 위치다. 즉 drain은 <strong>적용이 끝나는 시간 + 그 보고가 게시자에 도달하는 시간</strong>이다.</p>
+<h2 id="2-단계별-비중-5회-p50">2. 단계별 비중 (5회 p50)</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>p50</th>
+<th>비중</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>동결 효과</td>
+<td>49.7ms</td>
+<td>6.5%</td>
+</tr>
+<tr>
+<td><strong>drain</strong></td>
+<td><strong>603.3ms</strong></td>
+<td><strong>79.2%</strong></td>
+</tr>
+<tr>
+<td>시퀀스 동기화</td>
+<td>31.6ms</td>
+<td>4.2%</td>
+</tr>
+<tr>
+<td>승격</td>
+<td>38.9ms</td>
+<td>5.1%</td>
+</tr>
+<tr>
+<td>첫 쓰기</td>
+<td>24.0ms</td>
+<td>3.2%</td>
+</tr>
+<tr>
+<td>기타(측정 오버헤드)</td>
+<td>약 13ms</td>
+<td>1.8%</td>
+</tr>
+<tr>
+<td><strong>총계</strong></td>
+<td><strong>761.4ms</strong></td>
+<td>100%</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>pg_ctl promote</code>에 해당하는 단계(승격)는 39ms다. <strong>승격을 아무리 최적화해도 총 시간은 5% 줄어든다.</strong> 반면 drain을 절반으로 줄이면 총 시간이 40% 줄어든다.</p>
+<h2 id="3-drain을-구성하는-네-가지">3. drain을 구성하는 네 가지</h2>
+<p>drain 시간은 다음의 합이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">drain ≈ (마지막 트랜잭션 적용 시간)
+      + (적용 완료 보고가 게시자까지 돌아오는 왕복)
+      + (내가 폴링하는 주기 / 2)
+      + (적용 워커가 그 시점에 처리 중이던 다른 트랜잭션)</code></pre></div>
+<p>이 랩에서 각각을 <strong>분리해서</strong> 재지는 못했다. 대신 어떤 요소가 큰지 알 수 있는 관측은 있다.</p>
+<p><strong>(가) 트랜잭션 크기.</strong> 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초 동안 아무것도 적용되지 않았다(연구노트 16). 부하가 짧은 트랜잭션뿐인 이 실험에서 drain이 0.6초인 것은 <strong>트랜잭션이 짧기 때문</strong>이다. 배치가 섞이면 drain은 초 단위가 된다.</p>
+<p><strong>(나) 링크 왕복.</strong> 같은 호스트므로 왕복이 0에 가깝다. 실제 구간에서 편도 10ms면 확인 응답에 20ms가 붙고, <code>wal_sender</code>/<code>wal_receiver</code>의 상태 갱신 주기 때문에 그보다 더 걸릴 수 있다.</p>
+<p><strong>(다) 폴링 주기.</strong> 이 랩은 10ms 간격으로 확인했다. 1초 간격으로 폴링하면 평균 500ms가 더 붙는다. <strong>측정 방식이 결과를 바꾼다.</strong></p>
+<p><strong>(라) 무관한 WAL.</strong> <code>pg_current_wal_insert_lsn()</code>은 서버 전체의 WAL 쓰기 위치다. <strong>내 앱과 무관한 쓰기(autovacuum, 통계, 다른 세션)도 이 값을 밀어낸다.</strong> 그래서 "잔량 0" 판정이 실제보다 늦어질 수 있다. 이 랩의 603ms에도 그런 성분이 섞였을 가능성이 있고, 나는 그것을 분리하지 못했다.</p>
+<blockquote>
+<p>그래서 이 글의 주장은 <strong>"drain이 승격보다 15배 크다"</strong> 까지다. "drain이 정확히 603ms다"는 이 환경의 값이고, 그 안의 내역은 아직 모른다. <strong>원인을 모르는 숫자를 원인처럼 쓰지 않는다.</strong></p>
+</blockquote>
+<h2 id="4-drain을-줄이는-방법">4. drain을 줄이는 방법</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방법</th>
+<th>효과</th>
+<th>비용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>동결을 <strong>더 이른 시점</strong>에 (쓰기 부하가 낮은 시간대)</td>
+<td>마지막 트랜잭션 크기가 작아진다</td>
+<td>전환 창이 길어진다</td>
+</tr>
+<tr>
+<td>배치·대량 적재를 <strong>전환 전에 중지</strong></td>
+<td>가장 큰 효과. 초 단위 drain을 없앤다</td>
+<td>작업 일정 조정</td>
+</tr>
+<tr>
+<td>애플리케이션의 <strong>커밋 단위 줄이기</strong></td>
+<td>적용이 잘게 흐른다</td>
+<td>처리량 약간 감소</td>
+</tr>
+<tr>
+<td>확인 폴링을 <strong>조밀하게</strong>(10ms)</td>
+<td>수백 ms</td>
+<td>무시할 수준</td>
+</tr>
+<tr>
+<td><code>wal_sender</code>/<code>wal_receiver</code> 여유 확인</td>
+<td>상태 갱신 지연 감소</td>
+<td>거의 없음</td>
+</tr>
+<tr>
+<td>승격 자체 최적화</td>
+<td><strong>5%</strong></td>
+<td>큰 노력</td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 줄이 이 글의 요점이다. 승격은 이미 빠르고, 손댈 여지도 적다.</p>
+<h2 id="5-실전-체크-drain을-예측할-수-있게-만들기">5. 실전 체크: drain을 "예측"할 수 있게 만들기</h2>
+<p>컷오버 계획서에 "drain 1초"라고 쓰려면 근거가 있어야 한다. 내가 쓰는 방법은 이렇다.</p>
+<ol>
+<li>평상시에 <code>confirmed_flush_lsn</code> 지연의 <strong>p99</strong>를 잰다(이 랩: p99 수십 ms).</li>
+<li>가장 큰 트랜잭션의 <strong>적용 시간</strong>을 잰다(배치 하나를 넣어보면 나온다).</li>
+<li>drain 예상 = p99 + 가장 큰 트랜잭션 적용 시간 + 왕복 + 폴링 주기.</li>
+<li>계획서에는 <strong>예상 + 2배</strong>를 쓴다.</li>
+</ol>
+<p>이 랩이라면 <code>50ms + 0 + 0 + 10ms ≈ 60ms</code>인데 실제는 603ms였다. <strong>예측이 10배 틀렸다</strong>는 뜻이고, 그래서 실제로 재보는 것이 필요하다. 이 603ms의 내역을 밝히는 게 다음 실험 과제다.</p>
+<h2 id="6-컷오버를-계획할-때-시간-예산">6. 컷오버를 계획할 때 시간 예산</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이 랩</th>
+<th>실무에서 늘어나는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>동결</td>
+<td>0.05s</td>
+<td>프록시/DNS 반영</td>
+</tr>
+<tr>
+<td>drain</td>
+<td>0.60s</td>
+<td>링크, 배치, 적용 부하</td>
+</tr>
+<tr>
+<td>시퀀스</td>
+<td>0.03s</td>
+<td>시퀀스가 많으면 선형</td>
+</tr>
+<tr>
+<td>승격</td>
+<td>0.04s</td>
+<td>—</td>
+</tr>
+<tr>
+<td>앱 재지정</td>
+<td>0.02s</td>
+<td>커넥션 풀·서비스 디스커버리 TTL</td>
+</tr>
+<tr>
+<td><strong>합계</strong></td>
+<td><strong>0.76s</strong></td>
+<td>대개 <strong>수 초 ~ 수십 초</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>"무중단"은 0초가 아니다. <strong>"재시도로 흡수되는 짧은 창"</strong> 이다. 그 창을 정확히 아는 것이 계획의 전부다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-throughput-lag-curve/"><span>이전 글</span><strong>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-cli/"><span>다음 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/", "keywords": "PostgreSQL, CDC, 무중단 전환, 성능"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

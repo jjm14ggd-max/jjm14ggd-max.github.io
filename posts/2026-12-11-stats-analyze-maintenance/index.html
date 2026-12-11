@@ -203,7 +203,7 @@ SHOW autovacuum_analyze_threshold;      <span class="t-cm">-- 50   (최소 50행
 <p>다음 글부터는 주제를 바꾼다. 같은 DB에서 <strong>시계열 메트릭의 이상을 어떻게 정의하고 잡을 것인가</strong> — 임계값·Z-score·MAD·EWMA·KS 검정을 같은 데이터에 걸어 비교한 실측으로 넘어간다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>이전 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>다음 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-sequence-sync-cutover-trap/"><span>이전 글</span><strong>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>다음 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/", "keywords": "PostgreSQL, 통계, Autovacuum, 운영, DBA"}</script>
 </article></main>
 <footer class="site-foot">

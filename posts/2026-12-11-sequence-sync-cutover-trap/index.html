@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터</title>
+<meta name="description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터">
+<meta property="og:description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 22 · PostgreSQL CDC 실측</p>
+    <h1>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/">#무중단 전환</a><a class="chip" href="/tags/%EC%8B%9C%ED%80%80%EC%8A%A4/">#시퀀스</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-시퀀스는-복제되지-않나">1. 왜 시퀀스는 복제되지 않나</a></li><li class="lvl-2"><a href="#2-실측--동기화를-빼면-무슨-일이-나나">2. 실측 — 동기화를 빼면 무슨 일이 나나</a></li><li class="lvl-2"><a href="#3-왜-10초-안에-안-풀리나">3. 왜 10초 안에 안 풀리나</a></li><li class="lvl-2"><a href="#4-올바른-동기화">4. 올바른 동기화</a></li><li class="lvl-2"><a href="#5-bigserial-말고-다른-경우">5. bigserial 말고 다른 경우</a></li><li class="lvl-2"><a href="#6-컷오버-체크리스트에-넣을-것">6. 컷오버 체크리스트에 넣을 것</a></li><li class="lvl-2"><a href="#7-이-실험이-보여주는-더-큰-교훈">7. 이 실험이 보여주는 더 큰 교훈</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-시퀀스는-복제되지-않나">1. 왜 시퀀스는 복제되지 않나</a></li><li class="lvl-2"><a href="#2-실측--동기화를-빼면-무슨-일이-나나">2. 실측 — 동기화를 빼면 무슨 일이 나나</a></li><li class="lvl-2"><a href="#3-왜-10초-안에-안-풀리나">3. 왜 10초 안에 안 풀리나</a></li><li class="lvl-2"><a href="#4-올바른-동기화">4. 올바른 동기화</a></li><li class="lvl-2"><a href="#5-bigserial-말고-다른-경우">5. bigserial 말고 다른 경우</a></li><li class="lvl-2"><a href="#6-컷오버-체크리스트에-넣을-것">6. 컷오버 체크리스트에 넣을 것</a></li><li class="lvl-2"><a href="#7-이-실험이-보여주는-더-큰-교훈">7. 이 실험이 보여주는 더 큰 교훈</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 22 · PostgreSQL 16.2 · 시퀀스와 컷오버</strong><br />
+조건: <code>bigserial</code> PK 6개, 컷오버 5회(정상) + 시퀀스 동기화 생략 1회 + 둘 다 생략 1회<br />
+원자료: <code>results/2026-12-11/c_round_noseq_r1.json</code>, <code>c_round_naive_r1.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>유실 0, 행 수 일치, 그런데 서비스는 죽어 있다. 시퀀스는 "데이터"가 아니라 "상태"라서 복제 대상이 아니다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-왜-시퀀스는-복제되지-않나">1. 왜 시퀀스는 복제되지 않나</h2>
+<p>논리 복제는 <strong>테이블의 행 변경</strong>을 스트림으로 보낸다. 시퀀스는 테이블이 아니고, <code>nextval()</code>은 WAL에 "값을 하나 소비했다"는 정보를 논리적으로 남기지 않는다(물리적으로는 남지만 디코딩 대상이 아니다). 그래서 구독자의 시퀀스는 <strong>독립적인 객체</strong>다.</p>
+<p>구독자를 만들 때 흔히 하는 방식이 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">pg_dump --schema-only --no-publications -d shop | <span class="t-kw">psql</span> -p 15433 -d shop</code></pre></div>
+<p>이 명령은 <code>CREATE SEQUENCE shop.orders_id_seq START WITH 1</code>을 만든다. <strong>현재 값은 오지 않는다.</strong> 데이터는 초기 복사로 들어오지만, 복사는 id를 명시적으로 넣기 때문에 시퀀스를 쓰지 않는다. 결과:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">구독자 orders_id_seq.last_value = 1
+구독자 orders.max(id)          = 203,000</code></pre></div>
+<p>컷오버 후 첫 <code>INSERT</code>가 <code>nextval()</code>로 1을 받는다. 이미 1번 주문이 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">ERROR:  duplicate key value violates unique constraint "orders_pkey"
+DETAIL:  Key (id)=(1) already exists.</code></pre></div>
+<h2 id="2-실측--동기화를-빼면-무슨-일이-나나">2. 실측 — 동기화를 빼면 무슨 일이 나나</h2>
+<p>컷오버 스크립트에서 시퀀스 동기화 단계만 건너뛰고 나머지는 그대로 돌렸다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>정상 컷오버(5회)</th>
+<th><strong>시퀀스 생략(1회)</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>유실 행</td>
+<td>0</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>행 수 일치</td>
+<td>5/5</td>
+<td><strong>일치</strong></td>
+</tr>
+<tr>
+<td>중복 멱등키</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>첫 쓰기 성공</td>
+<td>13.8–28.4ms</td>
+<td><strong>10초 내 성공 없음</strong></td>
+</tr>
+<tr>
+<td>중복키 오류</td>
+<td>0</td>
+<td><strong>671회</strong></td>
+</tr>
+<tr>
+<td>시퀀스 삽입 테스트</td>
+<td>5/5 성공</td>
+<td><strong>실패</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>"컷오버 검증"이 초록불인데 서비스는 죽어 있는 상태</strong>다. 행 수는 맞고, 유실도 없고, 복제도 정상으로 끝났다. 그런데 새 주문은 하나도 안 들어간다.</p>
+<h2 id="3-왜-10초-안에-안-풀리나">3. 왜 10초 안에 안 풀리나</h2>
+<p><code>nextval()</code>은 실패해도 값을 소비한다. 시퀀스가 1에서 시작해 671번 실패했다면 이제 672다. 목표는 203,000이다. <strong>200 TPS로 재시도해도 17분</strong>이 걸린다. 그동안 서비스는 INSERT 불가다.</p>
+<p>즉 이건 "잠깐의 오류"가 아니라 <strong>사실상의 쓰기 중단</strong>이다. 그리고 SELECT는 멀쩡하기 때문에 대시보드의 "에러율"만 보면 원인을 못 찾는다.</p>
+<h2 id="4-올바른-동기화">4. 올바른 동기화</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 게시자에서 값 읽기</span>
+<span class="t-kw">SELECT</span> last_value, is_called <span class="t-kw">FROM</span> shop.orders_id_seq;
+
+<span class="t-cm">-- 구독자에 적용 (is_called까지 그대로)</span>
+<span class="t-kw">SELECT</span> setval(<span class="t-st">'shop.orders_id_seq'</span>, &lt;last_value&gt;, &lt;is_called&gt;);</code></pre></div>
+<p><code>is_called</code>를 함께 옮겨야 한다. <code>last_value=203000, is_called=true</code>는 "203000까지 썼다"는 뜻이고, <code>is_called=false</code>는 "203000은 아직 안 썼다"는 뜻이다. 이걸 틀리면 한 칸이 어긋난다.</p>
+<p>6개 시퀀스를 옮기는 데 걸린 시간은 <strong>25.2~33.5ms</strong>(p50 31.6ms)다. 전체 컷오버의 4%다. <strong>가장 싼 단계가 가장 치명적</strong>이다.</p>
+<h2 id="5-bigserial-말고-다른-경우">5. <code>bigserial</code> 말고 다른 경우</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>주의점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bigserial</code> / <code>serial</code></td>
+<td>위와 같다. <code>pg_sequences</code> 또는 시퀀스 직접 조회</td>
+</tr>
+<tr>
+<td><code>GENERATED ... AS IDENTITY</code></td>
+<td>여전히 시퀀스다. 이름이 <code>테이블_컬럼_seq</code></td>
+</tr>
+<tr>
+<td><code>CACHE n</code>을 쓰는 시퀀스</td>
+<td><code>last_value</code>가 실제 사용값보다 <strong>앞서 있을 수 있다</strong>. 그래도 <code>setval(last_value)</code>가 안전하다(빈 구간이 생길 뿐)</td>
+</tr>
+<tr>
+<td>앱이 id를 직접 만드는 경우(UUID, snowflake)</td>
+<td>동기화가 필요 없다. 대신 정렬·인덱스 특성이 달라진다</td>
+</tr>
+<tr>
+<td>여러 DB가 같은 시퀀스를 쓰는 경우</td>
+<td>애초에 이관 설계가 다르다</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="6-컷오버-체크리스트에-넣을-것">6. 컷오버 체크리스트에 넣을 것</h2>
+<ul>
+<li>[ ] 이관 대상 시퀀스 <strong>목록을 뽑았다</strong> (<code>information_schema.sequences</code> + <code>pg_sequences</code>)</li>
+<li>[ ] 각 시퀀스의 <code>last_value</code>, <code>is_called</code>를 <strong>동결 후·승격 전</strong>에 읽었다</li>
+<li>[ ] <code>setval</code>을 새 프라이머리에 적용하고 <strong>삽입 테스트</strong>를 했다</li>
+<li>[ ] 애플리케이션의 <code>INSERT</code>가 실제로 성공하는지 <strong>동결 해제 후 1건</strong> 확인했다</li>
+<li>[ ] 시퀀스가 아닌 다른 상태(예: <code>nextval</code> 캐시, 애플리케이션 카운터)도 확인했다</li>
+</ul>
+<h2 id="7-이-실험이-보여주는-더-큰-교훈">7. 이 실험이 보여주는 더 큰 교훈</h2>
+<p>컷오버 검증은 <strong>"데이터가 맞나"</strong> 로 끝내면 안 된다. 이 랩에서 <code>lost_keys=0</code>, <code>count_matches=true</code>, <code>duplicate_keys=0</code>이었는데 서비스는 죽어 있었다. 검증은 세 층이어야 한다.</p>
+<ol>
+<li><strong>데이터</strong>: 행 수, 체크섬, 멱등키 누락·중복</li>
+<li><strong>스키마·상태</strong>: 시퀀스, 뷰, 트리거, 권한, 확장</li>
+<li><strong>서비스</strong>: 새 트랜잭션이 실제로 커밋되는가(가장 중요)</li>
+</ol>
+<p>3번을 자동화하지 않으면, 컷오버는 "성공"으로 기록되고 장애는 그 뒤에 시작된다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>이전 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a><a class="pn next" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>다음 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/", "keywords": "PostgreSQL, CDC, 무중단 전환, 시퀀스"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

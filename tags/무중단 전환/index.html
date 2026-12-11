@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#무중단 전환 — 미니데이터</title>
-<meta name="description" content="무중단 전환 태그의 글 1편">
+<meta name="description" content="무중단 전환 태그의 글 5편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#무중단 전환 — 미니데이터">
-<meta property="og:description" content="무중단 전환 태그의 글 1편">
+<meta property="og:description" content="무중단 전환 태그의 글 5편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#무중단 전환</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">5편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|무중단 전환|실측">
@@ -53,6 +53,58 @@
     <h2>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</h2>
     <p class="card-desc">읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.</p>
     <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#무중단 전환</span><span class="tag">#실측</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|무중단 전환|시퀀스">
+  <a class="card-hit" href="/posts/2026-12-11-sequence-sync-cutover-trap/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">연구노트 22 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</h2>
+    <p class="card-desc">논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#무중단 전환</span><span class="tag">#시퀀스</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|아웃박스|무중단 전환">
+  <a class="card-hit" href="/posts/2026-12-11-outbox-exactly-once-cutover/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">연구노트 23 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>아웃박스로 exactly-once를 지키며 컷오버하기 — 중복 2건이 알려준 것</h2>
+    <p class="card-desc">주문과 아웃박스 이벤트를 한 트랜잭션에 쓰고, 릴레이가 FOR UPDATE SKIP LOCKED로 퍼 올려 파일 싱크에 흘렸다. 정상 컷오버 5회는 발행 수와 커밋 수가 일치하고 중복 0건. 반면 읽기전용 동결을 생략한 라운드에서는 아웃박스가 2회 중복 발행됐다 — 같은 멱등키가 양쪽 프라이머리에서 읽혔기 때문이다. 멱등키가 없었다면 그 2건은 조용히 두 번 처리됐을 것이다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#아웃박스</span><span class="tag">#무중단 전환</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|무중단 전환|성능">
+  <a class="card-hit" href="/posts/2026-12-11-cutover-drain-bottleneck/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">연구노트 21 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유</h2>
+    <p class="card-desc">5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#무중단 전환</span><span class="tag">#성능</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|무중단 전환|체크리스트">
+  <a class="card-hit" href="/posts/2026-12-11-cdc-lab-checklist-retro/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">연구노트 25 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>CDC 무중단 전환 체크리스트 — 13편의 실측을 한 장으로</h2>
+    <p class="card-desc">논리 복제 3노드 랩에서 지연·슬롯·컷오버를 실측한 13편의 결론을 실행 순서로 다시 묶었다. 하루 만에 자기 환경 숫자로 바꿀 수 있도록 측정 → 방어 → 전환 → 검증 네 묶음으로 정리했고, 이 랩이 밝히지 못한 것(링크, 병렬 적용, 아카이브, 장애 조치)도 같이 적었다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#무중단 전환</span><span class="tag">#체크리스트</span></div>
   </a>
 </article></div>
 </section></main>

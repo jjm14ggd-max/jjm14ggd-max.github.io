@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#실측 — 미니데이터</title>
-<meta name="description" content="실측 태그의 글 4편">
+<meta name="description" content="실측 태그의 글 5편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#실측 — 미니데이터">
-<meta property="og:description" content="실측 태그의 글 4편">
+<meta property="og:description" content="실측 태그의 글 5편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%8B%A4%EC%B8%A1/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#실측</h1>
-  <p class="lede">4편의 글</p>
+  <p class="lede">5편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|무중단 전환|실측">
@@ -79,6 +79,19 @@
     <h2>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</h2>
     <p class="card-desc">200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. '지연은 처리량에 비례한다'가 어디서 참이고 어디서 거짓인지 표로 정리했다.</p>
     <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#성능</span><span class="tag">#실측</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|계측|실측">
+  <a class="card-hit" href="/posts/2026-12-11-cdc-instrumentation-traps/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">연구노트 24 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개</h2>
+    <p class="card-desc">폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat('x',2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#계측</span><span class="tag">#실측</span></div>
   </a>
 </article>
 <article class="card" data-tags="PostgreSQL|CDC|배치|실측">

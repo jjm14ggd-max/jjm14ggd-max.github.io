@@ -211,7 +211,7 @@ w4_500_r1,4.07,steady,2042,1642,62048,1921680,reserved,6632,301386,1728,2.56</co
 <p>다음 글은 이 곡선의 오른쪽 끝, <strong>적용 워커가 어디서 포화되는지</strong>를 더 좁혀서 본다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-big-transaction-visibility/"><span>이전 글</span><strong>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-cli/"><span>다음 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-lab-checklist-retro/"><span>이전 글</span><strong>CDC 무중단 전환 체크리스트 — 13편의 실측을 한 장으로</strong></a><a class="pn next" href="/posts/2026-12-11-cutover-drain-bottleneck/"><span>다음 글</span><strong>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. '지연은 처리량에 비례한다'가 어디서 참이고 어디서 거짓인지 표로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/", "keywords": "PostgreSQL, CDC, 성능, 실측"}</script>
 </article></main>
 <footer class="site-foot">

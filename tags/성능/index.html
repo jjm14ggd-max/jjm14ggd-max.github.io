@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#성능 — 미니데이터</title>
-<meta name="description" content="성능 태그의 글 2편">
+<meta name="description" content="성능 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#성능 — 미니데이터">
-<meta property="og:description" content="성능 태그의 글 2편">
+<meta property="og:description" content="성능 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,10 +39,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#성능</h1>
-  <p class="lede">2편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|성능|실측">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|무중단 전환|성능">
+  <a class="card-hit" href="/posts/2026-12-11-cutover-drain-bottleneck/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">연구노트 21 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유</h2>
+    <p class="card-desc">5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#무중단 전환</span><span class="tag">#성능</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|성능|실측">
   <a class="card-hit" href="/posts/2026-12-11-cdc-throughput-lag-curve/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

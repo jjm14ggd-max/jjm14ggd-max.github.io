@@ -167,7 +167,7 @@
 <p>여기서 얻은 한 줄: <strong>"CDC 지연"을 이야기할 때는 평균 트랜잭션 크기를 함께 말해야 한다.</strong> 1,000 TPS가 1건짜리 트랜잭션이면 5ms 지연이고, 1,000 TPS가 1만 행짜리 트랜잭션이면 초 단위 지연이다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-apply-worker-saturation/"><span>이전 글</span><strong>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-throughput-lag-curve/"><span>다음 글</span><strong>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-apply-worker-saturation/"><span>이전 글</span><strong>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-instrumentation-traps/"><span>다음 글</span><strong>CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/", "keywords": "PostgreSQL, CDC, 배치, 실측"}</script>
 </article></main>
 <footer class="site-foot">
