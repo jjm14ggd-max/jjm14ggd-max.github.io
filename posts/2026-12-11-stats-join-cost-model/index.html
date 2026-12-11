@@ -192,7 +192,7 @@ NL이 유리한 조건: outer_rows × inner_rows_per_loop &lt; inner_total_rows 
 <p>기본 통계에서 outer 추정은 68행이었다. 이 값으로 계산하면 이렇게 된다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 예상 ≈ 68 × 5 = 340행</code></pre></div>
 <p>실제는 57,871행이다. <strong>170배 과소평가</strong>. 그런데 여기서 아이러니가 있다. 이 경우 옵티마이저는 <strong>우연히 맞는 답</strong>(Nested Loop)을 골랐다. 추정이 틀렸는데 결과는 좋았다.</p>
-<p>반대의 경우도 있다. 희귀 조건(q6)에서 추정 8행 → Hash Join을 골랐고, 실제는 5,075행이었다. 이때는 <strong>추정도 틀리고 플랜도 틀렸다</strong>(457ms vs 70ms).</p>
+<p>희귀 조건(q6)은 더 나쁘다. 확장 통계로 추정이 5,200행(실제 5,075행)으로 정확해지자 Hash Join을 골랐는데, 실제로는 Nested Loop가 6.6배 빨랐다(457ms vs 69ms). <strong>추정은 맞았고 플랜이 틀렸다.</strong></p>
 <div class="table-wrap"><table>
 <thead>
 <tr>

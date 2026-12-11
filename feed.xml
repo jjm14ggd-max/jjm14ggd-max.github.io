@@ -251,10 +251,11 @@
 </table></div>
 <p>기본 통계는 723행을 예상했다. 곱셈이 만든 값이다(600,000 × 0.0136 × 0.086). 종속 통계를 넣자 <strong>8,032행</strong>으로 부풀었다. 11배가 됐다.</p>
 <h2 id="2-왜-부풀었나">2. 왜 부풀었나</h2>
-<p><code>dependencies</code> 의 선택도 공식은 이렇다(개념적으로).</p>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = s(a) × s(b) / max(s(a), s(b))^{d}    (d = 종속도, 0~1)</code></pre></div>
-<p>d=1(완전 종속)이면 <code>s(a AND b) = min(s(a), s(b))</code> 가 된다. 즉 <strong>더 큰 쪽</strong>을 고른다. region=20(1.36%)과 city=101(8.6%) 중 큰 값인 8.6%를 선택도로 잡는다. 600,000 × 0.086 ≈ 51,600… 여기에 조인 계수 등이 붙어 8,032행이 나왔다.</p>
-<p>이 규칙은 "도시를 알면 지역을 안다"는 사실을 반영하지만, <strong>"그 도시가 그 지역에 없다"는 사실은 반영하지 못한다.</strong> 종속도 1.0은 "결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다.</p>
+<p><code>dependencies</code> 가 적용되면 선택도는 두 값의 <strong>작은 쪽</strong>으로 접힌다(종속도 1.0일 때).</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = min(s(a), s(b))      (완전 함수 종속)</code></pre></div>
+<p>우리 경우 <code>s(region=20)=1.36%</code>, <code>s(city=101)=8.6%</code> 이므로 작은 쪽인 1.36%가 선택도가 된다. 600,000 × 0.0136 ≈ <strong>8,160행</strong>. 실측 추정치는 8,032행이었다(표본 오차).</p>
+<p>즉 <strong>도시 조건이 통째로 무시됐다.</strong> "도시를 알면 지역을 안다"는 사실만 배웠기 때문에, 도시가 그 지역에 없다는 것은 표현할 방법이 없다. 결과적으로 지역 20 전체(8,172행)를 예상한 셈이다.</p>
+<p>종속도 1.0은 "값이 결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다. 그래서 정답 0행짜리 쿼리에 지역 전체만큼의 추정이 붙는다.</p>
 <h2 id="3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</h2>
 <p>다변량 MCV는 컬럼 묶음의 <strong>실제 값 조합</strong> 목록과 빈도를 저장한다. <code>(region_id, city_id, district_id)</code> 의 조합 중 자주 나오는 것을 표로 들고 있는 셈이다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">DROP</span> STATISTICS orders_geo_dep;
@@ -508,7 +509,7 @@ NL이 유리한 조건: outer_rows × inner_rows_per_loop &lt; inner_total_rows 
 <p>기본 통계에서 outer 추정은 68행이었다. 이 값으로 계산하면 이렇게 된다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">NL 예상 ≈ 68 × 5 = 340행</code></pre></div>
 <p>실제는 57,871행이다. <strong>170배 과소평가</strong>. 그런데 여기서 아이러니가 있다. 이 경우 옵티마이저는 <strong>우연히 맞는 답</strong>(Nested Loop)을 골랐다. 추정이 틀렸는데 결과는 좋았다.</p>
-<p>반대의 경우도 있다. 희귀 조건(q6)에서 추정 8행 → Hash Join을 골랐고, 실제는 5,075행이었다. 이때는 <strong>추정도 틀리고 플랜도 틀렸다</strong>(457ms vs 70ms).</p>
+<p>희귀 조건(q6)은 더 나쁘다. 확장 통계로 추정이 5,200행(실제 5,075행)으로 정확해지자 Hash Join을 골랐는데, 실제로는 Nested Loop가 6.6배 빨랐다(457ms vs 69ms). <strong>추정은 맞았고 플랜이 틀렸다.</strong></p>
 <div class="table-wrap"><table>
 <thead>
 <tr>
@@ -1855,18 +1856,18 @@ RESET random_page_cost;
 </thead>
 <tbody>
 <tr>
-<td>포함</td>
+<td>포함 (초기 구현)</td>
 <td>0.080</td>
 <td>0.141</td>
 </tr>
 <tr>
-<td><strong>제외</strong></td>
+<td><strong>제외 (최종)</strong></td>
 <td><strong>0.097</strong></td>
 <td><strong>0.160</strong></td>
 </tr>
 </tbody>
 </table></div>
-<p>포함했을 때 재현율이 20% 더 낮다. 구현 디테일 하나가 지표를 바꾼다.</p>
+<p>포함했을 때 재현율이 20% 더 낮았다. 구현 디테일 하나가 지표를 바꾼다.</p>
 <h2 id="2-결과--숫자가-이상하다">2. 결과 — 숫자가 이상하다</h2>
 <div class="table-wrap"><table>
 <thead>

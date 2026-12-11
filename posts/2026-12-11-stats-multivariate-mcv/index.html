@@ -101,10 +101,11 @@
 </table></div>
 <p>기본 통계는 723행을 예상했다. 곱셈이 만든 값이다(600,000 × 0.0136 × 0.086). 종속 통계를 넣자 <strong>8,032행</strong>으로 부풀었다. 11배가 됐다.</p>
 <h2 id="2-왜-부풀었나">2. 왜 부풀었나</h2>
-<p><code>dependencies</code> 의 선택도 공식은 이렇다(개념적으로).</p>
-<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = s(a) × s(b) / max(s(a), s(b))^{d}    (d = 종속도, 0~1)</code></pre></div>
-<p>d=1(완전 종속)이면 <code>s(a AND b) = min(s(a), s(b))</code> 가 된다. 즉 <strong>더 큰 쪽</strong>을 고른다. region=20(1.36%)과 city=101(8.6%) 중 큰 값인 8.6%를 선택도로 잡는다. 600,000 × 0.086 ≈ 51,600… 여기에 조인 계수 등이 붙어 8,032행이 나왔다.</p>
-<p>이 규칙은 "도시를 알면 지역을 안다"는 사실을 반영하지만, <strong>"그 도시가 그 지역에 없다"는 사실은 반영하지 못한다.</strong> 종속도 1.0은 "결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다.</p>
+<p><code>dependencies</code> 가 적용되면 선택도는 두 값의 <strong>작은 쪽</strong>으로 접힌다(종속도 1.0일 때).</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">s(a AND b) = min(s(a), s(b))      (완전 함수 종속)</code></pre></div>
+<p>우리 경우 <code>s(region=20)=1.36%</code>, <code>s(city=101)=8.6%</code> 이므로 작은 쪽인 1.36%가 선택도가 된다. 600,000 × 0.0136 ≈ <strong>8,160행</strong>. 실측 추정치는 8,032행이었다(표본 오차).</p>
+<p>즉 <strong>도시 조건이 통째로 무시됐다.</strong> "도시를 알면 지역을 안다"는 사실만 배웠기 때문에, 도시가 그 지역에 없다는 것은 표현할 방법이 없다. 결과적으로 지역 20 전체(8,172행)를 예상한 셈이다.</p>
+<p>종속도 1.0은 "값이 결정된다"는 뜻이지 "이 조합이 존재한다"는 뜻이 아니다. 그래서 정답 0행짜리 쿼리에 지역 전체만큼의 추정이 붙는다.</p>
 <h2 id="3-mcv가-그-구멍을-메운다">3. mcv가 그 구멍을 메운다</h2>
 <p>다변량 MCV는 컬럼 묶음의 <strong>실제 값 조합</strong> 목록과 빈도를 저장한다. <code>(region_id, city_id, district_id)</code> 의 조합 중 자주 나오는 것을 표로 들고 있는 셈이다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">DROP</span> STATISTICS orders_geo_dep;
