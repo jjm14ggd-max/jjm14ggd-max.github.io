@@ -1093,6 +1093,8 @@ def render_portfolio(posts):
         m = re.search(r"(\d{2})", p.get("series") or "")
         if m:
             num = m.group(1)
+            if "통계 시리즈" in (p.get("series") or ""):
+                num = "통계 " + num
         else:
             project_no += 1
             num = f"P{project_no}"
