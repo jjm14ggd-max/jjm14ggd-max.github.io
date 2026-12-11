@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 33편">
+<meta name="description" content="PostgreSQL 태그의 글 34편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 33편">
+<meta property="og:description" content="PostgreSQL 태그의 글 34편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">33편의 글</p>
+  <p class="lede">34편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|무중단 전환|실측">
@@ -365,6 +365,19 @@
     <h2>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</h2>
     <p class="card-desc">실습용 데이터는 '아무 데이터'가 아니라 '일부러 편향된 데이터'여야 한다. MySQL·PostgreSQL 한 파일로 70만 건을 만드는 생성 스크립트를 설계하고, 같은 스크립트가 늘 같은 데이터를 만들도록 해시 시드를 넣고, 390배 개선과 데드락까지 재현되게 만든 과정.</p>
     <div class="card-tags"><span class="tag">#SQL 튜닝</span><span class="tag">#PostgreSQL</span><span class="tag">#MySQL</span><span class="tag">#데이터 모델링</span><span class="tag">#실습·강의</span></div>
+  </a>
+</article>
+<article class="card" data-tags="MCP|AI 에이전트|PostgreSQL|오픈소스|진단·모니터링|RCA">
+  <a class="card-hit" href="/posts/2026-12-11-db-doctor-mcp/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>15분</span>
+      <span class="series">프로젝트 · MCP 서버</span>
+    </div>
+    <h2>AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측</h2>
+    <p class="card-desc">채용공고가 요구하는 건 'AI가 안전하게 호출하는 DB 툴'이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL 가드레일(54개 금지 키워드·61개 금지 함수)을 연결 전에 적용했다. PostgreSQL 16.2에서 3단 락 체인·2만 행 풀스캔·RCA 초안을 실제로 뽑았고, 233개 단위 테스트와 33개 통합 테스트로 검증했다. 그 과정에서 드러난 다섯 가지 함정도 함께.</p>
+    <div class="card-tags"><span class="tag">#MCP</span><span class="tag">#AI 에이전트</span><span class="tag">#PostgreSQL</span><span class="tag">#오픈소스</span><span class="tag">#진단·모니터링</span><span class="tag">#RCA</span></div>
   </a>
 </article>
 <article class="card" data-tags="PostgreSQL|MySQL|오픈소스|진단·모니터링|락|Bloat">
