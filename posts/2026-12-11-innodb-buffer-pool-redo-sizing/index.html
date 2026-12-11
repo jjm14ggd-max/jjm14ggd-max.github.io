@@ -253,7 +253,7 @@ behind at LSN = 1011760761. Consider increasing innodb_redo_log_capacity.</code>
 <p>풀 128MiB에서 405MiB 테이블을 전부 훑는 스캔을 돌리고, MySQL이 보여 주는 히트율을 그대로 믿으면 이렇게 된다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Innodb_buffer_pool_reads          = 2,123
 Innodb_buffer_pool_read_requests  = 62,183</code></pre></div>
-<p><code>2,123 / 62,183</code> → 히트율 <strong>96.4%</strong>. "거의 다 메모리에서 읽었다"는 뜻처럼 보인다. 하지만 같은 구간에서 디스크에서 실제로 끌어온 페이지는 <strong>23,051개</strong>다.</p>
+<p><code>2,123 / 62,183</code> → 히트율 <strong>96.6%</strong>. "거의 다 메모리에서 읽었다"는 뜻처럼 보인다. 하지만 같은 구간에서 디스크에서 실제로 끌어온 페이지는 <strong>23,051개</strong>다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Innodb_buffer_pool_read_ahead      = 20,928   ← 선행 읽기(prefetch)는 따로 센다
 Innodb_buffer_pool_reads (random)  =  2,123
                                    ---------
