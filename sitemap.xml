@@ -6,8 +6,12 @@
   <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/CDC/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%EC%B8%A1/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%86%B5%EA%B3%84/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-11</lastmod></url>
@@ -35,6 +39,8 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C%EC%8A%AC%EB%A1%AF/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/pgvector/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/RAG/</loc><lastmod>2026-12-11</lastmod></url>
@@ -44,6 +50,8 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/HA/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/RDS/</loc><lastmod>2026-12-11</lastmod></url>
@@ -63,6 +71,9 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/InnoDB/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8C%8C%ED%8B%B0%EC%85%94%EB%8B%9D/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/DDL/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-max-slot-wal-keep-size-defense/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%AC%EB%8F%99%EA%B8%B0%ED%99%94/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Kubernetes/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/CloudNativePG/</loc><lastmod>2026-12-11</lastmod></url>
@@ -73,6 +84,12 @@
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%A4%ED%94%88%EC%86%8C%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%84%EB%8B%A8%C2%B7%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%B0%EC%B9%98/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9A%A9%EB%9F%89%EC%82%B0%EC%A0%95/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Replica%20Lag/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Parameter%20Group/</loc><lastmod>2026-12-11</lastmod></url>

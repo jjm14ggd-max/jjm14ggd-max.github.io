@@ -240,7 +240,7 @@
 <p>PostgreSQL 10부터 있는 확장 통계(<code>CREATE STATISTICS</code>)는 바로 이 지점을 겨냥한다. 다음 글에서 <code>dependencies</code> 하나로 q-error가 170배에서 1.02로 떨어지는 것을 본다. 그리고 그 직후에 예상하지 못한 일이 벌어진다 — <strong>쿼리가 4배 느려진다.</strong></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-multivariate-mcv/"><span>이전 글</span><strong>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-multivariate-mcv/"><span>이전 글</span><strong>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</strong></a><a class="pn next" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>다음 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA"}</script>
 </article></main>
 <footer class="site-foot">

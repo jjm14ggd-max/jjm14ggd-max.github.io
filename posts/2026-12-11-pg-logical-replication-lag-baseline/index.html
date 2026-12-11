@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값 — 미니데이터</title>
+<meta name="description" content="PostgreSQL 16.2 논리 복제를 3노드로 띄우고 커밋→적용 지연을 하트비트로 쟀다. 200 TPS에서 p50 4.6ms, 1,050 TPS에서도 p50 5.5ms — 지연의 바닥은 처리량이 아니라 왕복 한 번의 비용이다. 계측에서 폴링 오차를 없애는 방법(적용 시각을 apply worker 트리거로 찍기)과, 지연(ms)과 슬롯 잔량(bytes)을 함께 봐야 하는 이유까지.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값 — 미니데이터">
+<meta property="og:description" content="PostgreSQL 16.2 논리 복제를 3노드로 띄우고 커밋→적용 지연을 하트비트로 쟀다. 200 TPS에서 p50 4.6ms, 1,050 TPS에서도 p50 5.5ms — 지연의 바닥은 처리량이 아니라 왕복 한 번의 비용이다. 계측에서 폴링 오차를 없애는 방법(적용 시각을 apply worker 트리거로 찍기)과, 지연(ms)과 슬롯 잔량(bytes)을 함께 봐야 하는 이유까지.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 13 · PostgreSQL CDC 실측</p>
+    <h1>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%B3%B5%EC%A0%9C/">#복제</a><a class="chip" href="/tags/%EC%8B%A4%EC%B8%A1/">#실측</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-cdc-지연이라는-말이-가리키는-네-가지">1. "CDC 지연"이라는 말이 가리키는 네 가지</a></li><li class="lvl-2"><a href="#2-랩-구성">2. 랩 구성</a></li><li class="lvl-2"><a href="#3-지연을-잘못-재는-방법--그리고-고친-방법">3. 지연을 잘못 재는 방법 — 그리고 고친 방법</a></li><li class="lvl-2"><a href="#4-결과--바닥값-5ms">4. 결과 — 바닥값 5ms</a></li><li class="lvl-2"><a href="#5-이-숫자를-그대로-인용하면-안-되는-이유">5. 이 숫자를 그대로 인용하면 안 되는 이유</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-cdc-지연이라는-말이-가리키는-네-가지">1. "CDC 지연"이라는 말이 가리키는 네 가지</a></li><li class="lvl-2"><a href="#2-랩-구성">2. 랩 구성</a></li><li class="lvl-2"><a href="#3-지연을-잘못-재는-방법--그리고-고친-방법">3. 지연을 잘못 재는 방법 — 그리고 고친 방법</a></li><li class="lvl-2"><a href="#4-결과--바닥값-5ms">4. 결과 — 바닥값 5ms</a></li><li class="lvl-2"><a href="#5-이-숫자를-그대로-인용하면-안-되는-이유">5. 이 숫자를 그대로 인용하면 안 되는 이유</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 13 · PostgreSQL 16.2 · Logical Replication / CDC 지연 실측</strong><br />
+환경: 같은 호스트에 게시자(:15432) + 구독자 2대(:15433, :15434) · <code>wal_level=logical</code> · 2KB 비압축 페이로드 · 워커 2~16개<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">github.com/jjm14ggd-max/cdc-zero-downtime-lab</a> (MIT)<br />
+결론부터: <strong>지연 p50은 4.6~5.5ms로 처리량과 거의 무관하고, p95만 큐 적체를 따라 벌어진다(9ms → 672ms).</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-cdc-지연이라는-말이-가리키는-네-가지">1. "CDC 지연"이라는 말이 가리키는 네 가지</h2>
+<p>같은 단어를 쓰지만 재는 지점이 다르면 숫자가 두 자릿수 배로 갈린다.</p>
+<ol>
+<li><strong>커밋 → 디코딩</strong>: 게시자가 WAL을 쓰고, walsender가 <code>pgoutput</code>으로 바꿔 보내기까지.</li>
+<li><strong>전송</strong>: 네트워크를 건너는 시간. 같은 호스트면 0에 가깝다.</li>
+<li><strong>수신 → 적용</strong>: apply worker가 트랜잭션을 풀어 구독자에 INSERT 하기까지.</li>
+<li><strong>적용 → 내가 읽음</strong>: 여기서부터는 <strong>내가 언제 조회했는지</strong>가 섞인다.</li>
+</ol>
+<p>문서에 흔히 나오는 "초 단위 지연"은 대개 1~3에 다른 요소(배치, 커밋 크기, 락)가 붙은 값이다. 이 랩은 1~3을 합친 <strong>커밋 시각 → 적용 시각</strong>만 잰다.</p>
+<h2 id="2-랩-구성">2. 랩 구성</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">논리 복제 실측 랩 구조</title>
+<desc id="d">게시자 1대와 구독자 2대를 같은 호스트에 띄우고 하트비트로 커밋→적용 지연을 잰다.</desc>
+<rect width="760" height="300" fill="#f7f9fc"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0d8b7c"/></marker><marker id="aw" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b45309"/></marker></defs>
+<rect x="16" y="16" width="728" height="268" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="32.0" y="40.0" font-size="13" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">랩 구성 — 한 호스트, 포트만 다르게</text>
+<rect x="32" y="58" width="150" height="78" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="46.0" y="80.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">부하 생성기</text>
+<text x="46.0" y="98.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">psycopg3 · 워커 2~16</text>
+<text x="46.0" y="114.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">INSERT 80 · 갱신 15 · 삭제 5</text>
+<text x="46.0" y="128.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">2KB 비압축 페이로드</text>
+<rect x="228" y="58" width="190" height="118" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="242.0" y="80.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">게시자 :15432</text>
+<text x="242.0" y="98.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">wal_level=logical</text>
+<text x="242.0" y="114.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">shop 6테이블</text>
+<text x="242.0" y="130.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">PUBLICATION pub_shop</text>
+<text x="242.0" y="146.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">hb 테이블 (하트비트)</text>
+<text x="242.0" y="162.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">pg_replication_slots</text>
+<rect x="452" y="58" width="118" height="56" rx="9" fill="rgba(13,139,124,.10)" stroke="#0d8b7c" stroke-width="1.3"/>
+<text x="461.0" y="78.0" font-size="10.5" fill="#0d8b7c" text-anchor="start" font-weight="600" opacity="1.0">sub1_slot</text>
+<text x="461.0" y="94.0" font-size="9" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">restart_lsn</text>
+<text x="461.0" y="107.0" font-size="9" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">confirmed_flush_lsn</text>
+<rect x="604" y="52" width="124" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="616.0" y="72.0" font-size="10.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">구독자 A :15433</text>
+<text x="616.0" y="90.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">apply worker 1개</text>
+<text x="616.0" y="106.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">shop.hb 트리거</text>
+<text x="616.0" y="122.0" font-size="9.5" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">→ t_applied 기록</text>
+<rect x="604" y="164" width="124" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="616.0" y="184.0" font-size="10.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">구독자 B :15434</text>
+<text x="616.0" y="202.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">적용 중단 실험</text>
+<text x="616.0" y="218.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">(슬롯 WAL 적체)</text>
+<line x1="182" y1="96" x2="226" y2="96" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="186.0" y="88.0" font-size="9" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">WAL</text>
+<line x1="418" y1="84" x2="450" y2="84" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="570" y1="80" x2="602" y2="80" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="570" y1="96" x2="602" y2="190" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="578.0" y="128.0" font-size="8.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">pgoutput</text>
+<rect x="32" y="176" width="150" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="46.0" y="196.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">계측</text>
+<text x="46.0" y="214.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 100ms 샘플링</text>
+<text x="46.0" y="230.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 슬롯 잔량(bytes)</text>
+<text x="46.0" y="246.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 하트비트 지연(ms)</text>
+<text x="46.0" y="262.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· n_tup_ins 증분</text>
+<rect x="228" y="196" width="190" height="72" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="242.0" y="216.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">앱(컷오버 실험)</text>
+<text x="242.0" y="234.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">orders + outbox 한 트랜잭션</text>
+<text x="242.0" y="250.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">실패 시 같은 멱등키로 재시도</text>
+<text x="228.0" y="286.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">지연 = 커밋 시각 → 적용 워커가 t_applied를 찍은 시각 (폴링 오차 없음)</text>
+</svg></div><figcaption>그림 1. 게시자 1대, 구독자 2대, 하트비트와 계측 지점.</figcaption></figure>
+<p>테이블은 <code>shop</code> 스키마 6개다. 주문 20만 건, 이벤트 20만 건으로 시작하고 모든 테이블에 PK를 둔다(<code>REPLICA IDENTITY DEFAULT</code>). 부하는 짧은 트랜잭션 세 종류를 80/15/5로 섞었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>트랜잭션</th>
+<th>비중</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이벤트 적재</td>
+<td>80%</td>
+<td><code>INSERT order_events</code> 1건</td>
+</tr>
+<tr>
+<td>주문 생성</td>
+<td>15%</td>
+<td><code>INSERT orders</code> + <code>UPDATE orders</code></td>
+</tr>
+<tr>
+<td>세션</td>
+<td>5%</td>
+<td><code>INSERT sessions</code> + <code>DELETE sessions</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>INSERT만 넣으면 UPDATE·DELETE 경로의 비용을 못 본다. 실제 서비스의 쓰기는 지우고 고치는 일이 섞여 있고, 논리 복제는 그 세 가지를 모두 디코딩해야 한다.</p>
+<h2 id="3-지연을-잘못-재는-방법--그리고-고친-방법">3. 지연을 잘못 재는 방법 — 그리고 고친 방법</h2>
+<p>처음엔 구독자에서 이렇게 쟀다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> now() - t_send <span class="t-kw">AS</span> lag <span class="t-kw">FROM</span> shop.hb <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> id <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">1</span>;</code></pre></div>
+<p>이 값은 <strong>커밋 → 내가 조회한 시각</strong>이다. 100ms마다 폴링하면 지연에 최대 100ms가 얹힌다. 실제로 이 방식으로는 p50이 63ms로 나왔다. 같은 조건에서 실제 값은 4.7ms였다. <strong>13배 부풀려진 숫자</strong>다.</p>
+<p>두 가지로 고쳤다.</p>
+<p><strong>(1) 적용 시각을 행에 찍는다.</strong> 구독자에만 있는 컬럼을 <code>BEFORE INSERT</code> 트리거가 채운다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> shop.hb <span class="t-kw">ADD</span> <span class="t-kw">COLUMN</span> t_applied timestamptz;   <span class="t-cm">-- 구독자에만</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">FUNCTION</span> shop.hb_stamp() <span class="t-kw">RETURNS</span> <span class="t-kw">trigger</span> <span class="t-kw">AS</span> $$
+<span class="t-kw">BEGIN</span> NEW.t_applied := clock_timestamp(); <span class="t-kw">RETURN</span> NEW; <span class="t-kw">END</span> $$ <span class="t-kw">LANGUAGE</span> plpgsql;
+<span class="t-kw">CREATE</span> <span class="t-kw">TRIGGER</span> hb_stamp BEFORE <span class="t-kw">INSERT</span> <span class="t-kw">ON</span> shop.hb
+  <span class="t-kw">FOR</span> EACH <span class="t-kw">ROW</span> <span class="t-kw">EXECUTE</span> <span class="t-kw">FUNCTION</span> shop.hb_stamp();
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> shop.hb <span class="t-kw">ENABLE</span> REPLICA <span class="t-kw">TRIGGER</span> hb_stamp;</code></pre></div>
+<p>마지막 줄이 핵심이다. <strong>apply worker는 <code>session_replication_role = replica</code>로 돌기 때문에 일반 트리거는 발화하지 않는다.</strong> <code>ENABLE REPLICA TRIGGER</code>로 그 문맥에서만 발화시켜야 계측이 된다(이 함정은 연구노트 24에서 따로 다룬다).</p>
+<p><strong>(2) 큐 적체는 바이트로 따로 본다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> pg_wal_lsn_diff(pg_current_wal_insert_lsn(), confirmed_flush_lsn) <span class="t-kw">AS</span> behind_bytes
+<span class="t-kw">FROM</span> pg_replication_slots <span class="t-kw">WHERE</span> slot_name = <span class="t-st">'sub1_slot'</span>;</code></pre></div>
+<p>지연(ms)은 "지금 흐르는 물이 얼마나 늦었나", 잔량(bytes)은 "쌓인 물이 얼마나 되나"다. 이 둘은 다른 것을 말해 주고, 실무에서 먼저 움직이는 건 잔량이다.</p>
+<h2 id="4-결과--바닥값-5ms">4. 결과 — 바닥값 5ms</h2>
+<p>20초씩, 시나리오마다 2회. 게시자 TPS는 생성기가 직접 세고, 구독자 적용량은 <code>pg_stat_user_tables.n_tup_ins</code> 증가분으로 쟀다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th>실측 TPS</th>
+<th>적용/게시</th>
+<th>지연 p50</th>
+<th>지연 p95</th>
+<th>슬롯 잔량 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>요청 200 (2워커)</td>
+<td>184–200</td>
+<td>1.00</td>
+<td><strong>4.6–4.8ms</strong></td>
+<td>8.8–11.0ms</td>
+<td>33–53KB</td>
+</tr>
+<tr>
+<td>요청 500 (4워커)</td>
+<td>482–500</td>
+<td>1.00</td>
+<td><strong>4.7–5.4ms</strong></td>
+<td>9.1–9.5ms</td>
+<td>65–75KB</td>
+</tr>
+<tr>
+<td>요청 1,200 (8워커)</td>
+<td>1,027–1,082</td>
+<td>1.00</td>
+<td><strong>5.4–5.6ms</strong></td>
+<td>9.6–11.3ms</td>
+<td>147–173KB</td>
+</tr>
+<tr>
+<td>무제한 (16워커)</td>
+<td>814–987</td>
+<td>0.90–1.01</td>
+<td><strong>6.8–8.9ms</strong></td>
+<td>121–672ms</td>
+<td>184–228KB</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법:</p>
+<ul>
+<li><strong>p50은 처리량을 따라 오르지 않는다.</strong> 200 TPS와 1,050 TPS의 p50이 4.6ms와 5.5ms다. 이 바닥은 대략 "커밋 1회가 walsender를 깨우고, apply worker가 트랜잭션을 풀어 로컬에 쓰는" 고정 비용이다.</li>
+<li><strong>p95는 처리량이 문턱을 넘을 때 나타난다.</strong> 200~1,200 TPS에서는 p95가 9~11ms로 p50과 크게 다르지 않다. 무제한(1,000 TPS 근처)에서 121~672ms로 벌어진다. 다만 그 스파이크가 슬롯 잔량과 겹치지는 않았다(연구노트 14 §4) — 큐가 자란 것인지 호스트가 멈춘 것인지는 이 실험만으로 단정하지 않는다. p50만 보면 "우리 CDC는 5ms"라고 말하게 되고, 그 말은 피크에서 틀린 말이 된다.</li>
+<li><strong>적용/게시 1.00은 "따라간다"는 뜻</strong>이지 여유가 있다는 뜻이 아니다. 이 랩의 적용 워커는 초당 1,000~1,100건 근처에서 벽을 만났다(연구노트 15).</li>
+</ul>
+<h2 id="5-이-숫자를-그대로-인용하면-안-되는-이유">5. 이 숫자를 그대로 인용하면 안 되는 이유</h2>
+<ul>
+<li><strong>같은 호스트</strong>다. 실제 구간에서는 왕복 지연이 커밋 레이트만큼 쌓인다. 편도 20ms 링크에서 커밋 800/s면 커밋당 40ms가 기본으로 붙는다(연구노트 08의 sync 실험이 그 예).</li>
+<li><strong>4 vCPU 공유 호스트</strong>다. 커밋 p99가 100ms 단위로 튀는 구간이 있었고, 무제한 시나리오가 가장 재현성이 낮았다. 표의 범위가 그 흔적이다.</li>
+<li><strong>적용 워커 1개</strong>다. 테이블이 6개뿐이라 병렬 적용 이득이 없었다.</li>
+</ul>
+<p>그래도 이 랩에서 얻은 문장은 하나다. <strong>"CDC 지연의 p50은 링크와 고정 비용이 정하고, p95는 처리량이 문턱을 넘는 순간 나타난다."</strong> 앞의 것은 링크를 줄여야 하고, 뒤의 것은 적용 쪽 여유를 확인해야 한다. 다음 글에서 그 경계를 처리량으로 밀어붙여 확인한다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pg-failover-rto/"><span>이전 글</span><strong>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</strong></a><a class="pn next" href="/posts/2026-12-11-pg-vacuum-xid-bloat/"><span>다음 글</span><strong>지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "PostgreSQL 16.2 논리 복제를 3노드로 띄우고 커밋→적용 지연을 하트비트로 쟀다. 200 TPS에서 p50 4.6ms, 1,050 TPS에서도 p50 5.5ms — 지연의 바닥은 처리량이 아니라 왕복 한 번의 비용이다. 계측에서 폴링 오차를 없애는 방법(적용 시각을 apply worker 트리거로 찍기)과, 지연(ms)과 슬롯 잔량(bytes)을 함께 봐야 하는 이유까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/", "keywords": "PostgreSQL, CDC, 복제, 실측"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

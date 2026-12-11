@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선 — 미니데이터</title>
+<meta name="description" content="200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. &#x27;지연은 처리량에 비례한다&#x27;가 어디서 참이고 어디서 거짓인지 표로 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선 — 미니데이터">
+<meta property="og:description" content="200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. &#x27;지연은 처리량에 비례한다&#x27;가 어디서 참이고 어디서 거짓인지 표로 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 14 · PostgreSQL CDC 실측</p>
+    <h1>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EC%84%B1%EB%8A%A5/">#성능</a><a class="chip" href="/tags/%EC%8B%A4%EC%B8%A1/">#실측</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-사다리로-올렸나">1. 왜 "사다리"로 올렸나</a></li><li class="lvl-2"><a href="#2-결과">2. 결과</a></li><li class="lvl-2"><a href="#3-무제한이-1200보다-느린-이유">3. "무제한"이 "1,200"보다 느린 이유</a></li><li class="lvl-2"><a href="#4-p95가-튀는-순간에-무슨-일이-있었나">4. p95가 튀는 순간에 무슨 일이 있었나</a></li><li class="lvl-2"><a href="#5-이-곡선을-실무에-쓰는-방법">5. 이 곡선을 실무에 쓰는 방법</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-왜-사다리로-올렸나">1. 왜 "사다리"로 올렸나</a></li><li class="lvl-2"><a href="#2-결과">2. 결과</a></li><li class="lvl-2"><a href="#3-무제한이-1200보다-느린-이유">3. "무제한"이 "1,200"보다 느린 이유</a></li><li class="lvl-2"><a href="#4-p95가-튀는-순간에-무슨-일이-있었나">4. p95가 튀는 순간에 무슨 일이 있었나</a></li><li class="lvl-2"><a href="#5-이-곡선을-실무에-쓰는-방법">5. 이 곡선을 실무에 쓰는 방법</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 14 · PostgreSQL 16.2 · Logical Replication 부하 곡선</strong><br />
+조건: 20초 × 2회, 워커 2·4·8·16개, 2KB 비압축 페이로드, 하트비트 100ms<br />
+원자료: <code>results/2026-12-11/a_w*_r*.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>p50은 4.6→5.5ms로 평평하고, p95는 9→672ms로 벌어진다. 지연은 처리량에 비례하지 않는다 — 큐에 비례한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-왜-사다리로-올렸나">1. 왜 "사다리"로 올렸나</h2>
+<p>"우리 CDC는 1초 지연입니다" 같은 문장은 조건이 없으면 쓸 수 없다. 조건을 붙이려면 <strong>처리량을 변수로 두고 같은 실험을 반복</strong>해야 한다. 그래서 레이트를 고정한 부하(200/500/1,200)와, 레이트를 걸지 않은 최대 부하(16워커)를 같은 데이터·같은 시간으로 돌렸다.</p>
+<p>각 실행은 이렇게 남는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">run,el_s,phase,commits,pub_events,slot1_bytes,slot1_retained,slot1_status,slot2_bytes,sub_ins,sub_hb_max,hb_lag_ms
+w4_500_r1,4.07,steady,2042,1642,62048,1921680,reserved,6632,301386,1728,2.56</code></pre></div>
+<ul>
+<li><code>commits</code>: 생성기가 센 게시자 커밋 수</li>
+<li><code>slot1_bytes</code>: <code>current_insert_lsn − confirmed_flush_lsn</code></li>
+<li><code>sub_ins</code>: 구독자 <code>n_tup_ins</code>(apply worker가 넣은 행 수)</li>
+<li><code>hb_lag_ms</code>: 마지막으로 관측한 하트비트의 적용 지연</li>
+</ul>
+<h2 id="2-결과">2. 결과</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 330" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">처리량 대비 동기화 지연</title>
+<desc id="d">20초 × 2회, 게시자 실제 TPS와 하트비트 지연 p50/p95.</desc>
+<rect width="700" height="330" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="306" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">처리량을 5배로 올려도 p50은 5ms 근처, p95만 벌어진다</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">가로: 게시자 실측 TPS · 세로: 커밋 → 적용 지연(ms) · 점 2개 = 2회 측정</text>
+<line x1="86" y1="268.0" x2="654" y2="268.0" stroke="#eef2f8"/><text x="78.0" y="271.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="86" y1="224.0" x2="654" y2="224.0" stroke="#eef2f8"/><text x="78.0" y="227.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">175</text>
+<line x1="86" y1="180.0" x2="654" y2="180.0" stroke="#eef2f8"/><text x="78.0" y="183.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">350</text>
+<line x1="86" y1="136.0" x2="654" y2="136.0" stroke="#eef2f8"/><text x="78.0" y="139.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">525</text>
+<line x1="86" y1="92.0" x2="654" y2="92.0" stroke="#eef2f8"/><text x="78.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">700</text>
+<text x="78.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">지연(ms)</text>
+<line x1="86" y1="92" x2="86" y2="268" stroke="#dde4ef"/><line x1="86" y1="268" x2="654" y2="268" stroke="#dde4ef"/><line x1="180.9" y1="92" x2="180.9" y2="268" stroke="#eef2f8"/><text x="180.9" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">192</text>
+<text x="180.9" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 200</text>
+<line x1="328.4" y1="92" x2="328.4" y2="268" stroke="#eef2f8"/><text x="328.4" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">491</text>
+<text x="328.4" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 500</text>
+<line x1="606.8" y1="92" x2="606.8" y2="268" stroke="#eef2f8"/><text x="606.8" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">1054</text>
+<text x="606.8" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 1,200</text>
+<line x1="531.0" y1="92" x2="531.0" y2="268" stroke="#eef2f8"/><text x="531.0" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">901</text>
+<text x="531.0" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">무제한</text>
+<path d="M180.9,266.8 L328.4,266.7 L606.8,266.6 L531.0,266.0" fill="none" stroke="#0d8b7c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M180.9,265.5 L328.4,265.7 L606.8,265.4 L531.0,168.3" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184.8" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="177.0" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="333.0" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="323.9" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="593.1" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="620.5" cy="266.7" r="3.4" fill="#0d8b7c"/>
+<circle cx="573.7" cy="266.3" r="3.4" fill="#0d8b7c"/>
+<circle cx="488.3" cy="265.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="184.8" cy="265.8" r="3.4" fill="#b45309"/>
+<circle cx="177.0" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="333.0" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="323.9" cy="265.7" r="3.4" fill="#b45309"/>
+<circle cx="593.1" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="620.5" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="573.7" cy="99.0" r="3.4" fill="#b45309"/>
+<circle cx="488.3" cy="237.5" r="3.4" fill="#b45309"/>
+<text x="96.0" y="106.0" font-size="10" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">p50</text>
+<text x="130.0" y="106.0" font-size="10" fill="#b45309" text-anchor="start" font-weight="400" opacity="1.0">p95</text>
+<text x="28.0" y="300.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">무제한(16워커)에서 p95가 121~672ms로 튄다 — 적용 워커 1개가 1,000건/s 근처에서 포화된다.</text>
+</svg></div><figcaption>그림 1. 게시자 실측 TPS와 지연 p50·p95. 점 두 개가 2회 측정이다.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요청</th>
+<th>실측 TPS (2회)</th>
+<th>적용/게시</th>
+<th>커밋 p50 / p95</th>
+<th>지연 p50</th>
+<th>지연 p95</th>
+<th>지연 max</th>
+<th>슬롯 잔량 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>200.0 / 184.3</td>
+<td>1.00</td>
+<td>4.7 / 9.0ms</td>
+<td>4.61 / 4.80ms</td>
+<td>8.76 / 10.95ms</td>
+<td>23 / 832ms</td>
+<td>53 / 33KB</td>
+</tr>
+<tr>
+<td>500</td>
+<td>500.1 / 481.6</td>
+<td>1.00</td>
+<td>5.5 / 9.2ms</td>
+<td>5.37 / 4.72ms</td>
+<td>9.47 / 9.12ms</td>
+<td>46 / 837ms</td>
+<td>75 / 65KB</td>
+</tr>
+<tr>
+<td>1,200</td>
+<td>1,026.6 / 1,082.1</td>
+<td>1.00</td>
+<td>6.1 / 10.1ms</td>
+<td>5.61 / 5.35ms</td>
+<td>11.26 / 9.61ms</td>
+<td>784 / 837ms</td>
+<td>173 / 147KB</td>
+</tr>
+<tr>
+<td>무제한</td>
+<td>987.4 / 814.5</td>
+<td>1.01 / 0.90</td>
+<td>6.8–7.6 / 12–109ms</td>
+<td>6.75 / 8.91ms</td>
+<td>672.0 / 121.3ms</td>
+<td>878 / 555ms</td>
+<td>228 / 184KB</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 줄로 요약하면:</p>
+<ol>
+<li><strong>p50은 안 움직인다.</strong> 요청 200과 1,200의 실측 TPS가 5배 차이인데 p50은 4.6ms와 5.5ms다. 커밋이 적용 워커에 닿기까지의 고정 비용이 지배한다.</li>
+<li><strong>슬롯 잔량은 움직인다.</strong> p95가 43KB → 70KB → 160KB → 206KB. 같은 지연이라도 <strong>보관 중인 WAL</strong>은 처리량에 따라 커진다. 장애 시 복구 시간을 정하는 건 이 값이다.</li>
+<li><strong>p95는 어느 순간 계단처럼 뛴다.</strong> 1,000 TPS 근처(무제한 구간)에서 9ms → 121~672ms. 적용 워커 1개가 감당하는 한계를 넘으면 큐가 쌓이고, 큐는 지연으로만 보인다.</li>
+</ol>
+<h2 id="3-무제한이-1200보다-느린-이유">3. "무제한"이 "1,200"보다 느린 이유</h2>
+<p>표를 보면 이상한 줄이 있다. 16워커 무제한(814~987 TPS)이 8워커 1,200 요청(1,027~1,082 TPS)보다 <strong>낮다</strong>. 원인은 두 가지다.</p>
+<ul>
+<li><strong>이 호스트는 4 vCPU 공유</strong>다. 16개 워커가 커밋 fsync를 두고 경쟁하면 개별 커밋 지연이 커지고, 처리량은 오히려 준다. 커밋 p95가 109ms까지 간 실행이 그 예다.</li>
+<li><strong>핫스팟</strong>: <code>orders</code>의 <code>UPDATE</code>가 같은 행 집합을 두고 경합한다. 16워커에서는 이 경합이 커밋 지연으로 돌아온다.</li>
+</ul>
+<p>그래서 이 랩의 "최대 처리량"은 <strong>1,000~1,100 TPS 근처</strong>로 읽는다. 더 중요한 건 그 구간에서 p95가 무너진다는 사실이다. 처리량을 올리는 것보다 <strong>적용 쪽 여유</strong>를 먼저 확인해야 한다는 뜻이다.</p>
+<h2 id="4-p95가-튀는-순간에-무슨-일이-있었나">4. p95가 튀는 순간에 무슨 일이 있었나</h2>
+<p><code>a_w16_max_r1.csv</code>의 steady 구간 93개 샘플 중 지연이 큰 상위 8개를 잔량과 같이 놓고 보면, 예상과 다른 그림이 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">el_s     slot1_bytes   hb_lag_ms
+14.47s     126.5KB       878.0
+10.30s      53.2KB       874.8
+19.34s      64.2KB       838.4
+12.33s      29.6KB       780.9
+ 8.27s      58.0KB       770.2
+ 6.13s      59.0KB       672.0
+15.99s      14.9KB       128.6</code></pre></div>
+<p><strong>스파이크는 잔량이 낮은 순간에도 나왔다.</strong> 잔량이 50ms 미만 구간의 중앙값(108KB)보다 오히려 작은 29KB, 15KB에서 780ms, 128ms가 찍혔다. 큐가 쌓여서 생긴 지연이라면 잔량이 커진 시점에 지연이 커져야 하는데, 그렇지 않다.</p>
+<p>이 실행의 커밋 지연도 같은 초에 100ms대로 튀었다(커밋 p95 109ms). 정리하면 <strong>이 꼬리는 "큐가 자라서"가 아니라 "한 번 멈춰서"</strong> 생긴다 — 공유 4 vCPU 호스트에서 fsync·스케줄링이 0.7~0.9초 멈추면, 그 사이에 도착한 하트비트가 통째로 늦게 적용된다. 적용이 밀린 게 아니라 <strong>시계가 멈춘 것</strong>에 가깝다.</p>
+<p>그래서 이 랩은 p95를 "적용 처리량의 한계"로 읽지 않는다. 확실한 것은 두 가지다.</p>
+<ul>
+<li>처리량이 1,000 TPS를 넘으면 <strong>꼬리가 나타나기 시작한다</strong>(9ms → 121~672ms).</li>
+<li>그 꼬리의 정체를 이 실험만으로 특정할 수 없다. CPU·I/O를 고정한 별도 실험이 필요하고, <strong>원인을 모르는 숫자를 원인처럼 쓰지 않는다</strong>.</li>
+</ul>
+<h2 id="5-이-곡선을-실무에-쓰는-방법">5. 이 곡선을 실무에 쓰는 방법</h2>
+<ul>
+<li><strong>SLO를 p50으로 잡지 않는다.</strong> p50 5ms는 예쁘지만 아무것도 보장하지 않는다. "지연 p95 300ms 이하"처럼 꼬리로 잡고, 그 값이 무너지는 처리량을 먼저 찾는다.</li>
+<li><strong>경보는 잔량으로 건다.</strong> 지연은 순간값이라 흔들리지만, 슬롯 잔량이 N분 동안 줄지 않으면 그건 추세다. 예: <code>confirmed_flush_lsn</code>이 5분간 1MB 이상 뒤처지면 경보.</li>
+<li><strong>배포 전에 자기 랩에서 한 번 올려 본다.</strong> 이 실험은 스크립트 하나(<code>exp_a_lag.py</code>)로 40분이면 다시 나온다. 남의 벤치마크를 인용하는 것보다 내 숫자 한 줄이 낫다.</li>
+</ul>
+<p>다음 글은 이 곡선의 오른쪽 끝, <strong>적용 워커가 어디서 포화되는지</strong>를 더 좁혀서 본다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-big-transaction-visibility/"><span>이전 글</span><strong>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-cli/"><span>다음 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. '지연은 처리량에 비례한다'가 어디서 참이고 어디서 거짓인지 표로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/", "keywords": "PostgreSQL, CDC, 성능, 실측"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

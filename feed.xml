@@ -8,6 +8,217 @@
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
   <lastBuildDate>Fri, 11 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
+    <title>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 20 · PostgreSQL 16.2 · 논리 복제 기반 계획된 전환(switchover)</strong><br />
+조건: 앱 200 TPS(주문+아웃박스 1트랜잭션, 멱등키 재시도) · 아웃박스 릴레이 동시 실행 · 5회 반복<br />
+원자료: <code>results/2026-12-11/c_round_safe_r*.json</code>, <code>c_events_*.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>컷오버는 761ms에 끝났고, 그중 603ms가 drain이다. 승격은 39ms다 — 어디를 손봐야 하는지가 숫자로 보인다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-무중단의-정의부터">1. "무중단"의 정의부터</h2>
+<p>무중단 전환이라고 하면 "사용자가 못 느낀다"는 뜻으로 쓰인다. 실제로 측정 가능한 정의는 이렇게 쪼갠다.</p>
+<ul>
+<li><strong>쓰기 중단 시간</strong>: 앱이 <code>INSERT</code>를 성공시키지 못한 구간 (이 랩: 재시도 포함 약 0.7초)</li>
+<li><strong>데이터 유실</strong>: 동결 시점까지 커밋된 행이 새 프라이머리에 없는가 (이 랩: 0행)</li>
+<li><strong>중복</strong>: 같은 업무가 두 번 처리됐는가 (이 랩: 0건)</li>
+</ul>
+<p>이 세 개를 다 만족해야 "무중단"이라고 부른다. 하나라도 빠지면 그냥 "짧은 중단"이다.</p>
+<h2 id="2-6단계">2. 6단계</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">무중단 컷오버 단계 분해</title>
+<desc id="d">5회 컷오버의 단계별 소요. 총 759~868ms 중 drain이 79%.</desc>
+<rect width="700" height="300" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="276" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">컷오버 761ms의 내역 — 5회 중 4회가 760ms 근처</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">동결 50ms · drain 603ms · 시퀀스 32ms · 승격 39ms · 첫 쓰기 24ms</text>
+<line x1="70" y1="236.0" x2="660" y2="236.0" stroke="#eef2f8"/><text x="62.0" y="239.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="70" y1="200.0" x2="660" y2="200.0" stroke="#eef2f8"/><text x="62.0" y="203.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">238</text>
+<line x1="70" y1="164.0" x2="660" y2="164.0" stroke="#eef2f8"/><text x="62.0" y="167.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">475</text>
+<line x1="70" y1="128.0" x2="660" y2="128.0" stroke="#eef2f8"/><text x="62.0" y="131.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">712</text>
+<line x1="70" y1="92.0" x2="660" y2="92.0" stroke="#eef2f8"/><text x="62.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">950</text>
+<text x="62.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">ms</text>
+<line x1="70" y1="92" x2="70" y2="236" stroke="#dde4ef"/><line x1="70" y1="236" x2="660" y2="236" stroke="#dde4ef"/><rect x="106.0" y="230.1" width="46" height="5.9" fill="#9aa6b5"/><rect x="106.0" y="138.7" width="46" height="91.4" fill="#0d8b7c"/><rect x="106.0" y="133.7" width="46" height="5.0" fill="#7cc3b7"/><rect x="106.0" y="127.8" width="46" height="5.9" fill="#3f5a75"/><rect x="106.0" y="124.0" width="46" height="3.8" fill="#b45309"/><text x="129.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="129.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr1</text>
+<rect x="224.0" y="228.8" width="46" height="7.2" fill="#9aa6b5"/><rect x="224.0" y="124.4" width="46" height="104.4" fill="#0d8b7c"/><rect x="224.0" y="119.4" width="46" height="5.1" fill="#7cc3b7"/><rect x="224.0" y="112.1" width="46" height="7.2" fill="#3f5a75"/><rect x="224.0" y="107.8" width="46" height="4.3" fill="#b45309"/><text x="247.0" y="101.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">846</text>
+<text x="247.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr2</text>
+<rect x="342.0" y="228.0" width="46" height="8.0" fill="#9aa6b5"/><rect x="342.0" y="137.3" width="46" height="90.8" fill="#0d8b7c"/><rect x="342.0" y="132.6" width="46" height="4.7" fill="#7cc3b7"/><rect x="342.0" y="125.3" width="46" height="7.3" fill="#3f5a75"/><rect x="342.0" y="121.8" width="46" height="3.5" fill="#b45309"/><text x="365.0" y="115.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">753</text>
+<text x="365.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr3</text>
+<rect x="460.0" y="228.3" width="46" height="7.7" fill="#9aa6b5"/><rect x="460.0" y="136.4" width="46" height="91.8" fill="#0d8b7c"/><rect x="460.0" y="132.6" width="46" height="3.8" fill="#7cc3b7"/><rect x="460.0" y="127.7" width="46" height="4.9" fill="#3f5a75"/><rect x="460.0" y="125.6" width="46" height="2.1" fill="#b45309"/><text x="483.0" y="119.6" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">728</text>
+<text x="483.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr4</text>
+<rect x="578.0" y="228.5" width="46" height="7.5" fill="#9aa6b5"/><rect x="578.0" y="137.7" width="46" height="90.8" fill="#0d8b7c"/><rect x="578.0" y="132.9" width="46" height="4.8" fill="#7cc3b7"/><rect x="578.0" y="127.6" width="46" height="5.2" fill="#3f5a75"/><rect x="578.0" y="124.0" width="46" height="3.6" fill="#b45309"/><text x="601.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="601.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr5</text>
+<rect x="70" y="258" width="9" height="9" rx="2" fill="#9aa6b5"/><text x="84.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">동결</text>
+<rect x="166" y="258" width="9" height="9" rx="2" fill="#0d8b7c"/><text x="180.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">drain</text>
+<rect x="262" y="258" width="9" height="9" rx="2" fill="#7cc3b7"/><text x="276.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">시퀀스</text>
+<rect x="358" y="258" width="9" height="9" rx="2" fill="#3f5a75"/><text x="372.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">승격</text>
+<rect x="454" y="258" width="9" height="9" rx="2" fill="#b45309"/><text x="468.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">첫 쓰기</text>
+<text x="28.0" y="284.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">유실 0행 · 중복 0건 · 아웃박스 중복 0건 (5/5). 단계를 빼면: 동결 생략 4~5행 유실, 시퀀스 생략 시 첫 쓰기 실패.</text>
+</svg></div><figcaption>그림 1. 5회 컷오버의 단계별 소요.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>단계</th>
+<th>하는 일</th>
+<th>왜 필요한가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>동결</td>
+<td><code>ALTER SYSTEM SET default_transaction_read_only=on</code> + <code>pg_reload_conf()</code></td>
+<td>이 시점 이후 새 쓰기를 막아 "유실 경계"를 만든다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>drain</td>
+<td>슬롯 잔량이 0이 될 때까지 대기</td>
+<td>동결 전 커밋까지 구독자에 반영</td>
+</tr>
+<tr>
+<td>3</td>
+<td>시퀀스 동기화</td>
+<td>6개 시퀀스 <code>last_value</code>를 <code>setval</code>로 복사</td>
+<td>논리 복제는 시퀀스를 복제하지 않는다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>승격</td>
+<td>구독자에서 <code>DISABLE</code> → <code>SET (slot_name=NONE)</code> → <code>DROP SUBSCRIPTION</code></td>
+<td>apply를 멈추고 쓰기 가능한 일반 DB로</td>
+</tr>
+<tr>
+<td>5</td>
+<td>앱 재지정</td>
+<td>커넥션을 새 포트로, 같은 멱등키로 재시도</td>
+<td>첫 성공 시각이 사용자 관점의 복구 시각</td>
+</tr>
+<tr>
+<td>6</td>
+<td>검증</td>
+<td>행 수·멱등키 누락·중복·시퀀스 삽입 테스트</td>
+<td>"성공했다"를 증명</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="동결은-왜-pg_ctl-stop이-아니라-read-only인가">동결은 왜 <code>pg_ctl stop</code>이 아니라 read-only인가</h3>
+<p><code>stop</code>은 커넥션이 끊기고, 앱이 "실패"로 기록한다. read-only는 <strong>이미 열린 커넥션이 살아 있고 새 트랜잭션만 거부</strong>된다. 재연결 비용이 사라지고, 앱 입장에서는 "잠깐 실패 후 재시도"로 보인다. 재시작이 없으니 버퍼도 그대로다.</p>
+<h2 id="3-결과--5회">3. 결과 — 5회</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>p50</th>
+<th>min–max</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>동결 효과</td>
+<td>49.7ms</td>
+<td>38.7–52.5</td>
+</tr>
+<tr>
+<td>drain</td>
+<td><strong>603.3ms</strong></td>
+<td>598.9–688.5</td>
+</tr>
+<tr>
+<td>시퀀스 동기화</td>
+<td>31.6ms</td>
+<td>25.2–33.5</td>
+</tr>
+<tr>
+<td>승격</td>
+<td>38.9ms</td>
+<td>32.3–47.9</td>
+</tr>
+<tr>
+<td>첫 쓰기</td>
+<td>24.0ms</td>
+<td>13.8–28.4</td>
+</tr>
+<tr>
+<td><strong>총계</strong></td>
+<td><strong>761.4ms</strong></td>
+<td><strong>758.8–868.3</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>무결성:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>5회 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>유실 행</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>중복 멱등키</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>아웃박스 중복 발행</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>행 수 일치(<code>동결 시점 + 컷오버 후 쓰기</code>)</td>
+<td><strong>5/5</strong></td>
+</tr>
+<tr>
+<td>시퀀스 삽입 테스트</td>
+<td>5/5 성공</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-동결-효과가-49ms나-걸리는-이유">4. 동결 효과가 49ms나 걸리는 이유</h2>
+<p><code>pg_reload_conf()</code>는 신호를 보내고 끝난다. 실제 파라미터 반영은 각 백엔드가 다음 트랜잭션을 시작할 때다. 그래서 "명령이 끝난 시각"과 "첫 쓰기가 거부된 시각" 사이에 간격이 생긴다.</p>
+<p>이 랩의 측정은 5ms 간격으로 쓰기를 시도하며 첫 거부 시각을 잡았다. 38.7~52.5ms는 <strong>백엔드가 GUC를 다시 읽는 주기 + 시도 간격</strong>이다. 이 시간 동안의 쓰기는 <strong>성공한다.</strong> 즉 동결 시점은 "명령한 시각"이 아니라 <strong>"첫 거부가 확인된 시각"</strong> 으로 잡아야 한다. 안 그러면 그 사이 커밋이 유실 후보가 된다.</p>
+<h2 id="5-drain이-603ms인-이유">5. drain이 603ms인 이유</h2>
+<p>부하가 200 TPS이고 적용 지연 p50이 5ms인데, drain이 0.6초 걸린다. 세 가지가 겹친다.</p>
+<ol>
+<li><strong>마지막 커밋의 적용</strong> (수 ms)</li>
+<li><strong>walsender → apply worker 왕복</strong>: 확인 응답이 <code>confirmed_flush_lsn</code>으로 올라오는 데 걸리는 시간</li>
+<li><strong>잔량 0 판정의 폴링 간격</strong>(이 랩은 10ms)</li>
+</ol>
+<p>여기에 <strong>적용 중인 트랜잭션이 길면</strong> 그만큼 더 걸린다(연구노트 16). 실제로 이 랩에서 drain은 598.9~688.5ms로 안정적이었는데, 이는 부하가 짧은 트랜잭션뿐이었기 때문이다. 배치가 섞여 있으면 drain은 초 단위가 된다.</p>
+<h2 id="6-앱-쪽에서-필요한-것">6. 앱 쪽에서 필요한 것</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> write_order(key):                      <span class="t-cm"># 멱등키는 업무 단위로 고정</span>
+    <span class="t-kw">while</span> <span class="t-kw">True</span>:
+        <span class="t-kw">try</span>:
+            <span class="t-kw">with</span> conn.transaction():
+                order = insert_order(key)
+                insert_outbox(order, key)
+            <span class="t-kw">return</span> order
+        <span class="t-kw">except</span> (OperationalError, ReadOnlySqlTransaction, UniqueViolation):
+            reconnect()                    <span class="t-cm"># 포트가 바뀌었을 수 있다</span>
+            sleep(<span class="t-num">0.01</span>)</code></pre></div>
+<ul>
+<li><strong>같은 멱등키로 재시도</strong>해야 중복이 안 생긴다. 새 키로 재시도하면 컷오버 순간에 두 번 결제된다.</li>
+<li><strong>read-only 예외를 재시도 대상으로</strong> 분류해야 한다. 이걸 "치명적 오류"로 처리하면 컷오버가 곧 장애가 된다.</li>
+<li><strong>커넥션 풀은 포트/호스트 변경을 감지</strong>해야 한다. 이 랩의 앱은 10ms마다 재연결을 시도했다.</li>
+</ul>
+<h2 id="7-이-랩이-재현하지-않은-것">7. 이 랩이 재현하지 않은 것</h2>
+<ul>
+<li><strong>실제 링크</strong>에서의 drain(왕복 20ms면 확인 응답만 20~40ms 늘어난다)</li>
+<li><strong>커넥션 프록시</strong>(pgbouncer, ProxySQL)를 통한 재지정</li>
+<li><strong>여러 애플리케이션 인스턴스</strong>가 동시에 재지정되는 상황</li>
+<li><strong>읽기 트래픽</strong>이 남아 있는 상태(읽기는 read-only에서도 되므로 실제로는 계속 서비스된다)</li>
+</ul>
+<p>다음 글은 이 761ms에서 <strong>가장 큰 조각인 drain</strong>을 더 파본다. 컷오버 시간을 줄이려면 promote가 아니라 drain을 손봐야 한다.</p>]]></content:encoded>
+  </item>
+  <item>
     <title>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</guid>
@@ -3190,6 +3401,142 @@ SHOW autovacuum_analyze_threshold;      <span class="t-cm">-- 50   (최소 50행
 <p>다음 글부터는 주제를 바꾼다. 같은 DB에서 <strong>시계열 메트릭의 이상을 어떻게 정의하고 잡을 것인가</strong> — 임계값·Z-score·MAD·EWMA·KS 검정을 같은 데이터에 걸어 비교한 실측으로 넘어간다.</p>]]></content:encoded>
   </item>
   <item>
+    <title>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>구독자 적용을 멈추고 30초간 계속 썼더니 게시자는 100.4MB의 WAL을 보관했다(3.34MB/s). 게시자 TPS는 1,093, 쓰기 오류는 0건 — 게시자는 아무 문제 없이 계속 쓴다. 이게 왜 위험한지, 무엇을 지표로 봐야 하는지(pg_wal 크기가 아니라 restart_lsn과의 차이), 그리고 한계 안에서 돌아왔을 때 100MB를 4.7초에 소화한 기록.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 17 · PostgreSQL 16.2 · 복제 슬롯 WAL 보관</strong><br />
+조건: 구독자 A <code>ALTER SUBSCRIPTION sub1 DISABLE</code>(슬롯 유지) · 2KB 비압축 행 · <code>max_slot_wal_keep_size=-1</code><br />
+원자료: <code>results/2026-12-11/b_slot.csv</code>, <code>b_summary.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>구독자가 죽어도 게시자는 아무 증상을 보이지 않는다. 증상은 디스크에만 나타나고, 그때는 이미 늦다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-슬롯은-구독자의-위치를-기억한다">1. 슬롯은 "구독자의 위치"를 기억한다</h2>
+<p>논리 복제 슬롯은 <code>restart_lsn</code>(이 지점부터는 아직 구독자가 필요로 한다)을 들고 있다. 게시자는 그 지점보다 뒤의 WAL을 <strong>지울 수 없다.</strong> 구독자가 살아 있으면 <code>confirmed_flush_lsn</code>이 계속 앞으로 나가고, 게시자는 뒤를 지운다. 구독자가 멈추면 그 진행이 멈추고, 게시자는 <strong>모든 새 WAL을 보관</strong>한다.</p>
+<p>이건 정상 동작이다. 문제는 <strong>게시자가 그것을 알려주지 않는다</strong>는 점이다.</p>
+<h2 id="2-실측--30초-구독자-없이">2. 실측 — 30초, 구독자 없이</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 320" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">구독자 중단 시 슬롯 WAL 적체</title>
+<desc id="d">게시자가 슬롯 때문에 보관하는 WAL. 가드 유무에 따라 3.3MB/s 증가와 상한이 갈린다.</desc>
+<rect width="700" height="320" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="296" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">슬롯 하나가 붙잡은 WAL — 30초에 100MB, 가드를 켜면 11~29초에 상한</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">세로: current_insert_lsn − restart_lsn (MB) · 가로: 구독자 중단 후 경과(s)</text>
+<line x1="78" y1="258.0" x2="640" y2="258.0" stroke="#eef2f8"/><text x="70.0" y="261.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="78" y1="214.5" x2="640" y2="214.5" stroke="#eef2f8"/><text x="70.0" y="218.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">28</text>
+<line x1="78" y1="171.0" x2="640" y2="171.0" stroke="#eef2f8"/><text x="70.0" y="174.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">56</text>
+<line x1="78" y1="127.5" x2="640" y2="127.5" stroke="#eef2f8"/><text x="70.0" y="131.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">84</text>
+<line x1="78" y1="84.0" x2="640" y2="84.0" stroke="#eef2f8"/><text x="70.0" y="87.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">112</text>
+<text x="70.0" y="74.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">MB</text>
+<line x1="78" y1="84" x2="78" y2="258" stroke="#dde4ef"/><line x1="78" y1="258" x2="640" y2="258" stroke="#dde4ef"/><text x="78.0" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">0s</text>
+<text x="202.0" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">15s</text>
+<text x="326.1" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">30s</text>
+<text x="450.1" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">45s</text>
+<text x="574.2" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">60s</text>
+<line x1="78" y1="158.6" x2="640" y2="158.6" stroke="#dde4ef" stroke-dasharray="4 4"/><text x="636.0" y="152.6" font-size="9" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">가드 64MB</text>
+<line x1="78" y1="233.1" x2="640" y2="233.1" stroke="#dde4ef" stroke-dasharray="2 3"/><text x="636.0" y="227.1" font-size="9" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">가드 16MB</text>
+<path d="M86.4,239.5 L88.1,238.2 L89.7,236.8 L91.4,235.4 L93.1,233.8 L94.7,232.4 L96.4,231.0 L98.0,229.8 L99.7,228.2 L101.3,226.8 L103.0,225.4 L104.7,224.2 L106.4,222.8 L108.0,221.4 L109.7,220.2 L111.3,218.9 L113.0,217.7 L114.6,216.4 L116.3,215.1 L117.9,213.9 L119.6,212.9 L121.3,211.6 L123.0,210.2 L124.6,208.7 L126.3,207.4 L127.9,206.2 L129.6,205.0 L131.3,203.7 L132.9,202.7 L134.6,202.5 L136.2,202.5 L138.0,202.5 L139.6,202.5 L141.3,201.9 L142.9,200.5 L144.6,199.4 L146.2,198.0 L147.9,196.7 L149.5,195.5 L151.2,194.3 L152.8,193.1 L154.6,192.2 L156.2,190.9 L157.9,189.8 L159.5,189.0 L161.2,188.0 L162.8,188.0 L164.5,188.0 L166.2,188.0 L167.8,188.0 L169.5,188.0 L171.3,187.1 L172.9,186.0 L174.6,184.9 L176.2,183.8 L178.0,182.7 L179.6,181.6 L181.3,180.5 L182.9,180.2 L184.6,180.2 L186.2,180.2 L187.9,180.2 L189.6,180.2 L191.3,180.2 L192.9,180.2 L194.6,179.5 L196.3,178.3 L197.9,176.9 L199.6,175.6 L201.2,174.4 L202.9,173.2 L204.5,172.9 L206.2,172.9 L207.8,172.9 L209.5,172.9 L211.2,172.9 L212.9,171.7 L214.5,170.5 L216.2,169.2 L217.8,168.0 L219.5,166.8 L221.1,165.7 L222.8,164.7 L224.5,163.8 L226.1,162.5 L227.8,161.4 L229.4,160.2 L231.2,159.0 L232.8,157.8 L234.5,156.6 L236.1,155.3 L237.8,154.0 L239.4,153.7 L241.1,153.7 L242.7,153.7 L244.4,153.7 L246.0,153.4 L247.7,152.2 L249.4,150.9 L251.1,149.7 L252.7,148.6 L254.4,147.2 L256.0,145.8 L257.7,144.6 L259.4,143.8 L261.0,143.8 L262.7,143.8 L264.4,143.8 L266.1,143.8 L267.7,143.4 L269.4,142.3 L271.0,141.2 L272.7,139.8 L274.3,138.5 L276.0,137.2 L277.6,136.1 L279.3,135.9 L280.9,135.9 L282.6,135.9 L284.3,135.9 L286.0,135.8 L287.6,134.8 L289.3,133.6 L290.9,132.4 L292.6,131.4 L294.2,130.2 L295.9,128.9 L297.6,127.7 L299.2,126.9 L300.9,125.9 L302.5,124.7 L304.3,123.5 L305.9,122.3 L307.6,121.1 L309.2,119.8 L310.9,118.7 L312.5,117.5 L314.2,116.1 L315.8,114.7 L317.5,113.5 L319.2,112.3 L320.9,111.1 L322.5,110.0 L324.2,108.9 L325.8,107.8 L327.5,106.7 L329.1,105.6 L330.8,104.6 L332.5,103.7 L334.1,102.6 L335.8,102.0" fill="none" stroke="#b45309" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="329.8" y="94.0" font-size="9.5" fill="#b45309" text-anchor="end" font-weight="400" opacity="1.0">가드 없음(−1) 3.34MB/s</text>
+<path d="M395.6,232.9 L397.4,232.9 L399.0,231.8 L400.7,230.7 L402.3,229.5 L404.0,228.3 L405.6,227.1 L407.3,225.9 L408.9,224.9 L410.6,224.0 L412.3,223.1 L414.0,222.1 L415.6,221.0 L417.3,220.8 L419.0,220.8 L420.6,220.8 L422.3,220.8 L423.9,220.8 L425.6,220.3 L427.2,219.2 L428.9,218.2 L430.5,217.1 L432.2,215.9 L433.8,214.8 L435.6,214.5 L437.2,214.5 L438.9,214.5 L440.5,214.5 L442.2,214.5 L443.8,214.2 L445.5,212.4 L447.2,211.1 L448.8,209.9 L450.5,208.9 L452.2,207.6 L453.9,206.4 L455.5,206.0 L457.2,206.0 L458.8,206.0 L460.5,206.0 L462.1,206.0 L463.8,205.6 L465.4,204.5 L467.1,203.2 L468.8,202.0 L470.5,200.7 L472.1,199.5 L473.8,198.3 L475.4,197.1 L477.1,196.7 L478.7,196.7 L480.4,196.7 L482.1,196.7 L483.8,196.7 L485.4,196.0 L487.1,194.7 L488.7,193.4 L490.4,192.0 L492.1,190.8 L493.7,189.6 L495.4,188.4 L497.0,187.9 L498.7,187.9 L500.3,187.9 L502.0,187.9 L503.6,187.9 L505.3,187.4 L507.0,186.2 L508.7,185.0 L510.3,183.4 L512.0,182.0 L513.6,180.4 L515.3,178.9 L516.9,177.5 L518.6,176.7 L520.3,176.7 L521.9,176.7 L523.6,176.7 L525.2,176.7 L526.9,176.0 L528.6,174.5 L530.3,173.2 L531.9,171.9 L533.6,170.7 L535.2,169.4 L536.9,167.9 L538.5,167.2 L540.2,167.2 L541.8,167.2 L543.5,167.2 L545.2,167.2 L546.9,167.2 L548.5,167.2 L550.2,166.8 L551.8,165.8 L553.5,164.7 L555.2,164.3 L556.8,164.1 L558.5,163.8 L560.1,163.5 L561.9,163.4 L563.5,163.2 L565.2,163.2 L566.8,163.2 L568.5,163.2 L570.1,163.2 L571.8,162.1 L573.4,161.4 L575.2,161.0 L576.8,160.5 L578.5,159.9 L580.1,158.7 L581.8,157.9 L583.4,157.9 L585.1,157.9 L586.8,157.9 L588.5,157.9 L590.1,157.9 L591.8,157.9 L593.4,157.4 L595.1,156.3 L596.8,155.1 L598.4,153.7 L600.1,152.4 L601.8,151.1 L603.4,150.0 L605.1,148.4 L606.8,147.2 L608.4,147.1 L610.1,147.1 L611.7,147.1 L613.4,147.1 L615.0,147.0 L616.7,145.8 L618.4,144.5 L620.1,143.2 L621.7,141.9 L623.4,140.6 L625.0,139.3 L626.7,138.0 L628.3,136.8 L630.0,136.5 L631.6,136.5 L633.3,136.5 L635.0,136.5 L636.6,136.5 L638.3,135.7 L640.0,135.4" fill="none" stroke="#0d8b7c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="634.0" y="127.4" font-size="9.5" fill="#0d8b7c" text-anchor="end" font-weight="400" opacity="1.0">가드 64MB → unreserved</text>
+<path d="M78.0,258.0 L79.7,256.7 L81.3,255.4 L83.0,254.0 L84.6,252.9 L86.4,251.9 L88.0,250.8 L89.7,249.8 L91.3,248.7 L93.0,247.5 L94.6,246.4 L98.3,243.8 L99.9,242.8 L101.6,241.8 L103.2,240.7 L104.9,239.5 L106.5,238.4 L108.3,237.4 L109.9,236.3 L111.6,235.1 L113.2,234.1 L116.8,231.5 L118.4,230.4 L120.1,229.2 L121.7,228.2 L123.4,227.4 L125.1,226.4 L126.7,225.4 L128.4,224.3 L130.0,223.2 L131.7,222.3 L135.3,219.9 L137.0,219.0 L138.6,217.9 L140.3,216.9 L141.9,215.8 L143.6,214.9 L145.2,213.9 L146.9,213.0 L148.5,212.0 L150.2,211.0 L153.8,208.8 L155.5,207.7 L157.1,206.9 L158.8,206.0 L160.4,204.9 L162.1,203.9 L163.8,202.9 L165.4,202.0 L167.1,201.0 L168.7,199.7 L172.9,258.0" fill="none" stroke="#16202b" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 3"/>
+<text x="178.9" y="262.0" font-size="9.5" fill="#16202b" text-anchor="start" font-weight="400" opacity="1.0">가드 16MB → 11.5s에 lost</text>
+<text x="28.0" y="292.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">게시자는 세 경우 모두 쓰기 오류 0건이었다 — 가드는 디스크를 지키고, 대신 구독자의 재개 가능성을 포기한다.</text>
+</svg></div><figcaption>그림 1. 슬롯이 붙잡은 WAL의 증가와, 가드를 켰을 때의 상한.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>측정 시간</td>
+<td>30.1초</td>
+</tr>
+<tr>
+<td>보관한 WAL</td>
+<td><strong>100.4MB</strong></td>
+</tr>
+<tr>
+<td>증가율</td>
+<td><strong>3.34MB/s</strong></td>
+</tr>
+<tr>
+<td>게시자 TPS</td>
+<td><strong>1,093</strong> (요청 1,500, 12워커)</td>
+</tr>
+<tr>
+<td>쓰기 오류</td>
+<td><strong>0건</strong></td>
+</tr>
+<tr>
+<td>커밋 p95</td>
+<td>12.7ms</td>
+</tr>
+<tr>
+<td>슬롯 상태</td>
+<td><code>reserved</code> (<code>wal_status</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>30초에 100MB는 이 랩의 2KB 행 부하에서 나온 값이다. <strong>행 크기가 곧 증가율</strong>이다. 1KB 행 3,000 TPS면 3MB/s, 8KB 행 3,000 TPS면 24MB/s — 디스크 100GB는 후자에서 70분이다.</p>
+<p>중요한 건 <strong>게시자의 지표가 아무것도 변하지 않는다</strong>는 점이다. TPS 그대로, 커밋 지연 그대로, 오류 0건. 이 상태로 몇 시간이 지나면 디스크가 차고, 그때 <code>PANIC: could not write to file</code> 이 나면서 서비스가 죽는다. <strong>장애는 게시자 쪽에서 갑자기 시작된 것처럼 보인다.</strong></p>
+<h2 id="3-pg_wal-크기를-보면-안-되는-이유">3. <code>pg_wal</code> 크기를 보면 안 되는 이유</h2>
+<p>처음엔 <code>pg_ls_waldir()</code> 합계를 1초마다 찍었다. 값이 537MB에서 <strong>전혀 변하지 않았다.</strong> 재활용 링버퍼이기 때문이다. PostgreSQL은 WAL 세그먼트를 지우지 않고 이름만 바꿔 재사용한다. <code>max_wal_size</code>(기본 1GB)까지는 파일이 늘지 않는다.</p>
+<p>정확한 지표는 이것이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 슬롯이 붙잡고 있는 WAL (진짜 위험 지표)</span>
+<span class="t-kw">SELECT</span> slot_name,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_insert_lsn(), restart_lsn)) <span class="t-kw">AS</span> retained,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_insert_lsn(), confirmed_flush_lsn)) <span class="t-kw">AS</span> behind,
+       wal_status, safe_wal_size, active
+<span class="t-kw">FROM</span> pg_replication_slots;</code></pre></div>
+<ul>
+<li><code>retained</code>: 이 슬롯 때문에 지울 수 없는 WAL. <strong>증가 추세가 위험 신호.</strong></li>
+<li><code>behind</code>: 아직 적용되지 않은 WAL. <strong>현재 지연.</strong></li>
+<li><code>safe_wal_size</code>: 가드까지 남은 여유(가드가 켜져 있을 때).</li>
+</ul>
+<p><code>pg_wal</code> 디렉터리 크기는 "디스크에 실제로 있는 파일"이라 <strong>이미 늦은 시점</strong>에 움직인다.</p>
+<h2 id="4-한계-안에서-돌아왔을-때--47초">4. 한계 안에서 돌아왔을 때 — 4.7초</h2>
+<p>구독자를 다시 켰다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>밀린 양</td>
+<td>100.4MB</td>
+</tr>
+<tr>
+<td>따라잡기 시간</td>
+<td><strong>4.73초</strong></td>
+</tr>
+<tr>
+<td>소화율</td>
+<td><strong>21.2MB/s</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>적용 워커는 초당 약 1,000건(2KB × 1,000 = 2MB/s)을 적용하지만, 밀린 구간은 <strong>연속으로 읽어서</strong> 더 빠르게 따라잡는다. 21MB/s는 "초당 약 1만 건"에 해당한다. 이 값이 방어선이다. <strong>구독자가 (보관 한도 ÷ 21MB/s) 안에 돌아오면 재동기화 없이 복구된다.</strong></p>
+<p>이 랩의 100MB면 약 5초. 실무에서는 링크 속도가 상한이므로 <code>min(적용 속도, 링크 대역폭)</code>으로 계산해야 한다.</p>
+<h2 id="5-운영에서-이-상황을-다루는-법">5. 운영에서 이 상황을 다루는 법</h2>
+<ol>
+<li><strong>구독자 헬스체크를 게시자 쪽에서 한다.</strong> 구독자 모니터링만 보면 "구독자 죽음"은 보이지만 "게시자 디스크가 차고 있다"는 안 보인다.</li>
+<li><strong><code>retained</code> 증가율 × 남은 디스크 = 남은 시간</strong>을 계산해 경보한다. 예: 3.3MB/s, 여유 100GB → 8시간.</li>
+<li><strong>구독자를 오래 내려야 하면 슬롯을 지운다.</strong> <code>ALTER SUBSCRIPTION ... DISABLE</code> 후 <code>SET (slot_name = NONE)</code> → 필요해질 때 재동기화. 보관보다 재동기화가 싸다(연구노트 19: 167만 행 28초).</li>
+<li><strong><code>max_slot_wal_keep_size</code>를 반드시 설정한다.</strong> 이 값을 비워두면(= -1) 게시자는 디스크가 찰 때까지 기다린다. 다음 글에서 그 가드가 실제로 무엇을 하는지 잰다.</li>
+</ol>
+<h2 id="6-한-줄-정리">6. 한 줄 정리</h2>
+<p><strong>"구독자가 죽었다"는 구독자 쪽 사건이 아니다.</strong> 게시자의 디스크 사건이고, 게시자는 그 사실을 TPS로도 오류로도 알려주지 않는다. 슬롯 잔량을 게시자 모니터링의 1급 지표로 올려야 한다.</p>]]></content:encoded>
+  </item>
+  <item>
     <title>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</guid>
@@ -4479,6 +4826,186 @@ RULES = [
 <li>재현: <code>docker compose up -d</code> 후 <code>python3 scripts/exp_a_autovacuum.py</code>(약 3분) → <code>exp_b_long_txn.py</code> → <code>exp_c_xid_and_locks.py</code>. <code>LAB_ROWS</code>·<code>LAB_PASSES</code>로 크기를 바꿀 수 있다.</li>
 </ul>
 <p>숫자는 디스크·CPU·캐시에 따라 달라진다. 이 글의 값은 위 환경에서 나온 값이고, 중요한 것은 값이 아니라 <strong>"무엇을 재야 하는가"</strong>다. 파일 크기는 <code>VACUUM FULL</code>로 재고, 차단은 <code>backend_xmin</code>으로 찾고, XID는 <code>age()</code>로 본다. 이 세 가지가 바뀌지 않으면 어떤 환경에서도 같은 결론이 나온다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>PostgreSQL 16.2 논리 복제를 3노드로 띄우고 커밋→적용 지연을 하트비트로 쟀다. 200 TPS에서 p50 4.6ms, 1,050 TPS에서도 p50 5.5ms — 지연의 바닥은 처리량이 아니라 왕복 한 번의 비용이다. 계측에서 폴링 오차를 없애는 방법(적용 시각을 apply worker 트리거로 찍기)과, 지연(ms)과 슬롯 잔량(bytes)을 함께 봐야 하는 이유까지.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 13 · PostgreSQL 16.2 · Logical Replication / CDC 지연 실측</strong><br />
+환경: 같은 호스트에 게시자(:15432) + 구독자 2대(:15433, :15434) · <code>wal_level=logical</code> · 2KB 비압축 페이로드 · 워커 2~16개<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">github.com/jjm14ggd-max/cdc-zero-downtime-lab</a> (MIT)<br />
+결론부터: <strong>지연 p50은 4.6~5.5ms로 처리량과 거의 무관하고, p95만 큐 적체를 따라 벌어진다(9ms → 672ms).</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-cdc-지연이라는-말이-가리키는-네-가지">1. "CDC 지연"이라는 말이 가리키는 네 가지</h2>
+<p>같은 단어를 쓰지만 재는 지점이 다르면 숫자가 두 자릿수 배로 갈린다.</p>
+<ol>
+<li><strong>커밋 → 디코딩</strong>: 게시자가 WAL을 쓰고, walsender가 <code>pgoutput</code>으로 바꿔 보내기까지.</li>
+<li><strong>전송</strong>: 네트워크를 건너는 시간. 같은 호스트면 0에 가깝다.</li>
+<li><strong>수신 → 적용</strong>: apply worker가 트랜잭션을 풀어 구독자에 INSERT 하기까지.</li>
+<li><strong>적용 → 내가 읽음</strong>: 여기서부터는 <strong>내가 언제 조회했는지</strong>가 섞인다.</li>
+</ol>
+<p>문서에 흔히 나오는 "초 단위 지연"은 대개 1~3에 다른 요소(배치, 커밋 크기, 락)가 붙은 값이다. 이 랩은 1~3을 합친 <strong>커밋 시각 → 적용 시각</strong>만 잰다.</p>
+<h2 id="2-랩-구성">2. 랩 구성</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">논리 복제 실측 랩 구조</title>
+<desc id="d">게시자 1대와 구독자 2대를 같은 호스트에 띄우고 하트비트로 커밋→적용 지연을 잰다.</desc>
+<rect width="760" height="300" fill="#f7f9fc"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0d8b7c"/></marker><marker id="aw" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b45309"/></marker></defs>
+<rect x="16" y="16" width="728" height="268" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="32.0" y="40.0" font-size="13" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">랩 구성 — 한 호스트, 포트만 다르게</text>
+<rect x="32" y="58" width="150" height="78" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="46.0" y="80.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">부하 생성기</text>
+<text x="46.0" y="98.0" font-size="10" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">psycopg3 · 워커 2~16</text>
+<text x="46.0" y="114.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">INSERT 80 · 갱신 15 · 삭제 5</text>
+<text x="46.0" y="128.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">2KB 비압축 페이로드</text>
+<rect x="228" y="58" width="190" height="118" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="242.0" y="80.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">게시자 :15432</text>
+<text x="242.0" y="98.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">wal_level=logical</text>
+<text x="242.0" y="114.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">shop 6테이블</text>
+<text x="242.0" y="130.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">PUBLICATION pub_shop</text>
+<text x="242.0" y="146.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">hb 테이블 (하트비트)</text>
+<text x="242.0" y="162.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">pg_replication_slots</text>
+<rect x="452" y="58" width="118" height="56" rx="9" fill="rgba(13,139,124,.10)" stroke="#0d8b7c" stroke-width="1.3"/>
+<text x="461.0" y="78.0" font-size="10.5" fill="#0d8b7c" text-anchor="start" font-weight="600" opacity="1.0">sub1_slot</text>
+<text x="461.0" y="94.0" font-size="9" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">restart_lsn</text>
+<text x="461.0" y="107.0" font-size="9" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">confirmed_flush_lsn</text>
+<rect x="604" y="52" width="124" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="616.0" y="72.0" font-size="10.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">구독자 A :15433</text>
+<text x="616.0" y="90.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">apply worker 1개</text>
+<text x="616.0" y="106.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">shop.hb 트리거</text>
+<text x="616.0" y="122.0" font-size="9.5" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">→ t_applied 기록</text>
+<rect x="604" y="164" width="124" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="616.0" y="184.0" font-size="10.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">구독자 B :15434</text>
+<text x="616.0" y="202.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">적용 중단 실험</text>
+<text x="616.0" y="218.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">(슬롯 WAL 적체)</text>
+<line x1="182" y1="96" x2="226" y2="96" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="186.0" y="88.0" font-size="9" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">WAL</text>
+<line x1="418" y1="84" x2="450" y2="84" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="570" y1="80" x2="602" y2="80" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<line x1="570" y1="96" x2="602" y2="190" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<text x="578.0" y="128.0" font-size="8.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">pgoutput</text>
+<rect x="32" y="176" width="150" height="92" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="46.0" y="196.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">계측</text>
+<text x="46.0" y="214.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 100ms 샘플링</text>
+<text x="46.0" y="230.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 슬롯 잔량(bytes)</text>
+<text x="46.0" y="246.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· 하트비트 지연(ms)</text>
+<text x="46.0" y="262.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">· n_tup_ins 증분</text>
+<rect x="228" y="196" width="190" height="72" rx="9" fill="#fff" stroke="#dde4ef" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="242.0" y="216.0" font-size="11" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">앱(컷오버 실험)</text>
+<text x="242.0" y="234.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">orders + outbox 한 트랜잭션</text>
+<text x="242.0" y="250.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">실패 시 같은 멱등키로 재시도</text>
+<text x="228.0" y="286.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">지연 = 커밋 시각 → 적용 워커가 t_applied를 찍은 시각 (폴링 오차 없음)</text>
+</svg></div><figcaption>그림 1. 게시자 1대, 구독자 2대, 하트비트와 계측 지점.</figcaption></figure>
+<p>테이블은 <code>shop</code> 스키마 6개다. 주문 20만 건, 이벤트 20만 건으로 시작하고 모든 테이블에 PK를 둔다(<code>REPLICA IDENTITY DEFAULT</code>). 부하는 짧은 트랜잭션 세 종류를 80/15/5로 섞었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>트랜잭션</th>
+<th>비중</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이벤트 적재</td>
+<td>80%</td>
+<td><code>INSERT order_events</code> 1건</td>
+</tr>
+<tr>
+<td>주문 생성</td>
+<td>15%</td>
+<td><code>INSERT orders</code> + <code>UPDATE orders</code></td>
+</tr>
+<tr>
+<td>세션</td>
+<td>5%</td>
+<td><code>INSERT sessions</code> + <code>DELETE sessions</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>INSERT만 넣으면 UPDATE·DELETE 경로의 비용을 못 본다. 실제 서비스의 쓰기는 지우고 고치는 일이 섞여 있고, 논리 복제는 그 세 가지를 모두 디코딩해야 한다.</p>
+<h2 id="3-지연을-잘못-재는-방법--그리고-고친-방법">3. 지연을 잘못 재는 방법 — 그리고 고친 방법</h2>
+<p>처음엔 구독자에서 이렇게 쟀다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> now() - t_send <span class="t-kw">AS</span> lag <span class="t-kw">FROM</span> shop.hb <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> id <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">1</span>;</code></pre></div>
+<p>이 값은 <strong>커밋 → 내가 조회한 시각</strong>이다. 100ms마다 폴링하면 지연에 최대 100ms가 얹힌다. 실제로 이 방식으로는 p50이 63ms로 나왔다. 같은 조건에서 실제 값은 4.7ms였다. <strong>13배 부풀려진 숫자</strong>다.</p>
+<p>두 가지로 고쳤다.</p>
+<p><strong>(1) 적용 시각을 행에 찍는다.</strong> 구독자에만 있는 컬럼을 <code>BEFORE INSERT</code> 트리거가 채운다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> shop.hb <span class="t-kw">ADD</span> <span class="t-kw">COLUMN</span> t_applied timestamptz;   <span class="t-cm">-- 구독자에만</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">FUNCTION</span> shop.hb_stamp() <span class="t-kw">RETURNS</span> <span class="t-kw">trigger</span> <span class="t-kw">AS</span> $$
+<span class="t-kw">BEGIN</span> NEW.t_applied := clock_timestamp(); <span class="t-kw">RETURN</span> NEW; <span class="t-kw">END</span> $$ <span class="t-kw">LANGUAGE</span> plpgsql;
+<span class="t-kw">CREATE</span> <span class="t-kw">TRIGGER</span> hb_stamp BEFORE <span class="t-kw">INSERT</span> <span class="t-kw">ON</span> shop.hb
+  <span class="t-kw">FOR</span> EACH <span class="t-kw">ROW</span> <span class="t-kw">EXECUTE</span> <span class="t-kw">FUNCTION</span> shop.hb_stamp();
+<span class="t-kw">ALTER</span> <span class="t-kw">TABLE</span> shop.hb <span class="t-kw">ENABLE</span> REPLICA <span class="t-kw">TRIGGER</span> hb_stamp;</code></pre></div>
+<p>마지막 줄이 핵심이다. <strong>apply worker는 <code>session_replication_role = replica</code>로 돌기 때문에 일반 트리거는 발화하지 않는다.</strong> <code>ENABLE REPLICA TRIGGER</code>로 그 문맥에서만 발화시켜야 계측이 된다(이 함정은 연구노트 24에서 따로 다룬다).</p>
+<p><strong>(2) 큐 적체는 바이트로 따로 본다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> pg_wal_lsn_diff(pg_current_wal_insert_lsn(), confirmed_flush_lsn) <span class="t-kw">AS</span> behind_bytes
+<span class="t-kw">FROM</span> pg_replication_slots <span class="t-kw">WHERE</span> slot_name = <span class="t-st">'sub1_slot'</span>;</code></pre></div>
+<p>지연(ms)은 "지금 흐르는 물이 얼마나 늦었나", 잔량(bytes)은 "쌓인 물이 얼마나 되나"다. 이 둘은 다른 것을 말해 주고, 실무에서 먼저 움직이는 건 잔량이다.</p>
+<h2 id="4-결과--바닥값-5ms">4. 결과 — 바닥값 5ms</h2>
+<p>20초씩, 시나리오마다 2회. 게시자 TPS는 생성기가 직접 세고, 구독자 적용량은 <code>pg_stat_user_tables.n_tup_ins</code> 증가분으로 쟀다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시나리오</th>
+<th>실측 TPS</th>
+<th>적용/게시</th>
+<th>지연 p50</th>
+<th>지연 p95</th>
+<th>슬롯 잔량 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>요청 200 (2워커)</td>
+<td>184–200</td>
+<td>1.00</td>
+<td><strong>4.6–4.8ms</strong></td>
+<td>8.8–11.0ms</td>
+<td>33–53KB</td>
+</tr>
+<tr>
+<td>요청 500 (4워커)</td>
+<td>482–500</td>
+<td>1.00</td>
+<td><strong>4.7–5.4ms</strong></td>
+<td>9.1–9.5ms</td>
+<td>65–75KB</td>
+</tr>
+<tr>
+<td>요청 1,200 (8워커)</td>
+<td>1,027–1,082</td>
+<td>1.00</td>
+<td><strong>5.4–5.6ms</strong></td>
+<td>9.6–11.3ms</td>
+<td>147–173KB</td>
+</tr>
+<tr>
+<td>무제한 (16워커)</td>
+<td>814–987</td>
+<td>0.90–1.01</td>
+<td><strong>6.8–8.9ms</strong></td>
+<td>121–672ms</td>
+<td>184–228KB</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법:</p>
+<ul>
+<li><strong>p50은 처리량을 따라 오르지 않는다.</strong> 200 TPS와 1,050 TPS의 p50이 4.6ms와 5.5ms다. 이 바닥은 대략 "커밋 1회가 walsender를 깨우고, apply worker가 트랜잭션을 풀어 로컬에 쓰는" 고정 비용이다.</li>
+<li><strong>p95는 처리량이 문턱을 넘을 때 나타난다.</strong> 200~1,200 TPS에서는 p95가 9~11ms로 p50과 크게 다르지 않다. 무제한(1,000 TPS 근처)에서 121~672ms로 벌어진다. 다만 그 스파이크가 슬롯 잔량과 겹치지는 않았다(연구노트 14 §4) — 큐가 자란 것인지 호스트가 멈춘 것인지는 이 실험만으로 단정하지 않는다. p50만 보면 "우리 CDC는 5ms"라고 말하게 되고, 그 말은 피크에서 틀린 말이 된다.</li>
+<li><strong>적용/게시 1.00은 "따라간다"는 뜻</strong>이지 여유가 있다는 뜻이 아니다. 이 랩의 적용 워커는 초당 1,000~1,100건 근처에서 벽을 만났다(연구노트 15).</li>
+</ul>
+<h2 id="5-이-숫자를-그대로-인용하면-안-되는-이유">5. 이 숫자를 그대로 인용하면 안 되는 이유</h2>
+<ul>
+<li><strong>같은 호스트</strong>다. 실제 구간에서는 왕복 지연이 커밋 레이트만큼 쌓인다. 편도 20ms 링크에서 커밋 800/s면 커밋당 40ms가 기본으로 붙는다(연구노트 08의 sync 실험이 그 예).</li>
+<li><strong>4 vCPU 공유 호스트</strong>다. 커밋 p99가 100ms 단위로 튀는 구간이 있었고, 무제한 시나리오가 가장 재현성이 낮았다. 표의 범위가 그 흔적이다.</li>
+<li><strong>적용 워커 1개</strong>다. 테이블이 6개뿐이라 병렬 적용 이득이 없었다.</li>
+</ul>
+<p>그래도 이 랩에서 얻은 문장은 하나다. <strong>"CDC 지연의 p50은 링크와 고정 비용이 정하고, p95는 처리량이 문턱을 넘는 순간 나타난다."</strong> 앞의 것은 링크를 줄여야 하고, 뒤의 것은 적용 쪽 여유를 확인해야 한다. 다음 글에서 그 경계를 처리량으로 밀어붙여 확인한다.</p>]]></content:encoded>
   </item>
   <item>
     <title>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</title>
@@ -8420,6 +8947,314 @@ db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format m
 <p><em>이 글에서 정리한 절차와 점검 쿼리는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.1 SQL 튜닝·장애 대응)에 케이스와 함께 묶어 두었습니다.</em></p>]]></content:encoded>
   </item>
   <item>
+    <title>max_slot_wal_keep_size는 디스크를 지키고 슬롯을 잃는다 — reserved·unreserved·lost를 실측으로</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-max-slot-wal-keep-size-defense/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-max-slot-wal-keep-size-defense/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>슬롯 가드를 64MB로 걸면 29.4초에 reserved→unreserved가 되고 보관량은 78.9MB에서 멈춘다. 16MB로 걸고 WAL 제거 압력을 만들면 11.5초에 lost가 되고 apply worker가 죽는다. 두 경우 모두 게시자는 쓰기 오류 0건으로 계속 살아 있었다. 가드가 무엇을 보장하고 무엇을 포기하는지, unreserved와 lost를 왜 구분해야 하는지 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 18 · PostgreSQL 16.2 · <code>max_slot_wal_keep_size</code> 방어 검증</strong><br />
+조건: 구독자 비활성 · 2KB 행 · 12워커 · 가드 64MB(<code>max_wal_size=128MB</code>) / 16MB(<code>max_wal_size=64MB</code>)<br />
+원자료: <code>results/2026-12-11/b_slot.csv</code>, <code>b_invalidate.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>가드는 게시자를 살리고 구독자를 죽인다. 그리고 두 죽음(<code>unreserved</code>, <code>lost</code>)은 다르다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-가드의-정체">1. 가드의 정체</h2>
+<p><code>max_slot_wal_keep_size</code>는 "이 슬롯 때문에 보관할 수 있는 WAL의 최대치"다. 기본값은 <code>-1</code>(무제한)이다. 즉 <strong>설정하지 않으면 게시자는 디스크가 찰 때까지 보관한다.</strong></p>
+<p>이 값을 넘기면 무슨 일이 일어나는가? 문서는 세 상태를 말한다.</p>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 220" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">슬롯 wal_status 상태 전이</title>
+<desc id="d">reserved → unreserved → lost. 가드를 넘겨도 즉시 죽지 않고, WAL 제거가 지나야 lost가 된다.</desc>
+<rect width="700" height="220" fill="#f7f9fc"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0d8b7c"/></marker><marker id="aw" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b45309"/></marker></defs>
+<rect x="12" y="12" width="676" height="196" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">가드를 넘겨도 바로 죽지 않는다 — 상태가 두 단계로 나뉜다</text>
+<rect x="34" y="62" width="190" height="76" rx="9" fill="rgba(13,139,124,.10)" stroke="#0d8b7c" stroke-width="1.4"/>
+<text x="46.0" y="84.0" font-size="11.5" fill="#0d8b7c" text-anchor="start" font-weight="600" opacity="1.0">reserved</text>
+<text x="46.0" y="104.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">보관량 ≤ max_slot_wal_keep_size</text>
+<text x="46.0" y="120.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">구독자 재개 보장</text>
+<line x1="226" y1="100" x2="248" y2="100" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="252" y="62" width="190" height="76" rx="9" fill="rgba(201,138,46,.10)" stroke="#c98a2e" stroke-width="1.4"/>
+<text x="264.0" y="84.0" font-size="11.5" fill="#c98a2e" text-anchor="start" font-weight="600" opacity="1.0">unreserved</text>
+<text x="264.0" y="104.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">상한 초과 · WAL 제거 가능</text>
+<text x="264.0" y="120.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">복구는 운에 달림</text>
+<line x1="444" y1="100" x2="466" y2="100" stroke="#0d8b7c" stroke-width="1.6" marker-end="url(#a)"/>
+<rect x="470" y="62" width="190" height="76" rx="9" fill="rgba(156,43,30,.09)" stroke="#9c2b1e" stroke-width="1.4"/>
+<text x="482.0" y="84.0" font-size="11.5" fill="#9c2b1e" text-anchor="start" font-weight="600" opacity="1.0">lost</text>
+<text x="482.0" y="104.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">restart_lsn 사라짐</text>
+<text x="482.0" y="120.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">재동기화만 가능</text>
+<text x="34.0" y="168.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">측정: 64MB 가드 → 29.4초에 unreserved(보관 78.9MB) · 16MB 가드 → 11.5초에 lost · 게시자 쓰기 오류 0건</text>
+<text x="34.0" y="188.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">unreserved에서 재개하면 WAL이 아직 남아 0.1초에 따라잡았다. lost는 DROP → 스키마부터 재동기화(167만 행 28초).</text>
+</svg></div><figcaption>그림 1. wal_status의 세 상태와 전이 조건.</figcaption></figure>
+<ul>
+<li><strong>reserved</strong>: 보관량이 한도 이내. 구독자 재개가 보장된다.</li>
+<li><strong>unreserved</strong>: 한도를 넘었다. 게시자는 이제 WAL을 지울 수 있고, 지워지면 구독자는 그 지점부터 못 따라온다.</li>
+<li><strong>lost</strong>: 실제로 지워졌다. <code>restart_lsn</code>이 사라졌고, 이 슬롯으로는 재개할 수 없다.</li>
+</ul>
+<h2 id="2-실측-a--64mb-가드-294초에-unreserved">2. 실측 A — 64MB 가드: 29.4초에 <code>unreserved</code></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>가드</td>
+<td>64MB (<code>max_wal_size=128MB</code>)</td>
+</tr>
+<tr>
+<td>상태 변화</td>
+<td><strong>29.45초에 reserved → unreserved</strong></td>
+</tr>
+<tr>
+<td>그때 보관량</td>
+<td><strong>78.9MB</strong></td>
+</tr>
+<tr>
+<td><code>safe_wal_size</code></td>
+<td><strong>−0.3MB</strong> (음수 = 여유 없음)</td>
+</tr>
+<tr>
+<td>게시자 TPS</td>
+<td>787</td>
+</tr>
+<tr>
+<td>쓰기 오류</td>
+<td><strong>0건</strong></td>
+</tr>
+<tr>
+<td>게시자 쓰기 가능</td>
+<td>예</td>
+</tr>
+</tbody>
+</table></div>
+<p>한도 64MB인데 78.9MB까지 보관했다. 이건 <strong>가드가 "즉시 자르는" 스위치가 아니기</strong> 때문이다. 가드는 체크포인트가 WAL을 제거하려 할 때 판단 기준으로 쓰인다. 그래서 한도를 조금 넘긴 상태(<code>unreserved</code>)로 머무를 수 있고, 실제 제거가 일어나야 <code>lost</code>가 된다.</p>
+<h2 id="3-실측-b--16mb-가드--제거-압력-115초에-lost">3. 실측 B — 16MB 가드 + 제거 압력: 11.5초에 <code>lost</code></h2>
+<p>64MB 실험에서는 WAL이 아직 남아 있어서 <code>lost</code>까지 가지 않았다. 그래서 일부러 제거가 일어나게 만들었다. <code>max_wal_size=64MB</code>로 낮추고, 2초마다 <code>CHECKPOINT</code>를 찍으면서 16MB 가드를 걸었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>가드</td>
+<td>16MB (<code>max_wal_size=64MB</code>)</td>
+</tr>
+<tr>
+<td><code>lost</code> 도달</td>
+<td><strong>11.48초</strong></td>
+</tr>
+<tr>
+<td>게시자 TPS</td>
+<td>1,146</td>
+</tr>
+<tr>
+<td>쓰기 오류</td>
+<td><strong>0건</strong></td>
+</tr>
+<tr>
+<td>apply worker</td>
+<td><strong>죽음</strong>(<code>pg_stat_subscription.pid IS NULL</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>구독자 로그가 이유를 그대로 남긴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">DETAIL:  This slot has been invalidated because it exceeded the maximum reserved size.</code></pre></div>
+<p><strong>게시자는 1,146 TPS로 계속 썼다.</strong> 슬롯이 죽는 동안에도, 죽은 뒤에도. 이게 가드의 목적이다. 디스크가 차서 게시자가 죽는 대신, 슬롯 하나를 포기한다.</p>
+<h2 id="4-unreserved에서-재개하면-어떻게-되나">4. <code>unreserved</code>에서 재개하면 어떻게 되나</h2>
+<p>64MB 실험에서 <code>unreserved</code>가 된 뒤 구독자를 다시 켰다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>재개</td>
+<td><strong>성공</strong></td>
+</tr>
+<tr>
+<td>따라잡기</td>
+<td><strong>0.1초</strong> (잔량 56바이트)</td>
+</tr>
+<tr>
+<td>슬롯 상태</td>
+<td>unreserved → reserved</td>
+</tr>
+</tbody>
+</table></div>
+<p>WAL이 아직 지워지지 않았기 때문이다. 즉 <strong><code>unreserved</code>는 "죽었다"가 아니라 "언제든 죽을 수 있다"</strong> 이다.</p>
+<p>16MB 실험(<code>lost</code>)에서는 재개가 불가능했다. apply worker는 즉시 죽고, 슬롯은 <code>restart_lsn</code>이 없어 어떤 LSN에서 다시 시작해야 할지 알 수 없다. 방법은 하나, <strong>재동기화</strong>다(연구노트 19).</p>
+<h2 id="5-그래서-가드-값을-어떻게-정하나">5. 그래서 가드 값을 어떻게 정하나</h2>
+<p>정하는 식은 세 개의 숫자에서 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">가드 ≥ (피크 WAL 발생률) × (구독자 최대 허용 중단 시간)
+그리고
+가드 ≤ (디스크 여유) − (다른 용도로 필요한 공간)</code></pre></div>
+<p>이 랩의 숫자로 예를 들면:</p>
+<ul>
+<li>피크 3.34MB/s(2KB × 1,000 TPS)</li>
+<li>"구독자가 5분 안에 돌아온다"고 가정 → 3.34 × 300 = <strong>1GB</strong></li>
+<li>디스크 여유가 200GB면 상한은 문제되지 않는다 → 가드 1GB</li>
+</ul>
+<p>반대로 "구독자가 몇 시간 죽어 있어도 된다"면 가드를 작게 잡고 <strong>재동기화를 전제로 운영</strong>해야 한다. 어느 쪽이든 <strong>명시적으로 정해야 한다.</strong> 기본값 <code>-1</code>은 "디스크가 찰 때까지 기다리겠다"는 선언과 같다.</p>
+<h2 id="6-오해-정리">6. 오해 정리</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>오해</th>
+<th>실제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>가드를 넘기면 슬롯이 바로 죽는다</td>
+<td><code>unreserved</code>로 먼저 간다. 실제 WAL 제거가 일어나야 <code>lost</code></td>
+</tr>
+<tr>
+<td><code>unreserved</code>면 이미 데이터를 잃었다</td>
+<td>아직 아니다. WAL이 남아 있으면 재개된다(이 랩: 0.1초)</td>
+</tr>
+<tr>
+<td>가드를 켜면 게시자가 쓰기를 멈춘다</td>
+<td>멈추지 않는다. 이 랩에서 계속 1,146 TPS</td>
+</tr>
+<tr>
+<td><code>pg_wal</code> 크기로 알 수 있다</td>
+<td>재활용 링버퍼라 안 보인다. <code>restart_lsn</code>과의 차이를 봐야 한다</td>
+</tr>
+<tr>
+<td><code>lost</code>면 복구 스크립트로 살릴 수 있다</td>
+<td>없다. 재동기화가 유일한 길</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="7-남은-질문">7. 남은 질문</h2>
+<p>이 실험은 <strong>로컬 디스크</strong>에서 했다. 실제로는 두 가지가 더 붙는다.</p>
+<ul>
+<li><strong>아카이브</strong>: <code>archive_command</code>가 실패하면 WAL 제거가 막혀 <code>lost</code>가 늦어지거나, 반대로 아카이브가 밀려 다른 문제가 생긴다.</li>
+<li><strong>슬롯 종류</strong>: 이 랩은 논리 슬롯만 봤다. 물리 슬롯(스트리밍 복제)은 같은 가드를 쓰지만 실패 양상이 달라서 따로 재야 한다.</li>
+</ul>
+<p>이 두 가지는 다음에 같은 하네스로 이어서 잴 목록이다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>슬롯이 lost가 되면 apply worker는 'could not start WAL streaming'으로 죽고, 그 슬롯으로는 어떤 LSN에서도 재개할 수 없다. 남은 방법은 DROP 후 스키마부터 다시 받는 것 — 이 랩에서 167만 행에 28초가 걸렸다. 로컬 28초가 실제 구간에서 무엇으로 늘어나는지(링크·초기 COPY의 단일 스레드·인덱스)와, 재동기화를 전제로 운영할 때 필요한 절차를 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 19 · PostgreSQL 16.2 · 슬롯 상실 후 복구 비용</strong><br />
+조건: 슬롯 <code>lost</code> 상태 · <code>pg_dump --schema-only</code> + <code>CREATE SUBSCRIPTION (copy_data=true)</code> · 같은 호스트<br />
+원자료: <code>results/2026-12-11/b_summary.json</code> (<code>b6_resync_s</code>) · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong><code>lost</code>는 복구 지점이 없다는 뜻이다. 재동기화 시간이 곧 RTO이고, 그 시간은 데이터양과 링크가 정한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-lost가-되면-무엇이-사라지나">1. <code>lost</code>가 되면 무엇이 사라지나</h2>
+<p>슬롯은 <code>restart_lsn</code> 하나로 "여기서부터 다시 보내면 된다"를 기억한다. <code>lost</code>는 그 값이 사라진 상태다. 서버가 할 수 있는 일은 없다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">구독자 로그:
+ERROR:  could not start WAL streaming:
+        ERROR:  replication slot "sub1_slot" has been invalidated</code></pre></div>
+<p><code>ALTER SUBSCRIPTION ... ENABLE</code>을 해도 apply worker는 즉시 죽는다. <code>pg_stat_subscription.pid</code>가 <code>NULL</code>이 되고, 구독은 "켜져 있지만 아무것도 안 하는" 상태로 남는다. <strong>이 상태를 모니터링이 놓치기 쉽다.</strong> 구독이 enabled이고 에러 로그만 남기 때문이다.</p>
+<h2 id="2-재동기화-절차-스크립트가-하는-일">2. 재동기화 절차 (스크립트가 하는 일)</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 구독자: 깨진 구독 정리</span>
+<span class="t-kw">ALTER</span> SUBSCRIPTION sub1 <span class="t-kw">DISABLE</span>;
+<span class="t-kw">ALTER</span> SUBSCRIPTION sub1 <span class="t-kw">SET</span> (slot_name = NONE);
+<span class="t-kw">DROP</span> SUBSCRIPTION sub1;
+
+<span class="t-cm">-- 2) 게시자: 죽은 슬롯 제거</span>
+<span class="t-kw">SELECT</span> pg_drop_replication_slot(<span class="t-st">'sub1_slot'</span>);
+
+<span class="t-cm">-- 3) 구독자: 스키마부터 다시 (pg_dump --schema-only)</span>
+<span class="t-cm">--    시퀀스는 이때 1부터 시작한다 → 컷오버 전이라면 시퀀스 동기화 필수 (연구노트 22)</span>
+
+<span class="t-cm">-- 4) 다시 구독 (초기 복사 포함)</span>
+<span class="t-kw">CREATE</span> SUBSCRIPTION sub1 CONNECTION <span class="t-st">'...'</span> PUBLICATION pub_shop
+  <span class="t-kw">WITH</span> (copy_data = true, create_slot = true, slot_name = <span class="t-st">'sub1_slot'</span>);</code></pre></div>
+<h2 id="3-실측--167만-행-28초">3. 실측 — 167만 행, 28초</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>재동기화 대상</td>
+<td><code>order_events</code> 1,666,966행 + 주문 23만 행 (6테이블)</td>
+</tr>
+<tr>
+<td>소요</td>
+<td><strong>28.3초</strong></td>
+</tr>
+<tr>
+<td>방식</td>
+<td><code>pg_dump --schema-only</code> + <code>CREATE SUBSCRIPTION (copy_data=true)</code></td>
+</tr>
+<tr>
+<td>환경</td>
+<td>같은 호스트, 로컬 디스크</td>
+</tr>
+</tbody>
+</table></div>
+<p>초기 복사는 테이블마다 sync worker가 붙는다(<code>max_sync_workers_per_subscription=2</code>). 6개 테이블 중 큰 두 개가 순서대로(또는 2개씩) 복사되므로, <strong>가장 큰 테이블 하나의 복사 시간이 하한</strong>이다.</p>
+<h2 id="4-로컬-28초가-실무에서-무엇이-되나">4. 로컬 28초가 실무에서 무엇이 되나</h2>
+<p>네 가지가 곱해진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요소</th>
+<th>영향</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>링크 대역폭</td>
+<td>167만 행 × 약 2KB ≈ 3.3GB. 1Gbps에서 이론 26초, 100Mbps에서 4분 반</td>
+</tr>
+<tr>
+<td>초기 COPY의 형태</td>
+<td><code>COPY</code> 스트림은 빠르지만 <strong>테이블 단위</strong>다. 큰 테이블이 있으면 그 하나가 병목</td>
+</tr>
+<tr>
+<td>인덱스</td>
+<td>구독자에 인덱스가 있으면 COPY 중 인덱스 유지 비용이 붙는다. 이 랩은 4개 인덱스로 28초</td>
+</tr>
+<tr>
+<td>그동안의 변경</td>
+<td>재동기화 중에도 게시자는 계속 변한다. 초기 복사 뒤 따라잡기 구간이 따로 필요</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>"재동기화 30분"이 곧 "복제 지연 30분"</strong> 이고, 읽기 트래픽을 그 복제로 돌리고 있었다면 그 30분은 서비스 장애다.</p>
+<h2 id="5-그래서-재동기화를-전제로-운영할-때-필요한-것">5. 그래서 재동기화를 전제로 운영할 때 필요한 것</h2>
+<ol>
+<li><strong>복제를 읽기 전용으로만 쓰는지 확인한다.</strong> 컷오버 대상이면 재동기화 시간이 곧 컷오버 불가 시간이다.</li>
+<li><strong>재동기화 리허설을 한다.</strong> 이 랩의 <code>rebuild_subscriber.py</code>가 그 도구다. 실제 데이터 크기에서 한 번 돌려보면 "30분"이 자기 숫자가 된다.</li>
+<li><strong>구독 상태를 능동적으로 확인한다.</strong> <code>pg_stat_subscription.pid IS NULL</code>이면 apply worker가 없다는 뜻이다. enabled만 보면 놓친다.</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> subname, pid <span class="t-kw">IS</span> <span class="t-kw">NULL</span> <span class="t-kw">AS</span> worker_dead, received_lsn, latest_end_lsn
+<span class="t-kw">FROM</span> pg_stat_subscription;</code></pre></div>
+<ol start="4">
+<li><strong>재동기화 중에는 읽기 트래픽을 다른 곳으로 돌린다.</strong> 초기 복사는 구독자에 쓰기 부하를 준다(인덱스 유지). 같은 구독자로 서빙 중이면 느려진다.</li>
+<li><strong>가드 값과 재동기화 시간을 함께 문서화한다.</strong> "가드 1GB = 구독자 5분 중단까지 허용, 그 이상은 30분 재동기화"처럼 <strong>두 숫자를 한 줄로</strong> 적어둔다.</li>
+</ol>
+<h2 id="6-이-실험이-말해주지-않는-것">6. 이 실험이 말해주지 않는 것</h2>
+<ul>
+<li><strong>링크가 있을 때의 재동기화 시간</strong>은 재지 않았다. 같은 호스트 28초는 하한이다.</li>
+<li><strong>재동기화 중 게시자 부하</strong>도 재지 않았다. 초기 복사는 게시자에서 <code>COPY TO</code>를 돌리므로 읽기 부하가 생긴다.</li>
+<li><strong>부분 재동기화</strong>(테이블 하나만 다시 받기)는 이 랩에서 다루지 않았다. 실제로는 큰 테이블 하나만 초기 복사하는 편이 나을 때가 많다.</li>
+</ul>
+<p>다음 글부터는 컷오버다. 여기까지가 "복제가 밀릴 때 무슨 일이 나는가"였고, 이제 "밀리지 않게 전환하는 절차"를 잰다.</p>]]></content:encoded>
+  </item>
+  <item>
     <title>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</guid>
@@ -11666,6 +12501,407 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
 <hr />
 <p><em>코드·테스트·샘플 리포트: <a href="https://github.com/jjm14ggd-max/db-doctor">github.com/jjm14ggd-max/db-doctor</a> (v0.1.1, MIT). 이 글의 설계와 검증 기록은 v0.1.0 시점이고, v0.1.1에서 MySQL 8.0.43 통합 테스트 10건과 그 실행에서 드러난 네 가지 차이를 반영했습니다.</em></p>
 <p><em>이 글에서 정리한 진단 순서와 쿼리는 실무 치트시트 시리즈(Vol.1 SQL 튜닝·장애 대응, Vol.3 MySQL·PostgreSQL 심화)에 케이스와 함께 묶어 두었습니다.</em></p>]]></content:encoded>
+  </item>
+  <item>
+    <title>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. '지연은 처리량에 비례한다'가 어디서 참이고 어디서 거짓인지 표로 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 14 · PostgreSQL 16.2 · Logical Replication 부하 곡선</strong><br />
+조건: 20초 × 2회, 워커 2·4·8·16개, 2KB 비압축 페이로드, 하트비트 100ms<br />
+원자료: <code>results/2026-12-11/a_w*_r*.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>p50은 4.6→5.5ms로 평평하고, p95는 9→672ms로 벌어진다. 지연은 처리량에 비례하지 않는다 — 큐에 비례한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-왜-사다리로-올렸나">1. 왜 "사다리"로 올렸나</h2>
+<p>"우리 CDC는 1초 지연입니다" 같은 문장은 조건이 없으면 쓸 수 없다. 조건을 붙이려면 <strong>처리량을 변수로 두고 같은 실험을 반복</strong>해야 한다. 그래서 레이트를 고정한 부하(200/500/1,200)와, 레이트를 걸지 않은 최대 부하(16워커)를 같은 데이터·같은 시간으로 돌렸다.</p>
+<p>각 실행은 이렇게 남는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">run,el_s,phase,commits,pub_events,slot1_bytes,slot1_retained,slot1_status,slot2_bytes,sub_ins,sub_hb_max,hb_lag_ms
+w4_500_r1,4.07,steady,2042,1642,62048,1921680,reserved,6632,301386,1728,2.56</code></pre></div>
+<ul>
+<li><code>commits</code>: 생성기가 센 게시자 커밋 수</li>
+<li><code>slot1_bytes</code>: <code>current_insert_lsn − confirmed_flush_lsn</code></li>
+<li><code>sub_ins</code>: 구독자 <code>n_tup_ins</code>(apply worker가 넣은 행 수)</li>
+<li><code>hb_lag_ms</code>: 마지막으로 관측한 하트비트의 적용 지연</li>
+</ul>
+<h2 id="2-결과">2. 결과</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 330" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">처리량 대비 동기화 지연</title>
+<desc id="d">20초 × 2회, 게시자 실제 TPS와 하트비트 지연 p50/p95.</desc>
+<rect width="700" height="330" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="306" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">처리량을 5배로 올려도 p50은 5ms 근처, p95만 벌어진다</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">가로: 게시자 실측 TPS · 세로: 커밋 → 적용 지연(ms) · 점 2개 = 2회 측정</text>
+<line x1="86" y1="268.0" x2="654" y2="268.0" stroke="#eef2f8"/><text x="78.0" y="271.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="86" y1="224.0" x2="654" y2="224.0" stroke="#eef2f8"/><text x="78.0" y="227.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">175</text>
+<line x1="86" y1="180.0" x2="654" y2="180.0" stroke="#eef2f8"/><text x="78.0" y="183.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">350</text>
+<line x1="86" y1="136.0" x2="654" y2="136.0" stroke="#eef2f8"/><text x="78.0" y="139.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">525</text>
+<line x1="86" y1="92.0" x2="654" y2="92.0" stroke="#eef2f8"/><text x="78.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">700</text>
+<text x="78.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">지연(ms)</text>
+<line x1="86" y1="92" x2="86" y2="268" stroke="#dde4ef"/><line x1="86" y1="268" x2="654" y2="268" stroke="#dde4ef"/><line x1="180.9" y1="92" x2="180.9" y2="268" stroke="#eef2f8"/><text x="180.9" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">192</text>
+<text x="180.9" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 200</text>
+<line x1="328.4" y1="92" x2="328.4" y2="268" stroke="#eef2f8"/><text x="328.4" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">491</text>
+<text x="328.4" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 500</text>
+<line x1="606.8" y1="92" x2="606.8" y2="268" stroke="#eef2f8"/><text x="606.8" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">1054</text>
+<text x="606.8" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 1,200</text>
+<line x1="531.0" y1="92" x2="531.0" y2="268" stroke="#eef2f8"/><text x="531.0" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">901</text>
+<text x="531.0" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">무제한</text>
+<path d="M180.9,266.8 L328.4,266.7 L606.8,266.6 L531.0,266.0" fill="none" stroke="#0d8b7c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M180.9,265.5 L328.4,265.7 L606.8,265.4 L531.0,168.3" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184.8" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="177.0" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="333.0" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="323.9" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="593.1" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="620.5" cy="266.7" r="3.4" fill="#0d8b7c"/>
+<circle cx="573.7" cy="266.3" r="3.4" fill="#0d8b7c"/>
+<circle cx="488.3" cy="265.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="184.8" cy="265.8" r="3.4" fill="#b45309"/>
+<circle cx="177.0" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="333.0" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="323.9" cy="265.7" r="3.4" fill="#b45309"/>
+<circle cx="593.1" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="620.5" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="573.7" cy="99.0" r="3.4" fill="#b45309"/>
+<circle cx="488.3" cy="237.5" r="3.4" fill="#b45309"/>
+<text x="96.0" y="106.0" font-size="10" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">p50</text>
+<text x="130.0" y="106.0" font-size="10" fill="#b45309" text-anchor="start" font-weight="400" opacity="1.0">p95</text>
+<text x="28.0" y="300.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">무제한(16워커)에서 p95가 121~672ms로 튄다 — 적용 워커 1개가 1,000건/s 근처에서 포화된다.</text>
+</svg></div><figcaption>그림 1. 게시자 실측 TPS와 지연 p50·p95. 점 두 개가 2회 측정이다.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요청</th>
+<th>실측 TPS (2회)</th>
+<th>적용/게시</th>
+<th>커밋 p50 / p95</th>
+<th>지연 p50</th>
+<th>지연 p95</th>
+<th>지연 max</th>
+<th>슬롯 잔량 p95</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>200</td>
+<td>200.0 / 184.3</td>
+<td>1.00</td>
+<td>4.7 / 9.0ms</td>
+<td>4.61 / 4.80ms</td>
+<td>8.76 / 10.95ms</td>
+<td>23 / 832ms</td>
+<td>53 / 33KB</td>
+</tr>
+<tr>
+<td>500</td>
+<td>500.1 / 481.6</td>
+<td>1.00</td>
+<td>5.5 / 9.2ms</td>
+<td>5.37 / 4.72ms</td>
+<td>9.47 / 9.12ms</td>
+<td>46 / 837ms</td>
+<td>75 / 65KB</td>
+</tr>
+<tr>
+<td>1,200</td>
+<td>1,026.6 / 1,082.1</td>
+<td>1.00</td>
+<td>6.1 / 10.1ms</td>
+<td>5.61 / 5.35ms</td>
+<td>11.26 / 9.61ms</td>
+<td>784 / 837ms</td>
+<td>173 / 147KB</td>
+</tr>
+<tr>
+<td>무제한</td>
+<td>987.4 / 814.5</td>
+<td>1.01 / 0.90</td>
+<td>6.8–7.6 / 12–109ms</td>
+<td>6.75 / 8.91ms</td>
+<td>672.0 / 121.3ms</td>
+<td>878 / 555ms</td>
+<td>228 / 184KB</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 줄로 요약하면:</p>
+<ol>
+<li><strong>p50은 안 움직인다.</strong> 요청 200과 1,200의 실측 TPS가 5배 차이인데 p50은 4.6ms와 5.5ms다. 커밋이 적용 워커에 닿기까지의 고정 비용이 지배한다.</li>
+<li><strong>슬롯 잔량은 움직인다.</strong> p95가 43KB → 70KB → 160KB → 206KB. 같은 지연이라도 <strong>보관 중인 WAL</strong>은 처리량에 따라 커진다. 장애 시 복구 시간을 정하는 건 이 값이다.</li>
+<li><strong>p95는 어느 순간 계단처럼 뛴다.</strong> 1,000 TPS 근처(무제한 구간)에서 9ms → 121~672ms. 적용 워커 1개가 감당하는 한계를 넘으면 큐가 쌓이고, 큐는 지연으로만 보인다.</li>
+</ol>
+<h2 id="3-무제한이-1200보다-느린-이유">3. "무제한"이 "1,200"보다 느린 이유</h2>
+<p>표를 보면 이상한 줄이 있다. 16워커 무제한(814~987 TPS)이 8워커 1,200 요청(1,027~1,082 TPS)보다 <strong>낮다</strong>. 원인은 두 가지다.</p>
+<ul>
+<li><strong>이 호스트는 4 vCPU 공유</strong>다. 16개 워커가 커밋 fsync를 두고 경쟁하면 개별 커밋 지연이 커지고, 처리량은 오히려 준다. 커밋 p95가 109ms까지 간 실행이 그 예다.</li>
+<li><strong>핫스팟</strong>: <code>orders</code>의 <code>UPDATE</code>가 같은 행 집합을 두고 경합한다. 16워커에서는 이 경합이 커밋 지연으로 돌아온다.</li>
+</ul>
+<p>그래서 이 랩의 "최대 처리량"은 <strong>1,000~1,100 TPS 근처</strong>로 읽는다. 더 중요한 건 그 구간에서 p95가 무너진다는 사실이다. 처리량을 올리는 것보다 <strong>적용 쪽 여유</strong>를 먼저 확인해야 한다는 뜻이다.</p>
+<h2 id="4-p95가-튀는-순간에-무슨-일이-있었나">4. p95가 튀는 순간에 무슨 일이 있었나</h2>
+<p><code>a_w16_max_r1.csv</code>의 steady 구간 93개 샘플 중 지연이 큰 상위 8개를 잔량과 같이 놓고 보면, 예상과 다른 그림이 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">el_s     slot1_bytes   hb_lag_ms
+14.47s     126.5KB       878.0
+10.30s      53.2KB       874.8
+19.34s      64.2KB       838.4
+12.33s      29.6KB       780.9
+ 8.27s      58.0KB       770.2
+ 6.13s      59.0KB       672.0
+15.99s      14.9KB       128.6</code></pre></div>
+<p><strong>스파이크는 잔량이 낮은 순간에도 나왔다.</strong> 잔량이 50ms 미만 구간의 중앙값(108KB)보다 오히려 작은 29KB, 15KB에서 780ms, 128ms가 찍혔다. 큐가 쌓여서 생긴 지연이라면 잔량이 커진 시점에 지연이 커져야 하는데, 그렇지 않다.</p>
+<p>이 실행의 커밋 지연도 같은 초에 100ms대로 튀었다(커밋 p95 109ms). 정리하면 <strong>이 꼬리는 "큐가 자라서"가 아니라 "한 번 멈춰서"</strong> 생긴다 — 공유 4 vCPU 호스트에서 fsync·스케줄링이 0.7~0.9초 멈추면, 그 사이에 도착한 하트비트가 통째로 늦게 적용된다. 적용이 밀린 게 아니라 <strong>시계가 멈춘 것</strong>에 가깝다.</p>
+<p>그래서 이 랩은 p95를 "적용 처리량의 한계"로 읽지 않는다. 확실한 것은 두 가지다.</p>
+<ul>
+<li>처리량이 1,000 TPS를 넘으면 <strong>꼬리가 나타나기 시작한다</strong>(9ms → 121~672ms).</li>
+<li>그 꼬리의 정체를 이 실험만으로 특정할 수 없다. CPU·I/O를 고정한 별도 실험이 필요하고, <strong>원인을 모르는 숫자를 원인처럼 쓰지 않는다</strong>.</li>
+</ul>
+<h2 id="5-이-곡선을-실무에-쓰는-방법">5. 이 곡선을 실무에 쓰는 방법</h2>
+<ul>
+<li><strong>SLO를 p50으로 잡지 않는다.</strong> p50 5ms는 예쁘지만 아무것도 보장하지 않는다. "지연 p95 300ms 이하"처럼 꼬리로 잡고, 그 값이 무너지는 처리량을 먼저 찾는다.</li>
+<li><strong>경보는 잔량으로 건다.</strong> 지연은 순간값이라 흔들리지만, 슬롯 잔량이 N분 동안 줄지 않으면 그건 추세다. 예: <code>confirmed_flush_lsn</code>이 5분간 1MB 이상 뒤처지면 경보.</li>
+<li><strong>배포 전에 자기 랩에서 한 번 올려 본다.</strong> 이 실험은 스크립트 하나(<code>exp_a_lag.py</code>)로 40분이면 다시 나온다. 남의 벤치마크를 인용하는 것보다 내 숫자 한 줄이 낫다.</li>
+</ul>
+<p>다음 글은 이 곡선의 오른쪽 끝, <strong>적용 워커가 어디서 포화되는지</strong>를 더 좁혀서 본다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 16 · PostgreSQL 16.2 · 논리 디코딩 메모리와 스트리밍</strong><br />
+조건: 구독자 apply worker 1개, 발행 테이블 6개, 200바이트 페이로드 × 10만 행(약 20MB WAL) / 4만 행 × 25초<br />
+원자료: <code>results/2026-12-11/a_burst_*.csv</code>, <code>a_slowtx_*.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>논리 복제는 트랜잭션 단위다. 커밋 전에는 아무것도 적용되지 않고, 커밋 뒤에도 트랜잭션 전체를 디코딩하는 시간만큼 더 기다린다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-배치가-cdc에서-특히-위험한-이유">1. 배치가 CDC에서 특히 위험한 이유</h2>
+<p>INSERT 1건짜리 트랜잭션 10만 개와, 10만 행짜리 트랜잭션 하나는 행 수가 같다. 하지만 복제 입장에서는 전혀 다르다.</p>
+<ul>
+<li>10만 개: 커밋마다 디코딩되고 적용된다. 구독자는 계속 최신에 가깝다.</li>
+<li>1개: 커밋이 끝날 때까지 <strong>디코딩 결과가 나오지 않는다.</strong> 그 사이 구독자는 그 트랜잭션 이전 상태에 머문다.</li>
+</ul>
+<p>이건 버그가 아니라 논리 디코딩의 계약이다. 트랜잭션은 원자적이고, 중간 상태를 밖으로 내보내면 구독자가 원본에 없는 상태를 보게 된다.</p>
+<h2 id="2-실측-1--10만-행을-한-번에">2. 실측 1 — 10만 행을 한 번에</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>조건</th>
+<th>INSERT 시간</th>
+<th><strong>첫 행이 보이기까지</strong></th>
+<th>전부 반영</th>
+<th>stream_txns / chunks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>streaming off (기본)</td>
+<td>2.7s</td>
+<td><strong>6.5s</strong></td>
+<td>8.1s</td>
+<td>0 / 0</td>
+</tr>
+<tr>
+<td>streaming on, <code>logical_decoding_work_mem=64MB</code></td>
+<td>3.5s</td>
+<td>5.4s</td>
+<td>7.5s</td>
+<td><strong>0 / 0</strong></td>
+</tr>
+<tr>
+<td>streaming on, <code>logical_decoding_work_mem=8MB</code></td>
+<td>2.8s</td>
+<td>4.6s</td>
+<td>6.4s</td>
+<td><strong>1 / 5</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법:</p>
+<ul>
+<li><strong>기본 설정에서는 커밋 전까지 0행</strong>이다. 10만 행이 2.7초에 들어갔지만 구독자는 그동안 아무것도 못 봤다. 첫 행이 보인 건 커밋 뒤 디코딩이 끝난 6.5초 시점이다.</li>
+<li><strong>streaming=on만 켜서는 안 된다.</strong> 20MB WAL은 <code>logical_decoding_work_mem</code>(기본 64MB)보다 작아서 <strong>청크로 쪼개지지 않는다</strong>(<code>stream_txns=0</code>).</li>
+<li><strong>메모리를 8MB로 낮추면 실제로 스트리밍된다</strong>(<code>pg_stat_replication_slots</code>에 <code>stream_txns=1, stream_count=5</code>). 그런데 첫 행이 보이는 시각은 4.6초로, 크게 앞당겨지지 않았다.</li>
+</ul>
+<h2 id="3-왜-스트리밍이-기대만큼-빠르지-않나">3. 왜 스트리밍이 기대만큼 빠르지 않나</h2>
+<p>스트리밍은 "트랜잭션이 메모리 예산을 넘으면 지금까지 디코딩한 만큼을 먼저 보낸다"는 기능이다. 그래서 <strong>첫 청크가 도착하는 시점은 여전히 예산을 채운 뒤</strong>다. 예산이 8MB면 첫 청크는 8MB어치(약 4만 행)를 지나야 나온다. 20MB 트랜잭션에서 첫 행이 4.6초인 이유다.</p>
+<p>즉 스트리밍의 효과는 "첫 행이 즉시 보인다"가 아니라,</p>
+<ul>
+<li><strong>구독자의 메모리 사용량이 예산 안으로 제한된다</strong>(대형 트랜잭션에서 OOM 방지)</li>
+<li><strong>전체 반영이 조금 빨라진다</strong>(이 실험에서 8.1s → 6.4s)</li>
+<li><strong>병렬 적용의 전제 조건이 만들어진다</strong></li>
+</ul>
+<p>는 쪽이다. 첫 행 지연을 줄이려면 스트리밍이 아니라 <strong>커밋을 쪼개야</strong> 한다.</p>
+<blockquote>
+<p>측정 흔들림: 같은 조건에서 streaming on/8MB로 25초짜리 트랜잭션도 한 번 돌렸는데 첫 행이 74초(커밋 후 50초)로 나왔다. 그 실행은 <code>stream_txns=0</code>으로 스트리밍이 실제로 일어나지 않았고, 호스트 정지가 겹쳤다. <strong>원인을 특정하지 못한 이 한 점은 결론에서 제외</strong>한다.</p>
+</blockquote>
+<h2 id="4-실측-2--25초짜리-트랜잭션">4. 실측 2 — 25초짜리 트랜잭션</h2>
+<p>행을 하나씩 넣으면서 25초 동안 커밋하지 않는 트랜잭션을 만들었다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">트랜잭션 시작 ──── 25.7초 동안 4만 행 INSERT ──── COMMIT
+                                                  │
+                                    +8.4초 후 첫 행이 구독자에 보임
+                                    (34.1초)</code></pre></div>
+<ul>
+<li>트랜잭션이 긴 이유가 무엇이든(대량 적재, 긴 루프, <code>sleep</code>), 결과는 같다. <strong>커밋 전까지 0행, 커밋 후에도 디코딩 시간만큼 더.</strong></li>
+<li>컷오버에서 이 상황을 만나면 drain이 그만큼 길어진다. "애플리케이션이 조용해졌는데 슬롯 잔량이 안 줄어든다"면, 대개 <strong>아직 커밋하지 않은 긴 트랜잭션</strong>이 있다.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 커밋 전에 슬롯을 붙잡고 있는 트랜잭션 찾기</span>
+<span class="t-kw">SELECT</span> pid, state, xact_start, now() - xact_start <span class="t-kw">AS</span> open_for,
+       <span class="t-kw">left</span>(query, <span class="t-num">60</span>) <span class="t-kw">AS</span> query
+<span class="t-kw">FROM</span> pg_stat_activity
+<span class="t-kw">WHERE</span> backend_xmin <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">AND</span> state &lt;&gt; <span class="t-st">'idle'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> xact_start;</code></pre></div>
+<h2 id="5-그래서-배치는-어떻게-해야-하나">5. 그래서 배치는 어떻게 해야 하나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>권장</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100만 행 적재</td>
+<td>1만~5만 행 단위로 커밋을 나눈다. 실패 시 재시작 비용도 줄어든다</td>
+</tr>
+<tr>
+<td>꼭 한 트랜잭션이어야 함(정합성)</td>
+<td><code>logical_decoding_work_mem</code>을 낮춰 스트리밍을 유도하고, 컷오버 창을 그만큼 넓게 잡는다</td>
+</tr>
+<tr>
+<td>배치 시간이 길다(루프)</td>
+<td>중간 커밋이 가능한지 먼저 검토. 불가능하면 컷오버 전에 배치를 멈춘다</td>
+</tr>
+<tr>
+<td>분석용 복제</td>
+<td>배치 시간대에는 지연을 SLO에서 제외하거나, 그 시간대를 피해서 읽는다</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 얻은 한 줄: <strong>"CDC 지연"을 이야기할 때는 평균 트랜잭션 크기를 함께 말해야 한다.</strong> 1,000 TPS가 1건짜리 트랜잭션이면 5ms 지연이고, 1,000 TPS가 1만 행짜리 트랜잭션이면 초 단위 지연이다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/</guid>
+    <pubDate>Fri, 11 Dec 2026 09:00:00 +0900</pubDate>
+    <description>논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. '따라간다'를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연구노트 15 · PostgreSQL 16.2 · Logical Replication 적용 처리량</strong><br />
+조건: 구독자 1대에 apply worker 1개, <code>max_parallel_apply_workers_per_subscription=0</code>, 2KB 행, 20초<br />
+원자료: <code>results/2026-12-11/a_runs.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>"적용/게시 비율 1.0"은 따라간다는 뜻이고, 그 비율이 1.0인 채로도 지연 꼬리는 이미 벌어져 있을 수 있다. 따라잡기의 여유는 비율이 아니라 잔량 추세로 판단한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-논리-복제-적용은-병렬이-아니다-기본값에서는">1. 논리 복제 적용은 병렬이 아니다 (기본값에서는)</h2>
+<p>구독자는 구독마다 apply worker를 하나 띄우고, 그 워커가 트랜잭션을 <strong>커밋 순서대로</strong> 적용한다. 테이블이 여러 개여도 기본 설정에서는 이 순서가 유지된다. 이유는 간단하다. 서로 다른 테이블이라도 트랜잭션 안에서 함께 바뀌었고, 순서를 바꾸면 원본과 다른 중간 상태가 생긴다.</p>
+<p>그래서 "게시자가 초당 N건을 쓰면 구독자도 N건을 적용할 수 있어야 한다"는 요구는 <strong>단일 스레드가 N건을 처리할 수 있어야 한다</strong>는 말과 같다. 이 랩에서 그 한계를 재봤다.</p>
+<h2 id="2-어떻게-판정할-것인가--세-가지-지표">2. 어떻게 판정할 것인가 — 세 가지 지표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>보는 법</th>
+<th>이 랩에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>적용/게시 비율</td>
+<td><code>Δn_tup_ins(구독자) ÷ Δ이벤트 커밋(게시자)</code></td>
+<td>1,082 TPS까지 1.00</td>
+</tr>
+<tr>
+<td>슬롯 잔량</td>
+<td><code>current_insert_lsn − confirmed_flush_lsn</code></td>
+<td>p95 147–173KB까지 상승</td>
+</tr>
+<tr>
+<td>커밋 지연</td>
+<td>게시자 트랜잭션 소요</td>
+<td>p50 6.1ms, p95 10.1ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 중 <strong>비율이 1.0이라는 사실은 "밀리지 않고 있다"만 말한다.</strong> 잔량이 계속 커지는데 비율이 1.0이면, 그건 적용이 느린 게 아니라 <strong>들어오는 양과 나가는 양이 같아서</strong> 잔량이 안 줄어드는 상태다. 여유를 보려면 잔량이 <strong>부하를 멈춘 뒤 얼마나 빨리 0이 되는지</strong>를 봐야 한다. 이 랩에서는 부하 중단 후 0.6~0.9초에 0이 됐다(요청 200~1,200 구간 모두).</p>
+<h2 id="3-한계는-어디서-보이나">3. 한계는 어디서 보이나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구간</th>
+<th>실측 TPS</th>
+<th>적용/게시</th>
+<th>지연 p95</th>
+<th>잔량 p95</th>
+<th>관찰</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>요청 200</td>
+<td>184–200</td>
+<td>1.00</td>
+<td>8.8–11.0ms</td>
+<td>33–53KB</td>
+<td>여유</td>
+</tr>
+<tr>
+<td>요청 500</td>
+<td>482–500</td>
+<td>1.00</td>
+<td>9.1–9.5ms</td>
+<td>65–75KB</td>
+<td>여유</td>
+</tr>
+<tr>
+<td>요청 1,200</td>
+<td>1,027–1,082</td>
+<td>1.00</td>
+<td>9.6–11.3ms</td>
+<td>147–173KB</td>
+<td><strong>경계</strong></td>
+</tr>
+<tr>
+<td>무제한</td>
+<td>814–987</td>
+<td>0.90–1.01</td>
+<td>121–672ms</td>
+<td>184–228KB</td>
+<td><strong>꼬리 발생</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>1,050 TPS까지는 적용이 따라갔고 잔량도 200KB 아래였다. 2KB 행이므로 대략 <strong>초당 2MB의 WAL을 적용</strong>한 셈이다.</li>
+<li>무제한 구간에서는 비율이 0.90까지 내려간 실행이 있었고, 지연 꼬리가 555~878ms까지 갔다.</li>
+</ul>
+<p>숫자를 하나 더 붙이면, 부하 중단 후 잔량이 0이 되기까지의 시간이 요청 1,200까지는 0.6~0.7초였는데 무제한 실행 하나에서는 1.3초, 다른 하나는 5.3초였다(연구노트 14의 <code>drain_after_stop_s</code>). <strong>"부하를 멈추면 1초 안에 따라잡는다"가 이 랩의 여유 기준</strong>이고, 그 조건이 깨지는 지점이 적용 한계다.</p>
+<blockquote>
+<p>주의: 이 값들은 4 vCPU 공유 호스트에서 나왔다. 호스트가 바쁘면 같은 설정에서도 800 TPS로 떨어진다(무제한 실행이 1,200 실행보다 낮게 나온 이유). <strong>절대 TPS를 인용하지 말고 "이 하드웨어에서 이 정도"로 읽어야 한다.</strong></p>
+</blockquote>
+<h2 id="4-적용을-늘리는-세-가지-방법과-각각의-조건">4. 적용을 늘리는 세 가지 방법과 각각의 조건</h2>
+<p><strong>(1) 병렬 적용 (PG 16의 <code>max_parallel_apply_workers_per_subscription</code>)</strong></p>
+<p>PG 16은 스트리밍된 트랜잭션에 한해 병렬 적용을 할 수 있다. 조건이 있다.</p>
+<ul>
+<li>구독이 <code>streaming = on</code>이어야 한다(스트리밍 없이는 병렬화할 단위가 없다).</li>
+<li>트랜잭션이 <code>logical_decoding_work_mem</code>을 넘어 청크로 쪼개져야 한다.</li>
+<li>서로 다른 테이블·서로 다른 행이어야 충돌이 없다.</li>
+</ul>
+<p>즉 <strong>짧은 트랜잭션이 초당 1,000건 오는 이 랩 같은 부하에는 효과가 거의 없다.</strong> 병렬 적용은 "큰 배치를 여러 워커로 나눠 붙는" 상황의 도구다.</p>
+<p><strong>(2) 구독을 쪼갠다(샤딩)</strong></p>
+<p>테이블 단위로 구독을 나누면 apply worker가 늘어난다. 대신 <strong>테이블 간 트랜잭션 일관성이 깨진다.</strong> 주문과 주문상세가 서로 다른 구독으로 가면, 그 사이 시점에 두 테이블이 어긋난다. 읽기 전용 분석용 복제라면 괜찮고, 컷오버 대상이라면 안 된다.</p>
+<p><strong>(3) 배치를 줄인다(애플리케이션 쪽)</strong></p>
+<p>가장 효과가 큰데 가장 안 하는 것. 1만 건짜리 배치를 1,000건씩 10번 커밋하면, 적용 워커가 그 사이에 다른 트래픽을 처리할 수 있다. 이 랩의 "25초짜리 4만 행 트랜잭션"이 그 반대 예로, 커밋 후 8.4초 동안 아무것도 적용되지 않았다(연구노트 16).</p>
+<h2 id="5-실무-판정-규칙-내가-쓰는-것">5. 실무 판정 규칙 (내가 쓰는 것)</h2>
+<ol>
+<li><strong>피크의 2배로 10분 돌려본다.</strong> 그동안 잔량이 우상향이면 여유가 없다.</li>
+<li><strong>부하를 멈추고 10초 안에 잔량이 0이 되는지</strong> 본다. 안 되면 적용이 병목이다.</li>
+<li><strong>경보는 잔량 추세로 건다.</strong> <code>confirmed_flush_lsn</code>이 5분간 1MB 이상 뒤처지면 사람을 부른다.</li>
+<li><strong>컷오버 계획에는 drain 시간을 넣는다.</strong> 이 랩에서 컷오버 시간의 79%가 drain이었다(연구노트 21).</li>
+</ol>
+<p>다음 글은 적용이 "멈춰 있는" 것처럼 보이는 가장 흔한 원인, <strong>큰 트랜잭션</strong>이다.</p>]]></content:encoded>
   </item>
   <item>
     <title>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</title>

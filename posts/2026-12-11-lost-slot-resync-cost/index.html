@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미 — 미니데이터</title>
+<meta name="description" content="슬롯이 lost가 되면 apply worker는 &#x27;could not start WAL streaming&#x27;으로 죽고, 그 슬롯으로는 어떤 LSN에서도 재개할 수 없다. 남은 방법은 DROP 후 스키마부터 다시 받는 것 — 이 랩에서 167만 행에 28초가 걸렸다. 로컬 28초가 실제 구간에서 무엇으로 늘어나는지(링크·초기 COPY의 단일 스레드·인덱스)와, 재동기화를 전제로 운영할 때 필요한 절차를 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미 — 미니데이터">
+<meta property="og:description" content="슬롯이 lost가 되면 apply worker는 &#x27;could not start WAL streaming&#x27;으로 죽고, 그 슬롯으로는 어떤 LSN에서도 재개할 수 없다. 남은 방법은 DROP 후 스키마부터 다시 받는 것 — 이 랩에서 167만 행에 28초가 걸렸다. 로컬 28초가 실제 구간에서 무엇으로 늘어나는지(링크·초기 COPY의 단일 스레드·인덱스)와, 재동기화를 전제로 운영할 때 필요한 절차를 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 19 · PostgreSQL CDC 실측</p>
+    <h1>잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%B3%B5%EC%A0%9C%EC%8A%AC%EB%A1%AF/">#복제슬롯</a><a class="chip" href="/tags/%EC%9E%AC%EB%8F%99%EA%B8%B0%ED%99%94/">#재동기화</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-lost가-되면-무엇이-사라지나">1. lost가 되면 무엇이 사라지나</a></li><li class="lvl-2"><a href="#2-재동기화-절차-스크립트가-하는-일">2. 재동기화 절차 (스크립트가 하는 일)</a></li><li class="lvl-2"><a href="#3-실측--167만-행-28초">3. 실측 — 167만 행, 28초</a></li><li class="lvl-2"><a href="#4-로컬-28초가-실무에서-무엇이-되나">4. 로컬 28초가 실무에서 무엇이 되나</a></li><li class="lvl-2"><a href="#5-그래서-재동기화를-전제로-운영할-때-필요한-것">5. 그래서 재동기화를 전제로 운영할 때 필요한 것</a></li><li class="lvl-2"><a href="#6-이-실험이-말해주지-않는-것">6. 이 실험이 말해주지 않는 것</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-lost가-되면-무엇이-사라지나">1. lost가 되면 무엇이 사라지나</a></li><li class="lvl-2"><a href="#2-재동기화-절차-스크립트가-하는-일">2. 재동기화 절차 (스크립트가 하는 일)</a></li><li class="lvl-2"><a href="#3-실측--167만-행-28초">3. 실측 — 167만 행, 28초</a></li><li class="lvl-2"><a href="#4-로컬-28초가-실무에서-무엇이-되나">4. 로컬 28초가 실무에서 무엇이 되나</a></li><li class="lvl-2"><a href="#5-그래서-재동기화를-전제로-운영할-때-필요한-것">5. 그래서 재동기화를 전제로 운영할 때 필요한 것</a></li><li class="lvl-2"><a href="#6-이-실험이-말해주지-않는-것">6. 이 실험이 말해주지 않는 것</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 19 · PostgreSQL 16.2 · 슬롯 상실 후 복구 비용</strong><br />
+조건: 슬롯 <code>lost</code> 상태 · <code>pg_dump --schema-only</code> + <code>CREATE SUBSCRIPTION (copy_data=true)</code> · 같은 호스트<br />
+원자료: <code>results/2026-12-11/b_summary.json</code> (<code>b6_resync_s</code>) · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong><code>lost</code>는 복구 지점이 없다는 뜻이다. 재동기화 시간이 곧 RTO이고, 그 시간은 데이터양과 링크가 정한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-lost가-되면-무엇이-사라지나">1. <code>lost</code>가 되면 무엇이 사라지나</h2>
+<p>슬롯은 <code>restart_lsn</code> 하나로 "여기서부터 다시 보내면 된다"를 기억한다. <code>lost</code>는 그 값이 사라진 상태다. 서버가 할 수 있는 일은 없다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">구독자 로그:
+ERROR:  could not start WAL streaming:
+        ERROR:  replication slot "sub1_slot" has been invalidated</code></pre></div>
+<p><code>ALTER SUBSCRIPTION ... ENABLE</code>을 해도 apply worker는 즉시 죽는다. <code>pg_stat_subscription.pid</code>가 <code>NULL</code>이 되고, 구독은 "켜져 있지만 아무것도 안 하는" 상태로 남는다. <strong>이 상태를 모니터링이 놓치기 쉽다.</strong> 구독이 enabled이고 에러 로그만 남기 때문이다.</p>
+<h2 id="2-재동기화-절차-스크립트가-하는-일">2. 재동기화 절차 (스크립트가 하는 일)</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 구독자: 깨진 구독 정리</span>
+<span class="t-kw">ALTER</span> SUBSCRIPTION sub1 <span class="t-kw">DISABLE</span>;
+<span class="t-kw">ALTER</span> SUBSCRIPTION sub1 <span class="t-kw">SET</span> (slot_name = NONE);
+<span class="t-kw">DROP</span> SUBSCRIPTION sub1;
+
+<span class="t-cm">-- 2) 게시자: 죽은 슬롯 제거</span>
+<span class="t-kw">SELECT</span> pg_drop_replication_slot(<span class="t-st">'sub1_slot'</span>);
+
+<span class="t-cm">-- 3) 구독자: 스키마부터 다시 (pg_dump --schema-only)</span>
+<span class="t-cm">--    시퀀스는 이때 1부터 시작한다 → 컷오버 전이라면 시퀀스 동기화 필수 (연구노트 22)</span>
+
+<span class="t-cm">-- 4) 다시 구독 (초기 복사 포함)</span>
+<span class="t-kw">CREATE</span> SUBSCRIPTION sub1 CONNECTION <span class="t-st">'...'</span> PUBLICATION pub_shop
+  <span class="t-kw">WITH</span> (copy_data = true, create_slot = true, slot_name = <span class="t-st">'sub1_slot'</span>);</code></pre></div>
+<h2 id="3-실측--167만-행-28초">3. 실측 — 167만 행, 28초</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>재동기화 대상</td>
+<td><code>order_events</code> 1,666,966행 + 주문 23만 행 (6테이블)</td>
+</tr>
+<tr>
+<td>소요</td>
+<td><strong>28.3초</strong></td>
+</tr>
+<tr>
+<td>방식</td>
+<td><code>pg_dump --schema-only</code> + <code>CREATE SUBSCRIPTION (copy_data=true)</code></td>
+</tr>
+<tr>
+<td>환경</td>
+<td>같은 호스트, 로컬 디스크</td>
+</tr>
+</tbody>
+</table></div>
+<p>초기 복사는 테이블마다 sync worker가 붙는다(<code>max_sync_workers_per_subscription=2</code>). 6개 테이블 중 큰 두 개가 순서대로(또는 2개씩) 복사되므로, <strong>가장 큰 테이블 하나의 복사 시간이 하한</strong>이다.</p>
+<h2 id="4-로컬-28초가-실무에서-무엇이-되나">4. 로컬 28초가 실무에서 무엇이 되나</h2>
+<p>네 가지가 곱해진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요소</th>
+<th>영향</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>링크 대역폭</td>
+<td>167만 행 × 약 2KB ≈ 3.3GB. 1Gbps에서 이론 26초, 100Mbps에서 4분 반</td>
+</tr>
+<tr>
+<td>초기 COPY의 형태</td>
+<td><code>COPY</code> 스트림은 빠르지만 <strong>테이블 단위</strong>다. 큰 테이블이 있으면 그 하나가 병목</td>
+</tr>
+<tr>
+<td>인덱스</td>
+<td>구독자에 인덱스가 있으면 COPY 중 인덱스 유지 비용이 붙는다. 이 랩은 4개 인덱스로 28초</td>
+</tr>
+<tr>
+<td>그동안의 변경</td>
+<td>재동기화 중에도 게시자는 계속 변한다. 초기 복사 뒤 따라잡기 구간이 따로 필요</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>"재동기화 30분"이 곧 "복제 지연 30분"</strong> 이고, 읽기 트래픽을 그 복제로 돌리고 있었다면 그 30분은 서비스 장애다.</p>
+<h2 id="5-그래서-재동기화를-전제로-운영할-때-필요한-것">5. 그래서 재동기화를 전제로 운영할 때 필요한 것</h2>
+<ol>
+<li><strong>복제를 읽기 전용으로만 쓰는지 확인한다.</strong> 컷오버 대상이면 재동기화 시간이 곧 컷오버 불가 시간이다.</li>
+<li><strong>재동기화 리허설을 한다.</strong> 이 랩의 <code>rebuild_subscriber.py</code>가 그 도구다. 실제 데이터 크기에서 한 번 돌려보면 "30분"이 자기 숫자가 된다.</li>
+<li><strong>구독 상태를 능동적으로 확인한다.</strong> <code>pg_stat_subscription.pid IS NULL</code>이면 apply worker가 없다는 뜻이다. enabled만 보면 놓친다.</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> subname, pid <span class="t-kw">IS</span> <span class="t-kw">NULL</span> <span class="t-kw">AS</span> worker_dead, received_lsn, latest_end_lsn
+<span class="t-kw">FROM</span> pg_stat_subscription;</code></pre></div>
+<ol start="4">
+<li><strong>재동기화 중에는 읽기 트래픽을 다른 곳으로 돌린다.</strong> 초기 복사는 구독자에 쓰기 부하를 준다(인덱스 유지). 같은 구독자로 서빙 중이면 느려진다.</li>
+<li><strong>가드 값과 재동기화 시간을 함께 문서화한다.</strong> "가드 1GB = 구독자 5분 중단까지 허용, 그 이상은 30분 재동기화"처럼 <strong>두 숫자를 한 줄로</strong> 적어둔다.</li>
+</ol>
+<h2 id="6-이-실험이-말해주지-않는-것">6. 이 실험이 말해주지 않는 것</h2>
+<ul>
+<li><strong>링크가 있을 때의 재동기화 시간</strong>은 재지 않았다. 같은 호스트 28초는 하한이다.</li>
+<li><strong>재동기화 중 게시자 부하</strong>도 재지 않았다. 초기 복사는 게시자에서 <code>COPY TO</code>를 돌리므로 읽기 부하가 생긴다.</li>
+<li><strong>부분 재동기화</strong>(테이블 하나만 다시 받기)는 이 랩에서 다루지 않았다. 실제로는 큰 테이블 하나만 초기 복사하는 편이 나을 때가 많다.</li>
+</ul>
+<p>다음 글부터는 컷오버다. 여기까지가 "복제가 밀릴 때 무슨 일이 나는가"였고, 이제 "밀리지 않게 전환하는 절차"를 잰다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-k8s-cnpg-monitoring/"><span>이전 글</span><strong>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</strong></a><a class="pn next" href="/posts/2026-12-11-max-slot-wal-keep-size-defense/"><span>다음 글</span><strong>max_slot_wal_keep_size는 디스크를 지키고 슬롯을 잃는다 — reserved·unreserved·lost를 실측으로</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "슬롯이 lost가 되면 apply worker는 'could not start WAL streaming'으로 죽고, 그 슬롯으로는 어떤 LSN에서도 재개할 수 없다. 남은 방법은 DROP 후 스키마부터 다시 받는 것 — 이 랩에서 167만 행에 28초가 걸렸다. 로컬 28초가 실제 구간에서 무엇으로 늘어나는지(링크·초기 COPY의 단일 스레드·인덱스)와, 재동기화를 전제로 운영할 때 필요한 절차를 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/", "keywords": "PostgreSQL, CDC, 복제슬롯, 재동기화"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

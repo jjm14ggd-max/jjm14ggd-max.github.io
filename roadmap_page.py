@@ -139,14 +139,14 @@ LINES = [
         "desc": "AI를 운영에 안전하게 붙이기 — 검색·가드레일·진단 자동화",
         "stations": [
             {
-                "t": 0.10,
+                "t": 0.121,
                 "name": "pgvector RAG",
                 "full": "pgvector 하이브리드 검색 — RAG는 벡터DB가 아니라 운영 문제",
                 "metric": "12만 문서/100만 청크 · 테넌트 필터 후필터링 해결",
                 "post": "2026-12-11-pgvector-rag",
             },
             {
-                "t": 0.24,
+                "t": 0.273,
                 "name": "Text-to-SQL",
                 "full": "LLM SQL을 AST·세션·계획 세 겹으로 거른다",
                 "metric": "54 라벨 · 정적 검사 226µs · 계획 판정 14/14",
@@ -154,7 +154,7 @@ LINES = [
                 "repo": "https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab",
             },
             {
-                "t": 0.76,
+                "t": 0.727,
                 "name": "db-doctor·MCP",
                 "full": "운영 DB 30초 헬스체크 CLI와 MCP 진단 서버",
                 "metric": "검사 6종 · SQL 12문장 · 테스트 141건 · 런타임 의존성 0",
@@ -162,7 +162,7 @@ LINES = [
                 "repo": "https://github.com/jjm14ggd-max/db-doctor",
             },
             {
-                "t": 0.90,
+                "t": 0.879,
                 "name": "AI 리뷰 룰",
                 "full": "AI 코딩 에이전트에 운영 SQL 리뷰를 맡길 때의 5가지 규칙",
                 "metric": "금지 구문 코드 차단 · EXPLAIN JSON 판정 · 읽기 전용 롤",
@@ -176,17 +176,17 @@ LINES = [
 LINE_ENDS = {
     "l1": ((90.0, 120.0), (1030.0, 680.0)),
     "l2": ((90.0, 680.0), (1030.0, 120.0)),
-    "l3": ((920.0, 60.0), (200.0, 740.0)),
+    "l3": ((560.0, 70.0), (560.0, 730.0)),
 }
 
 # 라벨을 노선의 어느 쪽에 붙일지 (dx, dy, text-anchor)
 LABEL_SIDE = {
     "l1": [(-18, -16, "end"), (-18, -16, "end"), (-18, -16, "end"),
-           (18, 26, "start"), (18, 26, "start"), (18, 26, "start")],
-    "l2": [(-18, 26, "end"), (-18, 26, "end"), (-18, 26, "end"),
-           (18, -14, "start"), (18, -14, "start"), (18, -14, "start")],
-    "l3": [(18, -8, "start"), (18, -8, "start"),
-           (-18, 22, "end"), (-18, 22, "end")],
+           (18, 24, "start"), (18, 24, "start"), (18, 24, "start")],
+    "l2": [(-18, 24, "end"), (-18, 24, "end"), (-18, 24, "end"),
+           (18, -22, "start"), (18, -22, "start"), (18, -22, "start")],
+    "l3": [(-24, 4, "end"), (-24, 4, "end"),
+           (24, 4, "start"), (24, 4, "start")],
 }
 
 HUB = (560.0, 400.0)
@@ -252,7 +252,7 @@ def render_map(posts, url_path) -> str:
     labels = {
         "l1": (96, 96, "start", "1호선 · 인프라·고가용성"),
         "l2": (96, 714, "start", "2호선 · 튜닝·내부구조"),
-        "l3": (928, 44, "end", "3호선 · AI·자동화"),
+        "l3": (560, 44, "middle", "3호선 · AI·자동화"),
     }
     for lid, (lx, ly, anchor, text) in labels.items():
         color = next(l["color"] for l in LINES if l["id"] == lid)
@@ -296,7 +296,7 @@ def render_map(posts, url_path) -> str:
         f"<title>환승역 — 세 노선이 만나는 곳. 포트폴리오 허브로 이동</title>"
         f'<circle class="rm-hub-ring" cx="{hx}" cy="{hy}" r="23" />'
         f'<circle class="rm-hub-core" cx="{hx}" cy="{hy}" r="9" />'
-        f'<text class="rm-hub-label" x="{hx}" y="{hy + 46}" text-anchor="middle">환승 · 진단과 판단</text>'
+        f'<text class="rm-hub-label" x="{hx + 34}" y="{hy + 6}" text-anchor="start">환승 · 진단과 판단</text>'
         f"</a>"
     )
 

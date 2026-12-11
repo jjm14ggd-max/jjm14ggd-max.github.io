@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기 — 미니데이터</title>
+<meta name="description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. &#x27;따라간다&#x27;를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기 — 미니데이터">
+<meta property="og:description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. &#x27;따라간다&#x27;를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 15 · PostgreSQL CDC 실측</p>
+    <h1>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EC%84%B1%EB%8A%A5/">#성능</a><a class="chip" href="/tags/%EC%9A%A9%EB%9F%89%EC%82%B0%EC%A0%95/">#용량산정</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-논리-복제-적용은-병렬이-아니다-기본값에서는">1. 논리 복제 적용은 병렬이 아니다 (기본값에서는)</a></li><li class="lvl-2"><a href="#2-어떻게-판정할-것인가--세-가지-지표">2. 어떻게 판정할 것인가 — 세 가지 지표</a></li><li class="lvl-2"><a href="#3-한계는-어디서-보이나">3. 한계는 어디서 보이나</a></li><li class="lvl-2"><a href="#4-적용을-늘리는-세-가지-방법과-각각의-조건">4. 적용을 늘리는 세 가지 방법과 각각의 조건</a></li><li class="lvl-2"><a href="#5-실무-판정-규칙-내가-쓰는-것">5. 실무 판정 규칙 (내가 쓰는 것)</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-논리-복제-적용은-병렬이-아니다-기본값에서는">1. 논리 복제 적용은 병렬이 아니다 (기본값에서는)</a></li><li class="lvl-2"><a href="#2-어떻게-판정할-것인가--세-가지-지표">2. 어떻게 판정할 것인가 — 세 가지 지표</a></li><li class="lvl-2"><a href="#3-한계는-어디서-보이나">3. 한계는 어디서 보이나</a></li><li class="lvl-2"><a href="#4-적용을-늘리는-세-가지-방법과-각각의-조건">4. 적용을 늘리는 세 가지 방법과 각각의 조건</a></li><li class="lvl-2"><a href="#5-실무-판정-규칙-내가-쓰는-것">5. 실무 판정 규칙 (내가 쓰는 것)</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 15 · PostgreSQL 16.2 · Logical Replication 적용 처리량</strong><br />
+조건: 구독자 1대에 apply worker 1개, <code>max_parallel_apply_workers_per_subscription=0</code>, 2KB 행, 20초<br />
+원자료: <code>results/2026-12-11/a_runs.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>"적용/게시 비율 1.0"은 따라간다는 뜻이고, 그 비율이 1.0인 채로도 지연 꼬리는 이미 벌어져 있을 수 있다. 따라잡기의 여유는 비율이 아니라 잔량 추세로 판단한다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-논리-복제-적용은-병렬이-아니다-기본값에서는">1. 논리 복제 적용은 병렬이 아니다 (기본값에서는)</h2>
+<p>구독자는 구독마다 apply worker를 하나 띄우고, 그 워커가 트랜잭션을 <strong>커밋 순서대로</strong> 적용한다. 테이블이 여러 개여도 기본 설정에서는 이 순서가 유지된다. 이유는 간단하다. 서로 다른 테이블이라도 트랜잭션 안에서 함께 바뀌었고, 순서를 바꾸면 원본과 다른 중간 상태가 생긴다.</p>
+<p>그래서 "게시자가 초당 N건을 쓰면 구독자도 N건을 적용할 수 있어야 한다"는 요구는 <strong>단일 스레드가 N건을 처리할 수 있어야 한다</strong>는 말과 같다. 이 랩에서 그 한계를 재봤다.</p>
+<h2 id="2-어떻게-판정할-것인가--세-가지-지표">2. 어떻게 판정할 것인가 — 세 가지 지표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>보는 법</th>
+<th>이 랩에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>적용/게시 비율</td>
+<td><code>Δn_tup_ins(구독자) ÷ Δ이벤트 커밋(게시자)</code></td>
+<td>1,082 TPS까지 1.00</td>
+</tr>
+<tr>
+<td>슬롯 잔량</td>
+<td><code>current_insert_lsn − confirmed_flush_lsn</code></td>
+<td>p95 147–173KB까지 상승</td>
+</tr>
+<tr>
+<td>커밋 지연</td>
+<td>게시자 트랜잭션 소요</td>
+<td>p50 6.1ms, p95 10.1ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 중 <strong>비율이 1.0이라는 사실은 "밀리지 않고 있다"만 말한다.</strong> 잔량이 계속 커지는데 비율이 1.0이면, 그건 적용이 느린 게 아니라 <strong>들어오는 양과 나가는 양이 같아서</strong> 잔량이 안 줄어드는 상태다. 여유를 보려면 잔량이 <strong>부하를 멈춘 뒤 얼마나 빨리 0이 되는지</strong>를 봐야 한다. 이 랩에서는 부하 중단 후 0.6~0.9초에 0이 됐다(요청 200~1,200 구간 모두).</p>
+<h2 id="3-한계는-어디서-보이나">3. 한계는 어디서 보이나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구간</th>
+<th>실측 TPS</th>
+<th>적용/게시</th>
+<th>지연 p95</th>
+<th>잔량 p95</th>
+<th>관찰</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>요청 200</td>
+<td>184–200</td>
+<td>1.00</td>
+<td>8.8–11.0ms</td>
+<td>33–53KB</td>
+<td>여유</td>
+</tr>
+<tr>
+<td>요청 500</td>
+<td>482–500</td>
+<td>1.00</td>
+<td>9.1–9.5ms</td>
+<td>65–75KB</td>
+<td>여유</td>
+</tr>
+<tr>
+<td>요청 1,200</td>
+<td>1,027–1,082</td>
+<td>1.00</td>
+<td>9.6–11.3ms</td>
+<td>147–173KB</td>
+<td><strong>경계</strong></td>
+</tr>
+<tr>
+<td>무제한</td>
+<td>814–987</td>
+<td>0.90–1.01</td>
+<td>121–672ms</td>
+<td>184–228KB</td>
+<td><strong>꼬리 발생</strong></td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>1,050 TPS까지는 적용이 따라갔고 잔량도 200KB 아래였다. 2KB 행이므로 대략 <strong>초당 2MB의 WAL을 적용</strong>한 셈이다.</li>
+<li>무제한 구간에서는 비율이 0.90까지 내려간 실행이 있었고, 지연 꼬리가 555~878ms까지 갔다.</li>
+</ul>
+<p>숫자를 하나 더 붙이면, 부하 중단 후 잔량이 0이 되기까지의 시간이 요청 1,200까지는 0.6~0.7초였는데 무제한 실행 하나에서는 1.3초, 다른 하나는 5.3초였다(연구노트 14의 <code>drain_after_stop_s</code>). <strong>"부하를 멈추면 1초 안에 따라잡는다"가 이 랩의 여유 기준</strong>이고, 그 조건이 깨지는 지점이 적용 한계다.</p>
+<blockquote>
+<p>주의: 이 값들은 4 vCPU 공유 호스트에서 나왔다. 호스트가 바쁘면 같은 설정에서도 800 TPS로 떨어진다(무제한 실행이 1,200 실행보다 낮게 나온 이유). <strong>절대 TPS를 인용하지 말고 "이 하드웨어에서 이 정도"로 읽어야 한다.</strong></p>
+</blockquote>
+<h2 id="4-적용을-늘리는-세-가지-방법과-각각의-조건">4. 적용을 늘리는 세 가지 방법과 각각의 조건</h2>
+<p><strong>(1) 병렬 적용 (PG 16의 <code>max_parallel_apply_workers_per_subscription</code>)</strong></p>
+<p>PG 16은 스트리밍된 트랜잭션에 한해 병렬 적용을 할 수 있다. 조건이 있다.</p>
+<ul>
+<li>구독이 <code>streaming = on</code>이어야 한다(스트리밍 없이는 병렬화할 단위가 없다).</li>
+<li>트랜잭션이 <code>logical_decoding_work_mem</code>을 넘어 청크로 쪼개져야 한다.</li>
+<li>서로 다른 테이블·서로 다른 행이어야 충돌이 없다.</li>
+</ul>
+<p>즉 <strong>짧은 트랜잭션이 초당 1,000건 오는 이 랩 같은 부하에는 효과가 거의 없다.</strong> 병렬 적용은 "큰 배치를 여러 워커로 나눠 붙는" 상황의 도구다.</p>
+<p><strong>(2) 구독을 쪼갠다(샤딩)</strong></p>
+<p>테이블 단위로 구독을 나누면 apply worker가 늘어난다. 대신 <strong>테이블 간 트랜잭션 일관성이 깨진다.</strong> 주문과 주문상세가 서로 다른 구독으로 가면, 그 사이 시점에 두 테이블이 어긋난다. 읽기 전용 분석용 복제라면 괜찮고, 컷오버 대상이라면 안 된다.</p>
+<p><strong>(3) 배치를 줄인다(애플리케이션 쪽)</strong></p>
+<p>가장 효과가 큰데 가장 안 하는 것. 1만 건짜리 배치를 1,000건씩 10번 커밋하면, 적용 워커가 그 사이에 다른 트래픽을 처리할 수 있다. 이 랩의 "25초짜리 4만 행 트랜잭션"이 그 반대 예로, 커밋 후 8.4초 동안 아무것도 적용되지 않았다(연구노트 16).</p>
+<h2 id="5-실무-판정-규칙-내가-쓰는-것">5. 실무 판정 규칙 (내가 쓰는 것)</h2>
+<ol>
+<li><strong>피크의 2배로 10분 돌려본다.</strong> 그동안 잔량이 우상향이면 여유가 없다.</li>
+<li><strong>부하를 멈추고 10초 안에 잔량이 0이 되는지</strong> 본다. 안 되면 적용이 병목이다.</li>
+<li><strong>경보는 잔량 추세로 건다.</strong> <code>confirmed_flush_lsn</code>이 5분간 1MB 이상 뒤처지면 사람을 부른다.</li>
+<li><strong>컷오버 계획에는 drain 시간을 넣는다.</strong> 이 랩에서 컷오버 시간의 79%가 drain이었다(연구노트 21).</li>
+</ol>
+<p>다음 글은 적용이 "멈춰 있는" 것처럼 보이는 가장 흔한 원인, <strong>큰 트랜잭션</strong>이다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-aurora-rds-failure-patterns/"><span>이전 글</span><strong>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-big-transaction-visibility/"><span>다음 글</span><strong>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. '따라간다'를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/", "keywords": "PostgreSQL, CDC, 성능, 용량산정"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터</title>
+<meta name="description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터">
+<meta property="og:description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 20 · PostgreSQL CDC 실측</p>
+    <h1>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/">#무중단 전환</a><a class="chip" href="/tags/%EC%8B%A4%EC%B8%A1/">#실측</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-무중단의-정의부터">1. "무중단"의 정의부터</a></li><li class="lvl-2"><a href="#2-6단계">2. 6단계</a></li><li class="lvl-2"><a href="#3-결과--5회">3. 결과 — 5회</a></li><li class="lvl-2"><a href="#4-동결-효과가-49ms나-걸리는-이유">4. 동결 효과가 49ms나 걸리는 이유</a></li><li class="lvl-2"><a href="#5-drain이-603ms인-이유">5. drain이 603ms인 이유</a></li><li class="lvl-2"><a href="#6-앱-쪽에서-필요한-것">6. 앱 쪽에서 필요한 것</a></li><li class="lvl-2"><a href="#7-이-랩이-재현하지-않은-것">7. 이 랩이 재현하지 않은 것</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-무중단의-정의부터">1. "무중단"의 정의부터</a></li><li class="lvl-2"><a href="#2-6단계">2. 6단계</a></li><li class="lvl-2"><a href="#3-결과--5회">3. 결과 — 5회</a></li><li class="lvl-2"><a href="#4-동결-효과가-49ms나-걸리는-이유">4. 동결 효과가 49ms나 걸리는 이유</a></li><li class="lvl-2"><a href="#5-drain이-603ms인-이유">5. drain이 603ms인 이유</a></li><li class="lvl-2"><a href="#6-앱-쪽에서-필요한-것">6. 앱 쪽에서 필요한 것</a></li><li class="lvl-2"><a href="#7-이-랩이-재현하지-않은-것">7. 이 랩이 재현하지 않은 것</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 20 · PostgreSQL 16.2 · 논리 복제 기반 계획된 전환(switchover)</strong><br />
+조건: 앱 200 TPS(주문+아웃박스 1트랜잭션, 멱등키 재시도) · 아웃박스 릴레이 동시 실행 · 5회 반복<br />
+원자료: <code>results/2026-12-11/c_round_safe_r*.json</code>, <code>c_events_*.csv</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>컷오버는 761ms에 끝났고, 그중 603ms가 drain이다. 승격은 39ms다 — 어디를 손봐야 하는지가 숫자로 보인다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-무중단의-정의부터">1. "무중단"의 정의부터</h2>
+<p>무중단 전환이라고 하면 "사용자가 못 느낀다"는 뜻으로 쓰인다. 실제로 측정 가능한 정의는 이렇게 쪼갠다.</p>
+<ul>
+<li><strong>쓰기 중단 시간</strong>: 앱이 <code>INSERT</code>를 성공시키지 못한 구간 (이 랩: 재시도 포함 약 0.7초)</li>
+<li><strong>데이터 유실</strong>: 동결 시점까지 커밋된 행이 새 프라이머리에 없는가 (이 랩: 0행)</li>
+<li><strong>중복</strong>: 같은 업무가 두 번 처리됐는가 (이 랩: 0건)</li>
+</ul>
+<p>이 세 개를 다 만족해야 "무중단"이라고 부른다. 하나라도 빠지면 그냥 "짧은 중단"이다.</p>
+<h2 id="2-6단계">2. 6단계</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">무중단 컷오버 단계 분해</title>
+<desc id="d">5회 컷오버의 단계별 소요. 총 759~868ms 중 drain이 79%.</desc>
+<rect width="700" height="300" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="276" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">컷오버 761ms의 내역 — 5회 중 4회가 760ms 근처</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">동결 50ms · drain 603ms · 시퀀스 32ms · 승격 39ms · 첫 쓰기 24ms</text>
+<line x1="70" y1="236.0" x2="660" y2="236.0" stroke="#eef2f8"/><text x="62.0" y="239.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="70" y1="200.0" x2="660" y2="200.0" stroke="#eef2f8"/><text x="62.0" y="203.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">238</text>
+<line x1="70" y1="164.0" x2="660" y2="164.0" stroke="#eef2f8"/><text x="62.0" y="167.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">475</text>
+<line x1="70" y1="128.0" x2="660" y2="128.0" stroke="#eef2f8"/><text x="62.0" y="131.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">712</text>
+<line x1="70" y1="92.0" x2="660" y2="92.0" stroke="#eef2f8"/><text x="62.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">950</text>
+<text x="62.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">ms</text>
+<line x1="70" y1="92" x2="70" y2="236" stroke="#dde4ef"/><line x1="70" y1="236" x2="660" y2="236" stroke="#dde4ef"/><rect x="106.0" y="230.1" width="46" height="5.9" fill="#9aa6b5"/><rect x="106.0" y="138.7" width="46" height="91.4" fill="#0d8b7c"/><rect x="106.0" y="133.7" width="46" height="5.0" fill="#7cc3b7"/><rect x="106.0" y="127.8" width="46" height="5.9" fill="#3f5a75"/><rect x="106.0" y="124.0" width="46" height="3.8" fill="#b45309"/><text x="129.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="129.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr1</text>
+<rect x="224.0" y="228.8" width="46" height="7.2" fill="#9aa6b5"/><rect x="224.0" y="124.4" width="46" height="104.4" fill="#0d8b7c"/><rect x="224.0" y="119.4" width="46" height="5.1" fill="#7cc3b7"/><rect x="224.0" y="112.1" width="46" height="7.2" fill="#3f5a75"/><rect x="224.0" y="107.8" width="46" height="4.3" fill="#b45309"/><text x="247.0" y="101.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">846</text>
+<text x="247.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr2</text>
+<rect x="342.0" y="228.0" width="46" height="8.0" fill="#9aa6b5"/><rect x="342.0" y="137.3" width="46" height="90.8" fill="#0d8b7c"/><rect x="342.0" y="132.6" width="46" height="4.7" fill="#7cc3b7"/><rect x="342.0" y="125.3" width="46" height="7.3" fill="#3f5a75"/><rect x="342.0" y="121.8" width="46" height="3.5" fill="#b45309"/><text x="365.0" y="115.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">753</text>
+<text x="365.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr3</text>
+<rect x="460.0" y="228.3" width="46" height="7.7" fill="#9aa6b5"/><rect x="460.0" y="136.4" width="46" height="91.8" fill="#0d8b7c"/><rect x="460.0" y="132.6" width="46" height="3.8" fill="#7cc3b7"/><rect x="460.0" y="127.7" width="46" height="4.9" fill="#3f5a75"/><rect x="460.0" y="125.6" width="46" height="2.1" fill="#b45309"/><text x="483.0" y="119.6" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">728</text>
+<text x="483.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr4</text>
+<rect x="578.0" y="228.5" width="46" height="7.5" fill="#9aa6b5"/><rect x="578.0" y="137.7" width="46" height="90.8" fill="#0d8b7c"/><rect x="578.0" y="132.9" width="46" height="4.8" fill="#7cc3b7"/><rect x="578.0" y="127.6" width="46" height="5.2" fill="#3f5a75"/><rect x="578.0" y="124.0" width="46" height="3.6" fill="#b45309"/><text x="601.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="601.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr5</text>
+<rect x="70" y="258" width="9" height="9" rx="2" fill="#9aa6b5"/><text x="84.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">동결</text>
+<rect x="166" y="258" width="9" height="9" rx="2" fill="#0d8b7c"/><text x="180.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">drain</text>
+<rect x="262" y="258" width="9" height="9" rx="2" fill="#7cc3b7"/><text x="276.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">시퀀스</text>
+<rect x="358" y="258" width="9" height="9" rx="2" fill="#3f5a75"/><text x="372.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">승격</text>
+<rect x="454" y="258" width="9" height="9" rx="2" fill="#b45309"/><text x="468.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">첫 쓰기</text>
+<text x="28.0" y="284.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">유실 0행 · 중복 0건 · 아웃박스 중복 0건 (5/5). 단계를 빼면: 동결 생략 4~5행 유실, 시퀀스 생략 시 첫 쓰기 실패.</text>
+</svg></div><figcaption>그림 1. 5회 컷오버의 단계별 소요.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>단계</th>
+<th>하는 일</th>
+<th>왜 필요한가</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>동결</td>
+<td><code>ALTER SYSTEM SET default_transaction_read_only=on</code> + <code>pg_reload_conf()</code></td>
+<td>이 시점 이후 새 쓰기를 막아 "유실 경계"를 만든다</td>
+</tr>
+<tr>
+<td>2</td>
+<td>drain</td>
+<td>슬롯 잔량이 0이 될 때까지 대기</td>
+<td>동결 전 커밋까지 구독자에 반영</td>
+</tr>
+<tr>
+<td>3</td>
+<td>시퀀스 동기화</td>
+<td>6개 시퀀스 <code>last_value</code>를 <code>setval</code>로 복사</td>
+<td>논리 복제는 시퀀스를 복제하지 않는다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>승격</td>
+<td>구독자에서 <code>DISABLE</code> → <code>SET (slot_name=NONE)</code> → <code>DROP SUBSCRIPTION</code></td>
+<td>apply를 멈추고 쓰기 가능한 일반 DB로</td>
+</tr>
+<tr>
+<td>5</td>
+<td>앱 재지정</td>
+<td>커넥션을 새 포트로, 같은 멱등키로 재시도</td>
+<td>첫 성공 시각이 사용자 관점의 복구 시각</td>
+</tr>
+<tr>
+<td>6</td>
+<td>검증</td>
+<td>행 수·멱등키 누락·중복·시퀀스 삽입 테스트</td>
+<td>"성공했다"를 증명</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="동결은-왜-pg_ctl-stop이-아니라-read-only인가">동결은 왜 <code>pg_ctl stop</code>이 아니라 read-only인가</h3>
+<p><code>stop</code>은 커넥션이 끊기고, 앱이 "실패"로 기록한다. read-only는 <strong>이미 열린 커넥션이 살아 있고 새 트랜잭션만 거부</strong>된다. 재연결 비용이 사라지고, 앱 입장에서는 "잠깐 실패 후 재시도"로 보인다. 재시작이 없으니 버퍼도 그대로다.</p>
+<h2 id="3-결과--5회">3. 결과 — 5회</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>p50</th>
+<th>min–max</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>동결 효과</td>
+<td>49.7ms</td>
+<td>38.7–52.5</td>
+</tr>
+<tr>
+<td>drain</td>
+<td><strong>603.3ms</strong></td>
+<td>598.9–688.5</td>
+</tr>
+<tr>
+<td>시퀀스 동기화</td>
+<td>31.6ms</td>
+<td>25.2–33.5</td>
+</tr>
+<tr>
+<td>승격</td>
+<td>38.9ms</td>
+<td>32.3–47.9</td>
+</tr>
+<tr>
+<td>첫 쓰기</td>
+<td>24.0ms</td>
+<td>13.8–28.4</td>
+</tr>
+<tr>
+<td><strong>총계</strong></td>
+<td><strong>761.4ms</strong></td>
+<td><strong>758.8–868.3</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>무결성:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>5회 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>유실 행</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>중복 멱등키</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>아웃박스 중복 발행</td>
+<td><strong>0</strong></td>
+</tr>
+<tr>
+<td>행 수 일치(<code>동결 시점 + 컷오버 후 쓰기</code>)</td>
+<td><strong>5/5</strong></td>
+</tr>
+<tr>
+<td>시퀀스 삽입 테스트</td>
+<td>5/5 성공</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="4-동결-효과가-49ms나-걸리는-이유">4. 동결 효과가 49ms나 걸리는 이유</h2>
+<p><code>pg_reload_conf()</code>는 신호를 보내고 끝난다. 실제 파라미터 반영은 각 백엔드가 다음 트랜잭션을 시작할 때다. 그래서 "명령이 끝난 시각"과 "첫 쓰기가 거부된 시각" 사이에 간격이 생긴다.</p>
+<p>이 랩의 측정은 5ms 간격으로 쓰기를 시도하며 첫 거부 시각을 잡았다. 38.7~52.5ms는 <strong>백엔드가 GUC를 다시 읽는 주기 + 시도 간격</strong>이다. 이 시간 동안의 쓰기는 <strong>성공한다.</strong> 즉 동결 시점은 "명령한 시각"이 아니라 <strong>"첫 거부가 확인된 시각"</strong> 으로 잡아야 한다. 안 그러면 그 사이 커밋이 유실 후보가 된다.</p>
+<h2 id="5-drain이-603ms인-이유">5. drain이 603ms인 이유</h2>
+<p>부하가 200 TPS이고 적용 지연 p50이 5ms인데, drain이 0.6초 걸린다. 세 가지가 겹친다.</p>
+<ol>
+<li><strong>마지막 커밋의 적용</strong> (수 ms)</li>
+<li><strong>walsender → apply worker 왕복</strong>: 확인 응답이 <code>confirmed_flush_lsn</code>으로 올라오는 데 걸리는 시간</li>
+<li><strong>잔량 0 판정의 폴링 간격</strong>(이 랩은 10ms)</li>
+</ol>
+<p>여기에 <strong>적용 중인 트랜잭션이 길면</strong> 그만큼 더 걸린다(연구노트 16). 실제로 이 랩에서 drain은 598.9~688.5ms로 안정적이었는데, 이는 부하가 짧은 트랜잭션뿐이었기 때문이다. 배치가 섞여 있으면 drain은 초 단위가 된다.</p>
+<h2 id="6-앱-쪽에서-필요한-것">6. 앱 쪽에서 필요한 것</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> write_order(key):                      <span class="t-cm"># 멱등키는 업무 단위로 고정</span>
+    <span class="t-kw">while</span> <span class="t-kw">True</span>:
+        <span class="t-kw">try</span>:
+            <span class="t-kw">with</span> conn.transaction():
+                order = insert_order(key)
+                insert_outbox(order, key)
+            <span class="t-kw">return</span> order
+        <span class="t-kw">except</span> (OperationalError, ReadOnlySqlTransaction, UniqueViolation):
+            reconnect()                    <span class="t-cm"># 포트가 바뀌었을 수 있다</span>
+            sleep(<span class="t-num">0.01</span>)</code></pre></div>
+<ul>
+<li><strong>같은 멱등키로 재시도</strong>해야 중복이 안 생긴다. 새 키로 재시도하면 컷오버 순간에 두 번 결제된다.</li>
+<li><strong>read-only 예외를 재시도 대상으로</strong> 분류해야 한다. 이걸 "치명적 오류"로 처리하면 컷오버가 곧 장애가 된다.</li>
+<li><strong>커넥션 풀은 포트/호스트 변경을 감지</strong>해야 한다. 이 랩의 앱은 10ms마다 재연결을 시도했다.</li>
+</ul>
+<h2 id="7-이-랩이-재현하지-않은-것">7. 이 랩이 재현하지 않은 것</h2>
+<ul>
+<li><strong>실제 링크</strong>에서의 drain(왕복 20ms면 확인 응답만 20~40ms 늘어난다)</li>
+<li><strong>커넥션 프록시</strong>(pgbouncer, ProxySQL)를 통한 재지정</li>
+<li><strong>여러 애플리케이션 인스턴스</strong>가 동시에 재지정되는 상황</li>
+<li><strong>읽기 트래픽</strong>이 남아 있는 상태(읽기는 read-only에서도 되므로 실제로는 계속 서비스된다)</li>
+</ul>
+<p>다음 글은 이 761ms에서 <strong>가장 큰 조각인 drain</strong>을 더 파본다. 컷오버 시간을 줄이려면 promote가 아니라 drain을 손봐야 한다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-target-1000/"><span>이전 글</span><strong>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "무중단 컷오버 761ms — 5회 측정으로 분해한 6단계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/", "keywords": "PostgreSQL, CDC, 무중단 전환, 실측"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

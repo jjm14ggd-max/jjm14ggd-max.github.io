@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측 — 미니데이터</title>
+<meta name="description" content="구독자 적용을 멈추고 30초간 계속 썼더니 게시자는 100.4MB의 WAL을 보관했다(3.34MB/s). 게시자 TPS는 1,093, 쓰기 오류는 0건 — 게시자는 아무 문제 없이 계속 쓴다. 이게 왜 위험한지, 무엇을 지표로 봐야 하는지(pg_wal 크기가 아니라 restart_lsn과의 차이), 그리고 한계 안에서 돌아왔을 때 100MB를 4.7초에 소화한 기록.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측 — 미니데이터">
+<meta property="og:description" content="구독자 적용을 멈추고 30초간 계속 썼더니 게시자는 100.4MB의 WAL을 보관했다(3.34MB/s). 게시자 TPS는 1,093, 쓰기 오류는 0건 — 게시자는 아무 문제 없이 계속 쓴다. 이게 왜 위험한지, 무엇을 지표로 봐야 하는지(pg_wal 크기가 아니라 restart_lsn과의 차이), 그리고 한계 안에서 돌아왔을 때 100MB를 4.7초에 소화한 기록.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 17 · PostgreSQL CDC 실측</p>
+    <h1>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/CDC/">#CDC</a><a class="chip" href="/tags/%EB%B3%B5%EC%A0%9C%EC%8A%AC%EB%A1%AF/">#복제슬롯</a><a class="chip" href="/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">#장애대응</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-슬롯은-구독자의-위치를-기억한다">1. 슬롯은 "구독자의 위치"를 기억한다</a></li><li class="lvl-2"><a href="#2-실측--30초-구독자-없이">2. 실측 — 30초, 구독자 없이</a></li><li class="lvl-2"><a href="#3-pg_wal-크기를-보면-안-되는-이유">3. pg_wal 크기를 보면 안 되는 이유</a></li><li class="lvl-2"><a href="#4-한계-안에서-돌아왔을-때--47초">4. 한계 안에서 돌아왔을 때 — 4.7초</a></li><li class="lvl-2"><a href="#5-운영에서-이-상황을-다루는-법">5. 운영에서 이 상황을 다루는 법</a></li><li class="lvl-2"><a href="#6-한-줄-정리">6. 한 줄 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-슬롯은-구독자의-위치를-기억한다">1. 슬롯은 "구독자의 위치"를 기억한다</a></li><li class="lvl-2"><a href="#2-실측--30초-구독자-없이">2. 실측 — 30초, 구독자 없이</a></li><li class="lvl-2"><a href="#3-pg_wal-크기를-보면-안-되는-이유">3. pg_wal 크기를 보면 안 되는 이유</a></li><li class="lvl-2"><a href="#4-한계-안에서-돌아왔을-때--47초">4. 한계 안에서 돌아왔을 때 — 4.7초</a></li><li class="lvl-2"><a href="#5-운영에서-이-상황을-다루는-법">5. 운영에서 이 상황을 다루는 법</a></li><li class="lvl-2"><a href="#6-한-줄-정리">6. 한 줄 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 17 · PostgreSQL 16.2 · 복제 슬롯 WAL 보관</strong><br />
+조건: 구독자 A <code>ALTER SUBSCRIPTION sub1 DISABLE</code>(슬롯 유지) · 2KB 비압축 행 · <code>max_slot_wal_keep_size=-1</code><br />
+원자료: <code>results/2026-12-11/b_slot.csv</code>, <code>b_summary.json</code> · <a href="https://github.com/jjm14ggd-max/cdc-zero-downtime-lab">cdc-zero-downtime-lab</a><br />
+결론부터: <strong>구독자가 죽어도 게시자는 아무 증상을 보이지 않는다. 증상은 디스크에만 나타나고, 그때는 이미 늦다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-슬롯은-구독자의-위치를-기억한다">1. 슬롯은 "구독자의 위치"를 기억한다</h2>
+<p>논리 복제 슬롯은 <code>restart_lsn</code>(이 지점부터는 아직 구독자가 필요로 한다)을 들고 있다. 게시자는 그 지점보다 뒤의 WAL을 <strong>지울 수 없다.</strong> 구독자가 살아 있으면 <code>confirmed_flush_lsn</code>이 계속 앞으로 나가고, 게시자는 뒤를 지운다. 구독자가 멈추면 그 진행이 멈추고, 게시자는 <strong>모든 새 WAL을 보관</strong>한다.</p>
+<p>이건 정상 동작이다. 문제는 <strong>게시자가 그것을 알려주지 않는다</strong>는 점이다.</p>
+<h2 id="2-실측--30초-구독자-없이">2. 실측 — 30초, 구독자 없이</h2>
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 320" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">구독자 중단 시 슬롯 WAL 적체</title>
+<desc id="d">게시자가 슬롯 때문에 보관하는 WAL. 가드 유무에 따라 3.3MB/s 증가와 상한이 갈린다.</desc>
+<rect width="700" height="320" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="296" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">슬롯 하나가 붙잡은 WAL — 30초에 100MB, 가드를 켜면 11~29초에 상한</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">세로: current_insert_lsn − restart_lsn (MB) · 가로: 구독자 중단 후 경과(s)</text>
+<line x1="78" y1="258.0" x2="640" y2="258.0" stroke="#eef2f8"/><text x="70.0" y="261.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="78" y1="214.5" x2="640" y2="214.5" stroke="#eef2f8"/><text x="70.0" y="218.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">28</text>
+<line x1="78" y1="171.0" x2="640" y2="171.0" stroke="#eef2f8"/><text x="70.0" y="174.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">56</text>
+<line x1="78" y1="127.5" x2="640" y2="127.5" stroke="#eef2f8"/><text x="70.0" y="131.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">84</text>
+<line x1="78" y1="84.0" x2="640" y2="84.0" stroke="#eef2f8"/><text x="70.0" y="87.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">112</text>
+<text x="70.0" y="74.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">MB</text>
+<line x1="78" y1="84" x2="78" y2="258" stroke="#dde4ef"/><line x1="78" y1="258" x2="640" y2="258" stroke="#dde4ef"/><text x="78.0" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">0s</text>
+<text x="202.0" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">15s</text>
+<text x="326.1" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">30s</text>
+<text x="450.1" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">45s</text>
+<text x="574.2" y="274.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">60s</text>
+<line x1="78" y1="158.6" x2="640" y2="158.6" stroke="#dde4ef" stroke-dasharray="4 4"/><text x="636.0" y="152.6" font-size="9" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">가드 64MB</text>
+<line x1="78" y1="233.1" x2="640" y2="233.1" stroke="#dde4ef" stroke-dasharray="2 3"/><text x="636.0" y="227.1" font-size="9" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">가드 16MB</text>
+<path d="M86.4,239.5 L88.1,238.2 L89.7,236.8 L91.4,235.4 L93.1,233.8 L94.7,232.4 L96.4,231.0 L98.0,229.8 L99.7,228.2 L101.3,226.8 L103.0,225.4 L104.7,224.2 L106.4,222.8 L108.0,221.4 L109.7,220.2 L111.3,218.9 L113.0,217.7 L114.6,216.4 L116.3,215.1 L117.9,213.9 L119.6,212.9 L121.3,211.6 L123.0,210.2 L124.6,208.7 L126.3,207.4 L127.9,206.2 L129.6,205.0 L131.3,203.7 L132.9,202.7 L134.6,202.5 L136.2,202.5 L138.0,202.5 L139.6,202.5 L141.3,201.9 L142.9,200.5 L144.6,199.4 L146.2,198.0 L147.9,196.7 L149.5,195.5 L151.2,194.3 L152.8,193.1 L154.6,192.2 L156.2,190.9 L157.9,189.8 L159.5,189.0 L161.2,188.0 L162.8,188.0 L164.5,188.0 L166.2,188.0 L167.8,188.0 L169.5,188.0 L171.3,187.1 L172.9,186.0 L174.6,184.9 L176.2,183.8 L178.0,182.7 L179.6,181.6 L181.3,180.5 L182.9,180.2 L184.6,180.2 L186.2,180.2 L187.9,180.2 L189.6,180.2 L191.3,180.2 L192.9,180.2 L194.6,179.5 L196.3,178.3 L197.9,176.9 L199.6,175.6 L201.2,174.4 L202.9,173.2 L204.5,172.9 L206.2,172.9 L207.8,172.9 L209.5,172.9 L211.2,172.9 L212.9,171.7 L214.5,170.5 L216.2,169.2 L217.8,168.0 L219.5,166.8 L221.1,165.7 L222.8,164.7 L224.5,163.8 L226.1,162.5 L227.8,161.4 L229.4,160.2 L231.2,159.0 L232.8,157.8 L234.5,156.6 L236.1,155.3 L237.8,154.0 L239.4,153.7 L241.1,153.7 L242.7,153.7 L244.4,153.7 L246.0,153.4 L247.7,152.2 L249.4,150.9 L251.1,149.7 L252.7,148.6 L254.4,147.2 L256.0,145.8 L257.7,144.6 L259.4,143.8 L261.0,143.8 L262.7,143.8 L264.4,143.8 L266.1,143.8 L267.7,143.4 L269.4,142.3 L271.0,141.2 L272.7,139.8 L274.3,138.5 L276.0,137.2 L277.6,136.1 L279.3,135.9 L280.9,135.9 L282.6,135.9 L284.3,135.9 L286.0,135.8 L287.6,134.8 L289.3,133.6 L290.9,132.4 L292.6,131.4 L294.2,130.2 L295.9,128.9 L297.6,127.7 L299.2,126.9 L300.9,125.9 L302.5,124.7 L304.3,123.5 L305.9,122.3 L307.6,121.1 L309.2,119.8 L310.9,118.7 L312.5,117.5 L314.2,116.1 L315.8,114.7 L317.5,113.5 L319.2,112.3 L320.9,111.1 L322.5,110.0 L324.2,108.9 L325.8,107.8 L327.5,106.7 L329.1,105.6 L330.8,104.6 L332.5,103.7 L334.1,102.6 L335.8,102.0" fill="none" stroke="#b45309" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="329.8" y="94.0" font-size="9.5" fill="#b45309" text-anchor="end" font-weight="400" opacity="1.0">가드 없음(−1) 3.34MB/s</text>
+<path d="M395.6,232.9 L397.4,232.9 L399.0,231.8 L400.7,230.7 L402.3,229.5 L404.0,228.3 L405.6,227.1 L407.3,225.9 L408.9,224.9 L410.6,224.0 L412.3,223.1 L414.0,222.1 L415.6,221.0 L417.3,220.8 L419.0,220.8 L420.6,220.8 L422.3,220.8 L423.9,220.8 L425.6,220.3 L427.2,219.2 L428.9,218.2 L430.5,217.1 L432.2,215.9 L433.8,214.8 L435.6,214.5 L437.2,214.5 L438.9,214.5 L440.5,214.5 L442.2,214.5 L443.8,214.2 L445.5,212.4 L447.2,211.1 L448.8,209.9 L450.5,208.9 L452.2,207.6 L453.9,206.4 L455.5,206.0 L457.2,206.0 L458.8,206.0 L460.5,206.0 L462.1,206.0 L463.8,205.6 L465.4,204.5 L467.1,203.2 L468.8,202.0 L470.5,200.7 L472.1,199.5 L473.8,198.3 L475.4,197.1 L477.1,196.7 L478.7,196.7 L480.4,196.7 L482.1,196.7 L483.8,196.7 L485.4,196.0 L487.1,194.7 L488.7,193.4 L490.4,192.0 L492.1,190.8 L493.7,189.6 L495.4,188.4 L497.0,187.9 L498.7,187.9 L500.3,187.9 L502.0,187.9 L503.6,187.9 L505.3,187.4 L507.0,186.2 L508.7,185.0 L510.3,183.4 L512.0,182.0 L513.6,180.4 L515.3,178.9 L516.9,177.5 L518.6,176.7 L520.3,176.7 L521.9,176.7 L523.6,176.7 L525.2,176.7 L526.9,176.0 L528.6,174.5 L530.3,173.2 L531.9,171.9 L533.6,170.7 L535.2,169.4 L536.9,167.9 L538.5,167.2 L540.2,167.2 L541.8,167.2 L543.5,167.2 L545.2,167.2 L546.9,167.2 L548.5,167.2 L550.2,166.8 L551.8,165.8 L553.5,164.7 L555.2,164.3 L556.8,164.1 L558.5,163.8 L560.1,163.5 L561.9,163.4 L563.5,163.2 L565.2,163.2 L566.8,163.2 L568.5,163.2 L570.1,163.2 L571.8,162.1 L573.4,161.4 L575.2,161.0 L576.8,160.5 L578.5,159.9 L580.1,158.7 L581.8,157.9 L583.4,157.9 L585.1,157.9 L586.8,157.9 L588.5,157.9 L590.1,157.9 L591.8,157.9 L593.4,157.4 L595.1,156.3 L596.8,155.1 L598.4,153.7 L600.1,152.4 L601.8,151.1 L603.4,150.0 L605.1,148.4 L606.8,147.2 L608.4,147.1 L610.1,147.1 L611.7,147.1 L613.4,147.1 L615.0,147.0 L616.7,145.8 L618.4,144.5 L620.1,143.2 L621.7,141.9 L623.4,140.6 L625.0,139.3 L626.7,138.0 L628.3,136.8 L630.0,136.5 L631.6,136.5 L633.3,136.5 L635.0,136.5 L636.6,136.5 L638.3,135.7 L640.0,135.4" fill="none" stroke="#0d8b7c" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="634.0" y="127.4" font-size="9.5" fill="#0d8b7c" text-anchor="end" font-weight="400" opacity="1.0">가드 64MB → unreserved</text>
+<path d="M78.0,258.0 L79.7,256.7 L81.3,255.4 L83.0,254.0 L84.6,252.9 L86.4,251.9 L88.0,250.8 L89.7,249.8 L91.3,248.7 L93.0,247.5 L94.6,246.4 L98.3,243.8 L99.9,242.8 L101.6,241.8 L103.2,240.7 L104.9,239.5 L106.5,238.4 L108.3,237.4 L109.9,236.3 L111.6,235.1 L113.2,234.1 L116.8,231.5 L118.4,230.4 L120.1,229.2 L121.7,228.2 L123.4,227.4 L125.1,226.4 L126.7,225.4 L128.4,224.3 L130.0,223.2 L131.7,222.3 L135.3,219.9 L137.0,219.0 L138.6,217.9 L140.3,216.9 L141.9,215.8 L143.6,214.9 L145.2,213.9 L146.9,213.0 L148.5,212.0 L150.2,211.0 L153.8,208.8 L155.5,207.7 L157.1,206.9 L158.8,206.0 L160.4,204.9 L162.1,203.9 L163.8,202.9 L165.4,202.0 L167.1,201.0 L168.7,199.7 L172.9,258.0" fill="none" stroke="#16202b" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 3"/>
+<text x="178.9" y="262.0" font-size="9.5" fill="#16202b" text-anchor="start" font-weight="400" opacity="1.0">가드 16MB → 11.5s에 lost</text>
+<text x="28.0" y="292.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">게시자는 세 경우 모두 쓰기 오류 0건이었다 — 가드는 디스크를 지키고, 대신 구독자의 재개 가능성을 포기한다.</text>
+</svg></div><figcaption>그림 1. 슬롯이 붙잡은 WAL의 증가와, 가드를 켰을 때의 상한.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>측정 시간</td>
+<td>30.1초</td>
+</tr>
+<tr>
+<td>보관한 WAL</td>
+<td><strong>100.4MB</strong></td>
+</tr>
+<tr>
+<td>증가율</td>
+<td><strong>3.34MB/s</strong></td>
+</tr>
+<tr>
+<td>게시자 TPS</td>
+<td><strong>1,093</strong> (요청 1,500, 12워커)</td>
+</tr>
+<tr>
+<td>쓰기 오류</td>
+<td><strong>0건</strong></td>
+</tr>
+<tr>
+<td>커밋 p95</td>
+<td>12.7ms</td>
+</tr>
+<tr>
+<td>슬롯 상태</td>
+<td><code>reserved</code> (<code>wal_status</code>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>30초에 100MB는 이 랩의 2KB 행 부하에서 나온 값이다. <strong>행 크기가 곧 증가율</strong>이다. 1KB 행 3,000 TPS면 3MB/s, 8KB 행 3,000 TPS면 24MB/s — 디스크 100GB는 후자에서 70분이다.</p>
+<p>중요한 건 <strong>게시자의 지표가 아무것도 변하지 않는다</strong>는 점이다. TPS 그대로, 커밋 지연 그대로, 오류 0건. 이 상태로 몇 시간이 지나면 디스크가 차고, 그때 <code>PANIC: could not write to file</code> 이 나면서 서비스가 죽는다. <strong>장애는 게시자 쪽에서 갑자기 시작된 것처럼 보인다.</strong></p>
+<h2 id="3-pg_wal-크기를-보면-안-되는-이유">3. <code>pg_wal</code> 크기를 보면 안 되는 이유</h2>
+<p>처음엔 <code>pg_ls_waldir()</code> 합계를 1초마다 찍었다. 값이 537MB에서 <strong>전혀 변하지 않았다.</strong> 재활용 링버퍼이기 때문이다. PostgreSQL은 WAL 세그먼트를 지우지 않고 이름만 바꿔 재사용한다. <code>max_wal_size</code>(기본 1GB)까지는 파일이 늘지 않는다.</p>
+<p>정확한 지표는 이것이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 슬롯이 붙잡고 있는 WAL (진짜 위험 지표)</span>
+<span class="t-kw">SELECT</span> slot_name,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_insert_lsn(), restart_lsn)) <span class="t-kw">AS</span> retained,
+       pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_insert_lsn(), confirmed_flush_lsn)) <span class="t-kw">AS</span> behind,
+       wal_status, safe_wal_size, active
+<span class="t-kw">FROM</span> pg_replication_slots;</code></pre></div>
+<ul>
+<li><code>retained</code>: 이 슬롯 때문에 지울 수 없는 WAL. <strong>증가 추세가 위험 신호.</strong></li>
+<li><code>behind</code>: 아직 적용되지 않은 WAL. <strong>현재 지연.</strong></li>
+<li><code>safe_wal_size</code>: 가드까지 남은 여유(가드가 켜져 있을 때).</li>
+</ul>
+<p><code>pg_wal</code> 디렉터리 크기는 "디스크에 실제로 있는 파일"이라 <strong>이미 늦은 시점</strong>에 움직인다.</p>
+<h2 id="4-한계-안에서-돌아왔을-때--47초">4. 한계 안에서 돌아왔을 때 — 4.7초</h2>
+<p>구독자를 다시 켰다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>실측</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>밀린 양</td>
+<td>100.4MB</td>
+</tr>
+<tr>
+<td>따라잡기 시간</td>
+<td><strong>4.73초</strong></td>
+</tr>
+<tr>
+<td>소화율</td>
+<td><strong>21.2MB/s</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>적용 워커는 초당 약 1,000건(2KB × 1,000 = 2MB/s)을 적용하지만, 밀린 구간은 <strong>연속으로 읽어서</strong> 더 빠르게 따라잡는다. 21MB/s는 "초당 약 1만 건"에 해당한다. 이 값이 방어선이다. <strong>구독자가 (보관 한도 ÷ 21MB/s) 안에 돌아오면 재동기화 없이 복구된다.</strong></p>
+<p>이 랩의 100MB면 약 5초. 실무에서는 링크 속도가 상한이므로 <code>min(적용 속도, 링크 대역폭)</code>으로 계산해야 한다.</p>
+<h2 id="5-운영에서-이-상황을-다루는-법">5. 운영에서 이 상황을 다루는 법</h2>
+<ol>
+<li><strong>구독자 헬스체크를 게시자 쪽에서 한다.</strong> 구독자 모니터링만 보면 "구독자 죽음"은 보이지만 "게시자 디스크가 차고 있다"는 안 보인다.</li>
+<li><strong><code>retained</code> 증가율 × 남은 디스크 = 남은 시간</strong>을 계산해 경보한다. 예: 3.3MB/s, 여유 100GB → 8시간.</li>
+<li><strong>구독자를 오래 내려야 하면 슬롯을 지운다.</strong> <code>ALTER SUBSCRIPTION ... DISABLE</code> 후 <code>SET (slot_name = NONE)</code> → 필요해질 때 재동기화. 보관보다 재동기화가 싸다(연구노트 19: 167만 행 28초).</li>
+<li><strong><code>max_slot_wal_keep_size</code>를 반드시 설정한다.</strong> 이 값을 비워두면(= -1) 게시자는 디스크가 찰 때까지 기다린다. 다음 글에서 그 가드가 실제로 무엇을 하는지 잰다.</li>
+</ol>
+<h2 id="6-한-줄-정리">6. 한 줄 정리</h2>
+<p><strong>"구독자가 죽었다"는 구독자 쪽 사건이 아니다.</strong> 게시자의 디스크 사건이고, 게시자는 그 사실을 TPS로도 오류로도 알려주지 않는다. 슬롯 잔량을 게시자 모니터링의 1급 지표로 올려야 한다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pgvector-rag/"><span>이전 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a><a class="pn next" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>다음 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "구독자 적용을 멈추고 30초간 계속 썼더니 게시자는 100.4MB의 WAL을 보관했다(3.34MB/s). 게시자 TPS는 1,093, 쓰기 오류는 0건 — 게시자는 아무 문제 없이 계속 쓴다. 이게 왜 위험한지, 무엇을 지표로 봐야 하는지(pg_wal 크기가 아니라 restart_lsn과의 차이), 그리고 한계 안에서 돌아왔을 때 100MB를 4.7초에 소화한 기록.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/", "keywords": "PostgreSQL, CDC, 복제슬롯, 장애대응"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

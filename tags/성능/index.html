@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#성능 — 미니데이터</title>
+<meta name="description" content="성능 태그의 글 2편">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="#성능 — 미니데이터">
+<meta property="og:description" content="성능 태그의 글 2편">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<section class="wrap-narrow page-head">
+  <a class="back" href="/tags/">← 전체 태그</a>
+  <h1>#성능</h1>
+  <p class="lede">2편의 글</p>
+</section>
+<section class="wrap listing">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|성능|실측">
+  <a class="card-hit" href="/posts/2026-12-11-cdc-throughput-lag-curve/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">연구노트 14 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</h2>
+    <p class="card-desc">200 → 500 → 1,200 TPS로 부하를 올리며 논리 복제 지연을 쟀다. 실측 TPS는 192/491/1,054로 요청을 따라갔고 p50 지연은 4.6→5.5ms로 거의 평평했다. 대신 슬롯 잔량 p95가 43→70→160KB로 커지고, 무제한 구간에서 p95가 672ms까지 튀었다. '지연은 처리량에 비례한다'가 어디서 참이고 어디서 거짓인지 표로 정리했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#성능</span><span class="tag">#실측</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|성능|용량산정">
+  <a class="card-hit" href="/posts/2026-12-11-cdc-apply-worker-saturation/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">연구노트 15 · PostgreSQL CDC 실측</span>
+    </div>
+    <h2>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</h2>
+    <p class="card-desc">논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. '따라간다'를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#CDC</span><span class="tag">#성능</span><span class="tag">#용량산정</span></div>
+  </a>
+</article></div>
+</section></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
