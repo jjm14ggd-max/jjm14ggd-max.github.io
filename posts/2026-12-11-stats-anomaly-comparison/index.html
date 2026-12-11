@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서 — 미니데이터</title>
+<meta name="description" content="고정 임계값·이동 Z·강건 MAD·EWMA·KS 검정을 같은 43,200분에 걸어 점 지표와 이벤트 지표를 함께 비교했다. 어떤 탐지기도 모든 종류를 잘 잡지 못한다. 스파이크는 넷이 잡고, 하강은 임계값이 못 잡고, 드리프트는 KS가 가장 빠르지만 오탐이 453건/일이다. 실측 표를 근거로 &#x27;무엇을 언제 알람할 것인가&#x27;를 정하는 순서와 운영 체크리스트를 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서 — 미니데이터">
+<meta property="og:description" content="고정 임계값·이동 Z·강건 MAD·EWMA·KS 검정을 같은 43,200분에 걸어 점 지표와 이벤트 지표를 함께 비교했다. 어떤 탐지기도 모든 종류를 잘 잡지 못한다. 스파이크는 넷이 잡고, 하강은 임계값이 못 잡고, 드리프트는 KS가 가장 빠르지만 오탐이 453건/일이다. 실측 표를 근거로 &#x27;무엇을 언제 알람할 것인가&#x27;를 정하는 순서와 운영 체크리스트를 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-comparison/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 16 · 이상 탐지</p>
+    <h1>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">#장애대응</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-점-지표-전체-표">1. 점 지표 전체 표</a></li><li class="lvl-2"><a href="#2-이벤트-지표--여기서-순위가-뒤집힌다">2. 이벤트 지표 — 여기서 순위가 뒤집힌다</a></li><li class="lvl-2"><a href="#3-탐지기별-정직한-요약">3. 탐지기별 정직한 요약</a></li><li class="lvl-2"><a href="#4-그래서-무엇을-고를-것인가">4. 그래서 무엇을 고를 것인가</a></li><li class="lvl-2"><a href="#5-알람-예산이라는-개념">5. 알람 예산이라는 개념</a></li><li class="lvl-2"><a href="#6-점-지표를-속지-않는-법">6. 점 지표를 속지 않는 법</a></li><li class="lvl-2"><a href="#7-데이터를-만들-때의-함정">7. 데이터를 만들 때의 함정</a></li><li class="lvl-2"><a href="#8-이-시리즈-전체의-결론">8. 이 시리즈 전체의 결론</a></li><li class="lvl-2"><a href="#9-운영-체크리스트">9. 운영 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-점-지표-전체-표">1. 점 지표 전체 표</a></li><li class="lvl-2"><a href="#2-이벤트-지표--여기서-순위가-뒤집힌다">2. 이벤트 지표 — 여기서 순위가 뒤집힌다</a></li><li class="lvl-2"><a href="#3-탐지기별-정직한-요약">3. 탐지기별 정직한 요약</a></li><li class="lvl-2"><a href="#4-그래서-무엇을-고를-것인가">4. 그래서 무엇을 고를 것인가</a></li><li class="lvl-2"><a href="#5-알람-예산이라는-개념">5. 알람 예산이라는 개념</a></li><li class="lvl-2"><a href="#6-점-지표를-속지-않는-법">6. 점 지표를 속지 않는 법</a></li><li class="lvl-2"><a href="#7-데이터를-만들-때의-함정">7. 데이터를 만들 때의 함정</a></li><li class="lvl-2"><a href="#8-이-시리즈-전체의-결론">8. 이 시리즈 전체의 결론</a></li><li class="lvl-2"><a href="#9-운영-체크리스트">9. 운영 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 16 · 종합</strong><br />
+데이터: 30일 43,200분 · 이상 36건 / 1,949점(4.5%) · 4종(스파이크·레벨·드리프트·하강)<br />
+다섯 탐지기 × 2전처리(원 신호 / 계절성 제거) = 10개 조합<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<figure class="diagram"><div class="diagram-scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" id="stats-det" role="img" aria-labelledby="stats-det-t stats-det-d">
+<title id="stats-det-t">이상의 종류마다 다른 탐지기가 이긴다</title>
+<desc id="stats-det-d">스파이크, 레벨 시프트, 드리프트, 트래픽 붕괴 네 가지 이상에 대해 다섯 탐지기의 이벤트 재현율과 첫 감지 지연. 드리프트는 KS 검정이 29분으로 가장 빠르고, 하강 이상은 고정 임계값이 0건이다.</desc>
+<style>
+  #stats-det text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #stats-det .tx{fill:var(--text,#16202b)} #stats-det .ts{fill:var(--text-soft,#4a5768)} #stats-det .tm{fill:var(--muted,#7b8898)}
+  #stats-det .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #stats-det .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1}
+  #stats-det .ok{fill:var(--accent-soft,rgba(13,139,124,.14))}
+  #stats-det .mid{fill:rgba(180,83,9,.13)}
+  #stats-det .bad{fill:rgba(120,120,120,.10)}
+  #stats-det .t10{font-size:10px} #stats-det .t11{font-size:11px} #stats-det .t13{font-size:13px;font-weight:650}
+  #stats-det .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1}
+</style>
+<rect class="panel" x="16" y="14" width="728" height="292" rx="12"/>
+<text class="tx t13" x="36" y="42">이상의 종류 × 탐지기 — 진한 칸이 “그 장애를 잡았다”</text>
+<text class="ts t11" x="36" y="62">괄호는 첫 감지까지 걸린 시간(중앙값). 30일 43,200분, 주입한 이상 36건.</text>
+
+<!-- 열 머리 -->
+<text class="tm t10" x="250" y="90" text-anchor="middle">스파이크</text>
+<text class="tm t10" x="368" y="90" text-anchor="middle">레벨 시프트</text>
+<text class="tm t10" x="486" y="90" text-anchor="middle">드리프트</text>
+<text class="tm t10" x="604" y="90" text-anchor="middle">트래픽 붕괴</text>
+<text class="tm t10" x="694" y="90" text-anchor="middle">점 F1</text>
+
+<!-- 행 -->
+<text class="ts t11" x="36" y="118">고정 임계값</text>
+<text class="ts t11" x="36" y="158">이동 Z-score</text>
+<text class="ts t11" x="36" y="198">강건 MAD</text>
+<text class="ts t11" x="36" y="238">EWMA</text>
+<text class="ts t11" x="36" y="278">KS 검정</text>
+
+<!-- 고정 임계값 -->
+<rect class="ok"  x="206" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="117" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="117" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="102" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="117" text-anchor="middle">1.00 (43분)</text>
+<rect class="bad" x="560" y="102" width="88" height="22" rx="4"/><text class="tm t10" x="604" y="117" text-anchor="middle">0.00</text>
+<text class="ts t10" x="694" y="117" text-anchor="middle">0.794</text>
+
+<!-- 이동 Z -->
+<rect class="ok"  x="206" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="157" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="157" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="157" text-anchor="middle">1.00 (52분)</text>
+<rect class="mid" x="560" y="142" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="157" text-anchor="middle">0.75</text>
+<text class="ts t10" x="694" y="157" text-anchor="middle">0.160</text>
+
+<!-- MAD -->
+<rect class="ok"  x="206" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="197" text-anchor="middle">1.00 (0분)</text>
+<rect class="ok"  x="324" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="197" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="442" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="197" text-anchor="middle">0.80 (81분)</text>
+<rect class="ok"  x="560" y="182" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="197" text-anchor="middle">1.00</text>
+<text class="ts t10" x="694" y="197" text-anchor="middle">0.321</text>
+
+<!-- EWMA -->
+<rect class="ok"  x="206" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="237" text-anchor="middle">1.00 (0분)</text>
+<rect class="mid" x="324" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="237" text-anchor="middle">0.75 (8분)</text>
+<rect class="mid" x="442" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="237" text-anchor="middle">1.00 (166분)</text>
+<rect class="mid" x="560" y="222" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="237" text-anchor="middle">0.75</text>
+<text class="ts t10" x="694" y="237" text-anchor="middle">0.673</text>
+
+<!-- KS -->
+<rect class="mid" x="206" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="250" y="277" text-anchor="middle">0.47</text>
+<rect class="ok"  x="324" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="368" y="277" text-anchor="middle">0.88 (0분)</text>
+<rect class="ok"  x="442" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="486" y="277" text-anchor="middle">1.00 (29분)</text>
+<rect class="ok"  x="560" y="262" width="88" height="22" rx="4"/><text class="ts t10" x="604" y="277" text-anchor="middle">1.00</text>
+<text class="ts t10" x="694" y="277" text-anchor="middle">0.222</text>
+</svg></div><figcaption>그림 1. 이상의 종류 × 탐지기. 진한 칸이 그 장애를 잡은 것이고, 괄호는 첫 감지까지 걸린 시간이다.</figcaption></figure>
+<h2 id="1-점-지표-전체-표">1. 점 지표 전체 표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>탐지기</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>F1</th>
+<th>FPR</th>
+<th>오탐/일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고정 임계값 (p99.5)</td>
+<td>0.926</td>
+<td>0.695</td>
+<td>0.794</td>
+<td>0.0034</td>
+<td><strong>4.7</strong></td>
+</tr>
+<tr>
+<td>이동 Z-score (60분, 3σ)</td>
+<td>0.467</td>
+<td>0.097</td>
+<td>0.160</td>
+<td>0.0068</td>
+<td>9.2</td>
+</tr>
+<tr>
+<td>강건 MAD (60분, 3.5)</td>
+<td>0.592</td>
+<td>0.220</td>
+<td>0.321</td>
+<td>0.0094</td>
+<td>12.7</td>
+</tr>
+<tr>
+<td>EWMA (λ=0.2, 3σ)</td>
+<td>0.896</td>
+<td>0.539</td>
+<td><strong>0.673</strong></td>
+<td>0.0039</td>
+<td>5.3</td>
+</tr>
+<tr>
+<td>KS 검정 (α=0.001)</td>
+<td>0.129</td>
+<td><strong>0.800</strong></td>
+<td>0.222</td>
+<td>0.334</td>
+<td>453.6</td>
+</tr>
+</tbody>
+</table></div>
+<p>F1만 보면 고정 임계값(0.794)이 이긴다. 그런데 이 표만 보고 결정하면 <strong>하강 이상을 전부 놓치는 시스템</strong>을 만든다.</p>
+<h2 id="2-이벤트-지표--여기서-순위가-뒤집힌다">2. 이벤트 지표 — 여기서 순위가 뒤집힌다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>탐지기</th>
+<th>스파이크</th>
+<th>레벨 시프트</th>
+<th>드리프트</th>
+<th>트래픽 붕괴</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고정 임계값</td>
+<td>1.00 (0분)</td>
+<td>1.00 (0분)</td>
+<td>1.00 (43분)</td>
+<td><strong>0.00</strong></td>
+</tr>
+<tr>
+<td>이동 Z</td>
+<td>1.00 (0분)</td>
+<td>1.00 (0분)</td>
+<td>1.00 (34분)</td>
+<td>0.75 (0분)</td>
+</tr>
+<tr>
+<td>MAD</td>
+<td>1.00 (0분)</td>
+<td>1.00 (0분)</td>
+<td>0.80 (81분)</td>
+<td><strong>1.00</strong> (0분)</td>
+</tr>
+<tr>
+<td>EWMA</td>
+<td>1.00 (0분)</td>
+<td>0.88 (3분)</td>
+<td>1.00 (121분)</td>
+<td><strong>1.00</strong> (8.5분)</td>
+</tr>
+<tr>
+<td>KS</td>
+<td>0.47 (0분)</td>
+<td>0.88 (0분)</td>
+<td>1.00 (<strong>29분</strong>)</td>
+<td><strong>1.00</strong> (8.5분)</td>
+</tr>
+</tbody>
+</table></div>
+<p>네 가지 사실이 보인다.</p>
+<ul>
+<li><strong>하강은 임계값이 못 잡는다.</strong> 원리적으로. 36건 중 9건이 이 유형이었다.</li>
+<li><strong>스파이크는 넷이 완벽하게 잡는다.</strong> 차별화가 안 된다.</li>
+<li><strong>레벨 시프트도 대부분 잡는다.</strong> EWMA만 3분 늦다.</li>
+<li><strong>드리프트가 진짜 시험대다.</strong> 29분(KS)에서 166분(EWMA 계절성 제거)까지 벌어진다.</li>
+</ul>
+<h2 id="3-탐지기별-정직한-요약">3. 탐지기별 정직한 요약</h2>
+<p><strong>고정 임계값</strong> — 가장 단순하고 F1이 높다. 절대 기준(SLO, 디스크 90%)에는 최선이다. 하강 이상과 완만한 드리프트에는 구조적으로 약하다.</p>
+<p><strong>이동 Z-score</strong> — "언제 시작됐나"를 잘 잡는다(0분). 점 F1이 낮은 것은 창이 적응하기 때문이고, 그건 결함이 아니라 성질이다. 창 길이를 잡고 싶은 이상 길이의 2배로.</p>
+<p><strong>강건 MAD</strong> — 스파이크가 섞인 데이터의 기본값. 하강도 100%. 드리프트는 느리다. 이산 지표에서 MAD=0 함정 주의.</p>
+<p><strong>EWMA</strong> — 정밀도 최고(0.896). 오탐 5.3/일로 운영 가능. 교과서 한계식은 반드시 실측 보정. 드리프트는 λ를 낮춘 보조가 필요.</p>
+<p><strong>KS 검정</strong> — 드리프트 최속(29분)이지만 알람으로는 부적합(453/일). "보조 + 낮은 우선순위" 또는 실험용.</p>
+<h2 id="4-그래서-무엇을-고를-것인가">4. 그래서 무엇을 고를 것인가</h2>
+<p>운영 알람을 설계한다면 이렇게 조합한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1층 (즉시 알람)   고정 임계값 (SLO·절대 기준)  +  EWMA (변화 감지)
+2층 (5분 알람)    강건 MAD (스파이크·하강)
+3층 (일일 리포트)  KS 검정 (분포 드리프트)  +  추세 기울기</code></pre></div>
+<p>층을 나누는 이유는 <strong>알람의 목적이 다르기 때문</strong>이다.</p>
+<ul>
+<li>1층은 "지금 사용자가 아프다" → 즉시 호출</li>
+<li>2층은 "곧 아플 수 있다" → 5분 내 확인</li>
+<li>3층은 "지난주보다 나빠졌다" → 다음 날 계획</li>
+</ul>
+<h2 id="5-알람-예산이라는-개념">5. 알람 예산이라는 개념</h2>
+<p>오탐을 "몇 건"이 아니라 <strong>사람의 시간</strong>으로 환산해 보자.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>탐지기</th>
+<th>오탐/일</th>
+<th>건당 3분</th>
+<th>하루 부담</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고정 임계값</td>
+<td>4.7</td>
+<td>3분</td>
+<td>14분</td>
+</tr>
+<tr>
+<td>EWMA</td>
+<td>5.3</td>
+<td>3분</td>
+<td>16분</td>
+</tr>
+<tr>
+<td>MAD</td>
+<td>12.7</td>
+<td>3분</td>
+<td>38분</td>
+</tr>
+<tr>
+<td>이동 Z</td>
+<td>9.2</td>
+<td>3분</td>
+<td>28분</td>
+</tr>
+<tr>
+<td>KS</td>
+<td>453.6</td>
+<td>3분</td>
+<td><strong>22시간 40분</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>KS를 그대로 쓰면 <strong>한 사람이 하루 종일 알람만 확인</strong>해야 한다. 이 숫자를 보고 나면 "F1이 낮다"는 추상적인 비판이 구체적인 결정이 된다.</p>
+<h2 id="6-점-지표를-속지-않는-법">6. 점 지표를 속지 않는 법</h2>
+<p>점 단위 F1에는 구조적 편향이 있다.</p>
+<ul>
+<li><strong>긴 이상이 지표를 지배한다.</strong> 드리이트 하나(3~6시간)가 스파이크 열 개보다 점 수가 많다.</li>
+<li><strong>적응형 탐지기가 불리하다.</strong> 창이 적응하면 긴 이상의 뒷부분을 놓치므로 점 재현율이 낮다.</li>
+<li><strong>point-adjust 방식은 위험하다.</strong> "이상 구간 안에서 한 번이라도 잡으면 전부 맞은 것으로" 치는 평가는 성능을 부풀린다. 이 랩은 쓰지 않았다.</li>
+</ul>
+<p>그래서 최소 세 가지를 함께 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1) 점 단위 P/R/F1        → 알람의 정확도
+2) 이벤트 단위 재현율     → 위험 노출
+3) 첫 감지 지연           → 대응 시간</code></pre></div>
+<h2 id="7-데이터를-만들-때의-함정">7. 데이터를 만들 때의 함정</h2>
+<p>이 랩의 이상은 규칙적으로 주입했다. 실제 장애는 다르다.</p>
+<ul>
+<li><strong>겹친다.</strong> 드리프트 위에 스파이크가 온다.</li>
+<li><strong>라벨이 없다.</strong> "언제 시작됐나"를 아무도 모른다.</li>
+<li><strong>정상이 변한다.</strong> 배포로 기준선이 바뀐다(concept drift).</li>
+</ul>
+<p>실무에서는 라벨을 만드는 것부터가 일이다. 흔한 방법:</p>
+<ul>
+<li>인시던트 티켓 시각을 라벨로 쓴다(경계가 부정확하다)</li>
+<li>배포·설정 변경 이력을 라벨로 쓴다</li>
+<li>오탐으로 판정된 알람을 기록해 부정 라벨로 쓴다</li>
+</ul>
+<h2 id="8-이-시리즈-전체의-결론">8. 이 시리즈 전체의 결론</h2>
+<p>카디널리티 파트와 이상 탐지 파트는 같은 질문을 다른 데이터에 던진 것이다.</p>
+<blockquote>
+<p><strong>"내가 가진 통계가 이 판단을 지탱할 수 있는가?"</strong></p>
+</blockquote>
+<ul>
+<li>옵티마이저는 컬럼을 독립으로 가정해 170배 틀렸고, 확장 통계로 고쳤다. 그런데 <strong>추정이 맞아도 비용 모델이 틀리면 플랜이 나빠졌다.</strong></li>
+<li>탐지기는 잡음의 구조(자기상관·계절성)를 무시하면 오탐이 터졌다. 이론식을 실측으로 바꾸자 오탐이 83배 줄었다(439 → 5.3).</li>
+</ul>
+<p>두 경우 모두 <strong>"이론이 맞는가"보다 "이 데이터에서 이론의 가정이 성립하는가"</strong> 가 답을 갈랐다.</p>
+<h2 id="9-운영-체크리스트">9. 운영 체크리스트</h2>
+<p><strong>옵티마이저 쪽</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">□ 자주 함께 쓰는 컬럼 조합을 찾았는가 (pg_stat_statements)
+□ 그 조합에 CREATE STATISTICS (dependencies, mcv) 를 걸었는가
+□ ANALYZE 를 돌리고 pg_stats_ext 로 확인했는가
+□ EXPLAIN (ANALYZE, BUFFERS) 로 추정과 실제를 비교했는가
+□ 두 플랜을 강제로 돌려 실제 비용을 쟀는가
+□ random_page_cost / effective_cache_size 가 저장매체와 맞는가
+□ 상수를 바꿨다면 상위 쿼리 20개의 플랜을 재확인했는가</code></pre></div>
+<p><strong>모니터링 쪽</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">□ 이상의 네 종류(스파이크·레벨·드리프트·하강)를 각각 잡는가
+□ 창은 미래를 보지 않는가 (t 이전만)
+□ 창이 절반 이상 찼을 때만 판정하는가
+□ 계절성이 있으면 동시간대 비교 또는 전처리를 했는가
+□ 이론 한계식을 실측 변동으로 보정했는가
+□ 오탐을 '하루 몇 건'과 '사람 몇 분'으로 환산했는가
+□ 이벤트 단위 재현율과 첫 감지 지연을 함께 보고 있는가</code></pre></div>
+<p>이 시리즈의 모든 숫자는 <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a> 의 <code>results/2026-12-11/</code> 에 원자료로 남아 있다. 직접 돌려 보면 환경에 따라 절대값은 달라지지만, <strong>어느 방향으로 얼마나 달라지는지</strong>는 재현될 것이다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>이전 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-ewma/"><span>다음 글</span><strong>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "고정 임계값·이동 Z·강건 MAD·EWMA·KS 검정을 같은 43,200분에 걸어 점 지표와 이벤트 지표를 함께 비교했다. 어떤 탐지기도 모든 종류를 잘 잡지 못한다. 스파이크는 넷이 잡고, 하강은 임계값이 못 잡고, 드리프트는 KS가 가장 빠르지만 오탐이 453건/일이다. 실측 표를 근거로 '무엇을 언제 알람할 것인가'를 정하는 순서와 운영 체크리스트를 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-comparison/", "keywords": "모니터링, 통계, 운영, DBA, 장애대응"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

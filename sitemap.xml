@@ -23,9 +23,16 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%EC%8A%B5%C2%B7%EA%B0%95%EC%9D%98/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-threshold/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9A%B4%EC%98%81/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-mad/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ks-test/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-comparison/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9A%B4%EC%98%81/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/pgvector/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/RAG/</loc><lastmod>2026-12-11</lastmod></url>
@@ -35,7 +42,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/HA/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/RDS/</loc><lastmod>2026-12-11</lastmod></url>

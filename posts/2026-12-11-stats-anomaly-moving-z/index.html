@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제 — 미니데이터</title>
+<meta name="description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제 — 미니데이터">
+<meta property="og:description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 12 · 이상 탐지</p>
+    <h1>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/">#파이썬</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-식은-간단하다">1. 식은 간단하다</a></li><li class="lvl-2"><a href="#2-결과--숫자가-이상하다">2. 결과 — 숫자가 이상하다</a></li><li class="lvl-2"><a href="#3-창이-스스로-적응한다">3. 창이 스스로 적응한다</a></li><li class="lvl-2"><a href="#4-그럼-왜-쓰나">4. 그럼 왜 쓰나</a></li><li class="lvl-2"><a href="#5-시작-구간-오탐--최소-표본-규칙">5. 시작 구간 오탐 — 최소 표본 규칙</a></li><li class="lvl-2"><a href="#6-창-길이를-고르는-법">6. 창 길이를 고르는 법</a></li><li class="lvl-2"><a href="#7-계절성을-걷어내면">7. 계절성을 걷어내면</a></li><li class="lvl-2"><a href="#8-이동-z-score를-쓸-때의-체크리스트">8. 이동 Z-score를 쓸 때의 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-식은-간단하다">1. 식은 간단하다</a></li><li class="lvl-2"><a href="#2-결과--숫자가-이상하다">2. 결과 — 숫자가 이상하다</a></li><li class="lvl-2"><a href="#3-창이-스스로-적응한다">3. 창이 스스로 적응한다</a></li><li class="lvl-2"><a href="#4-그럼-왜-쓰나">4. 그럼 왜 쓰나</a></li><li class="lvl-2"><a href="#5-시작-구간-오탐--최소-표본-규칙">5. 시작 구간 오탐 — 최소 표본 규칙</a></li><li class="lvl-2"><a href="#6-창-길이를-고르는-법">6. 창 길이를 고르는 법</a></li><li class="lvl-2"><a href="#7-계절성을-걷어내면">7. 계절성을 걷어내면</a></li><li class="lvl-2"><a href="#8-이동-z-score를-쓸-때의-체크리스트">8. 이동 Z-score를 쓸 때의 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 12 · 이동 Z-score</strong><br />
+실측: Precision <strong>0.467</strong> · Recall <strong>0.097</strong> · F1 <strong>0.160</strong> · FPR 0.0068 · 오탐 9.2/일<br />
+이벤트: 스파이크 1.00(0분) · 레벨 시프트 1.00(0분) · 드리프트 1.00(34분) · 하강 0.75<br />
+조건: 창 60분 · |z|&gt;3 · 창은 t 이전만 사용 · 최소 30점 이상일 때만 판정</p>
+</blockquote>
+<hr />
+<h2 id="1-식은-간단하다">1. 식은 간단하다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> detect_moving_z(x, win=<span class="t-num">60</span>, z=<span class="t-num">3.0</span>):
+    view = trailing_window(x, win)       <span class="t-cm"># 행 i = x[i-win:i] (현재 값 제외)</span>
+    mean = np.nanmean(view, axis=<span class="t-num">1</span>)
+    std  = np.nanstd(view, axis=<span class="t-num">1</span>, ddof=<span class="t-num">1</span>)
+    score = (x - mean) / std
+    <span class="t-kw">return</span> (np.abs(score) &gt; z).astype(np.int8)</code></pre></div>
+<p>여기서 <strong>현재 값을 창에서 빼는 것</strong>이 중요하다. 넣으면 이상값이 평균과 표준편차를 동시에 끌어올려 스스로를 감춘다. 실측에서 이 차이는 컸다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>창에 현재 값 포함</th>
+<th>Recall</th>
+<th>F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>포함</td>
+<td>0.080</td>
+<td>0.141</td>
+</tr>
+<tr>
+<td><strong>제외</strong></td>
+<td><strong>0.097</strong></td>
+<td><strong>0.160</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>포함했을 때 재현율이 20% 더 낮다. 구현 디테일 하나가 지표를 바꾼다.</p>
+<h2 id="2-결과--숫자가-이상하다">2. 결과 — 숫자가 이상하다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision</td>
+<td>0.467</td>
+</tr>
+<tr>
+<td>Recall</td>
+<td><strong>0.097</strong></td>
+</tr>
+<tr>
+<td>F1</td>
+<td><strong>0.160</strong></td>
+</tr>
+<tr>
+<td>FPR</td>
+<td>0.0068</td>
+</tr>
+<tr>
+<td>오탐</td>
+<td>9.2/일</td>
+</tr>
+</tbody>
+</table></div>
+<p>재현율 0.097. 이상 포인트 1,949개 중 189개만 맞혔다. 그런데 이벤트 단위로 보면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>잡은 비율</th>
+<th>지연</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크</td>
+<td>1.00</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>레벨 시프트</td>
+<td>1.00</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>드리프트</td>
+<td>1.00</td>
+<td>34분</td>
+</tr>
+<tr>
+<td>트래픽 붕괴</td>
+<td>0.75</td>
+<td>0분</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>모든 종류를 잡았다.</strong> 점 재현율 0.097과 이벤트 재현율 1.00이 어떻게 같이 나오나.</p>
+<h2 id="3-창이-스스로-적응한다">3. 창이 스스로 적응한다</h2>
+<p>레벨 시프트를 예로 보자. 60분짜리 창에 30분 지속되는 1.6배 상승이 들어오면 이렇게 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">시각 0분 (장애 시작)
+  창 = 정상 60점 (평균 40, 표준편차 2)
+  값 = 64
+  z = (64-40)/2 = 12   → 알람 ✓
+
+시각 30분 (장애 절반)
+  창 = 정상 30점 + 이상 30점
+  평균 = 52, 표준편차 = 12  (이상값이 분산을 키움)
+  값 = 64
+  z = (64-52)/12 = 1.0   → 알람 ✗
+
+시각 61분 (장애 끝)
+  창 = 전부 이상 또는 정상 복귀
+  → 판정 불가</code></pre></div>
+<p><strong>창이 이상에 적응해서 이상을 정상으로 재정의한다.</strong> 이것이 이동 통계의 근본적 한계다. 장애가 창 길이(60분)보다 길면, 창의 절반이 지난 뒤부터는 놓친다.</p>
+<p>점 재현율 0.097은 이 효과다. 이상 포인트 1,949개 중 절반 이상이 60분보다 긴 이벤트(드리프트 3~6시간)에 속한다.</p>
+<h2 id="4-그럼-왜-쓰나">4. 그럼 왜 쓰나</h2>
+<p>이 한계에도 불구하고 이동 Z-score가 유용한 이유는 <strong>시작을 정확히 잡기 때문</strong>이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>탐지기</th>
+<th>드리프트 지연</th>
+<th>스파이크 지연</th>
+<th>하강 지연</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고정 임계값</td>
+<td>43분</td>
+<td>0분</td>
+<td>— (못 잡음)</td>
+</tr>
+<tr>
+<td>이동 Z</td>
+<td>34분</td>
+<td>0분</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>MAD</td>
+<td>81분</td>
+<td>0분</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>EWMA</td>
+<td>166분</td>
+<td>0분</td>
+<td>14분</td>
+</tr>
+</tbody>
+</table></div>
+<p>이동 Z는 고정 임계값보다 드리프트에 9분 빠르고, 하강 이상도 잡는다. <strong>"언제 시작됐나"를 아는 것</strong>이 알람의 핵심이라면 충분히 쓸 만하다.</p>
+<h2 id="5-시작-구간-오탐--최소-표본-규칙">5. 시작 구간 오탐 — 최소 표본 규칙</h2>
+<p>처음 구현에서 앞부분에 오탐이 몰렸다. 창이 절반도 안 찼는데 표준편차를 계산하면 값이 작게 나오고, z가 쉽게 3을 넘는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">시각 1분: 창 = NaN 59개 + 값 1개 → std = NaN (판정 불가)
+시각 5분: 창 = NaN 55개 + 값 5개 → std 작음 → z 큼 → 오탐</code></pre></div>
+<p>해결은 간단하다. <strong>창이 절반 이상 찼을 때만 판정한다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">valid = np.sum(~np.isnan(view), axis=<span class="t-num">1</span>)
+out &amp;= valid &gt;= win // <span class="t-num">2</span>     <span class="t-cm"># 30점 이상일 때만</span></code></pre></div>
+<p>이 한 줄로 시작 구간 오탐이 사라졌다. 테스트에도 넣었다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> test_detectors_flag_the_spike():
+    x = _spiky()                    <span class="t-cm"># 600점, 300번째에 40 (나머지 10)</span>
+    <span class="t-kw">for</span> fn <span class="t-kw">in</span> (detect_moving_z, detect_mad):
+        flags = fn(x, <span class="t-num">0</span>, <span class="t-num">100</span>)
+        <span class="t-kw">assert</span> flags[<span class="t-num">300</span>] == <span class="t-num">1</span>
+        <span class="t-kw">assert</span> flags[:<span class="t-num">290</span>].sum() &lt;= <span class="t-num">2</span>   <span class="t-cm"># 시작 구간 오탐 없음</span></code></pre></div>
+<h2 id="6-창-길이를-고르는-법">6. 창 길이를 고르는 법</h2>
+<p>창이 길면 안정적이지만 둔하고, 짧으면 민감하지만 시끄럽다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>창</th>
+<th>장점</th>
+<th>단점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>15분</td>
+<td>빠른 감지</td>
+<td>오탐 많음, 짧은 이상에 취약</td>
+</tr>
+<tr>
+<td>60분</td>
+<td>균형</td>
+<td>60분 넘는 이상은 놓침</td>
+</tr>
+<tr>
+<td>6시간</td>
+<td>계절 변동 흡수</td>
+<td>거의 모든 이상을 놓침</td>
+</tr>
+</tbody>
+</table></div>
+<p>경험칙 두 가지:</p>
+<ul>
+<li><strong>창 ≥ 2 × (잡고 싶은 최소 이상 길이)</strong> 로 잡는다. 5분 스파이크를 잡으려면 15분이면 충분하다.</li>
+<li><strong>창 ≤ 1/4 × (무시하고 싶은 계절 주기)</strong> 로 잡는다. 일중 주기(24시간)를 흡수하려면 6시간 이하.</li>
+</ul>
+<p>우리 데이터(스파이크 5~12분, 드리프트 3~6시간)에는 60분이 타협점이었다. 드리프트는 못 잡고(34분 지연), 스파이크는 잘 잡는다.</p>
+<h2 id="7-계절성을-걷어내면">7. 계절성을 걷어내면</h2>
+<p>이동 창은 국소적이므로 계절성을 어느 정도 따라간다. 그런데 아침 8시에 트래픽이 급증하는 것처럼 <strong>정상적인 급변</strong>은 z가 크게 나온다.</p>
+<p>계절성 제거 후:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>입력</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>F1</th>
+<th>오탐/일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원 신호</td>
+<td>0.467</td>
+<td>0.097</td>
+<td><strong>0.160</strong></td>
+<td>9.2</td>
+</tr>
+<tr>
+<td>계절성 제거</td>
+<td>0.309</td>
+<td>0.097</td>
+<td>0.147</td>
+<td>18.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>오히려 나빠졌다. 이동 창이 이미 국소 적응을 하므로, 전처리가 중복이 되고 잡음만 키운 셈이다. <strong>전처리와 탐지기는 대체 관계</strong>다. 둘 다 하면 과잉이다.</p>
+<h2 id="8-이동-z-score를-쓸-때의-체크리스트">8. 이동 Z-score를 쓸 때의 체크리스트</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">□ 창에서 현재 값을 제외했는가
+□ 창이 절반 이상 찼을 때만 판정하는가
+□ z 임계값 3은 정규분포 가정 — 꼬리가 두꺼우면 4~5로
+□ 창 길이 ≥ 2 × 잡고 싶은 이상 길이
+□ 긴 이벤트는 다른 탐지기(EWMA, 델타)와 병행
+□ 계절성이 강하면 전처리와 중복되지 않는지 확인</code></pre></div>
+<p>다음 글은 이 계열의 강건 버전이다. 평균과 표준편차 대신 <strong>중앙값과 MAD</strong>를 쓰면 스파이크 하나가 통계를 망치는 일이 줄어든다. 실측에서 점 F1은 2배가 됐고, 하강 이상은 100% 잡았다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-mad/"><span>이전 글</span><strong>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-threshold/"><span>다음 글</span><strong>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "최근 60분 평균·표준편차로 z-score를 계산해 |z|>3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

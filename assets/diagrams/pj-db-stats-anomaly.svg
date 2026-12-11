@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 158" id="pj-stats" role="img" aria-labelledby="pj-stats-t pj-stats-d">
+<title id="pj-stats-t">db-stats-anomaly-lab 구조</title>
+<desc id="pj-stats-d">왼쪽은 카디널리티 실험의 다섯 단계와 q-error, 오른쪽은 이상 탐지 다섯 탐지기의 F1과 오탐률.</desc>
+<style>
+  #pj-stats text{font-family:var(--sans,'Pretendard',-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif);letter-spacing:-0.01em}
+  #pj-stats .tx{fill:var(--text,#16202b)} #pj-stats .ts{fill:var(--text-soft,#4a5768)} #pj-stats .tm{fill:var(--muted,#7b8898)}
+  #pj-stats .panel{fill:var(--surface,#fff);stroke:var(--line,#dde4ef);stroke-width:1.2}
+  #pj-stats .soft{fill:var(--surface-2,#f5f8fc);stroke:var(--line,#dde4ef);stroke-width:1}
+  #pj-stats .acc{fill:var(--accent-soft,rgba(13,139,124,.10));stroke:var(--accent,#0d8b7c);stroke-width:1.4}
+  #pj-stats .warn{fill:rgba(180,83,9,.09);stroke:var(--warn,#b45309);stroke-width:1.3}
+  #pj-stats .st{fill:none;stroke:var(--line,#dde4ef);stroke-width:1.3;stroke-dasharray:5 4}
+  #pj-stats .t10{font-size:10px} #pj-stats .t11{font-size:11px} #pj-stats .t12{font-size:12px;font-weight:650}
+  #pj-stats .bar-o{fill:var(--accent,#0d8b7c)} #pj-stats .bar-w{fill:var(--warn,#b45309);opacity:.75}
+</style>
+<rect class="panel" x="8" y="8" width="352" height="142" rx="10"/>
+<text class="tx t12" x="24" y="30">① 카디널리티 — 추정 68 vs 실제 11,585</text>
+<text class="ts t10" x="24" y="47">세 단계로 고치고(q-error ×170 → ×1.02), 네 번째에서 비용 상수를 고친다</text>
+<rect class="soft" x="24" y="58" width="62" height="48" rx="6"/>
+<text class="ts t10" x="55" y="76" text-anchor="middle">기본 통계</text>
+<text class="tm t10" x="55" y="90" text-anchor="middle">×170</text>
+<text class="tm t10" x="55" y="101" text-anchor="middle">138ms</text>
+<line class="st" x1="90" y1="82" x2="104" y2="82"/>
+<rect class="soft" x="108" y="58" width="62" height="48" rx="6"/>
+<text class="ts t10" x="139" y="76" text-anchor="middle">+dependencies</text>
+<text class="tm t10" x="139" y="90" text-anchor="middle">×1.02</text>
+<text class="tm t10" x="139" y="101" text-anchor="middle">574ms</text>
+<line class="st" x1="174" y1="82" x2="188" y2="82"/>
+<rect class="acc" x="192" y="58" width="76" height="48" rx="6"/>
+<text class="ts t10" x="230" y="76" text-anchor="middle">+비용 상수 1.1</text>
+<text class="tm t10" x="230" y="90" text-anchor="middle">×1.00</text>
+<text class="tx t10" x="230" y="101" text-anchor="middle">104ms</text>
+<text class="tm t10" x="24" y="126">추정이 맞아도 플랜이 나빠질 수 있다 —</text>
+<text class="tm t10" x="24" y="140">강제 비교 NL 97.7ms vs Hash 475.5ms</text>
+
+<rect class="panel" x="380" y="8" width="352" height="142" rx="10"/>
+<text class="tx t12" x="396" y="30">② 이상 탐지 — 다섯 탐지기, 같은 43,200분</text>
+<text class="ts t10" x="396" y="47">F1 (막대) · 오탐/일 (오른쪽)</text>
+<text class="ts t10" x="396" y="68">고정 임계값</text><rect class="bar-o" x="486" y="59" width="152" height="11" rx="2"/><text class="tm t10" x="644" y="68">0.79 · 4.7</text>
+<text class="ts t10" x="396" y="86">이동 Z</text><rect class="bar-o" x="486" y="77" width="31" height="11" rx="2"/><text class="tm t10" x="644" y="86">0.16 · 9.2</text>
+<text class="ts t10" x="396" y="104">강건 MAD</text><rect class="bar-o" x="486" y="95" width="62" height="11" rx="2"/><text class="tm t10" x="644" y="104">0.32 · 12.7</text>
+<text class="ts t10" x="396" y="122">EWMA</text><rect class="bar-o" x="486" y="113" width="129" height="11" rx="2"/><text class="tm t10" x="644" y="122">0.67 · 5.3</text>
+<text class="ts t10" x="396" y="140">KS 검정</text><rect class="bar-w" x="486" y="131" width="43" height="11" rx="2"/><text class="tm t10" x="644" y="140">0.22 · 453</text>
+</svg>

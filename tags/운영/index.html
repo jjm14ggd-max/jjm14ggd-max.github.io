@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#운영 — 미니데이터</title>
-<meta name="description" content="운영 태그의 글 1편">
+<meta name="description" content="운영 태그의 글 7편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#운영 — 미니데이터">
-<meta property="og:description" content="운영 태그의 글 1편">
+<meta property="og:description" content="운영 태그의 글 7편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%9A%B4%EC%98%81/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,10 +39,88 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#운영</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">7편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|통계|Autovacuum|운영|DBA">
+  <div class="cards"><article class="card" data-tags="모니터링|통계|PostgreSQL|운영|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-threshold/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 11 · 이상 탐지</span>
+    </div>
+    <h2>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</h2>
+    <p class="card-desc">30일 43,200분의 DB 지연 시계열에 스파이크·레벨 시프트·드리프트·트래픽 붕괴 36건을 심고 고정 임계값(p99.5)을 걸었다. Precision 0.926, Recall 0.695, F1 0.794, 오탐 4.7건/일. 숫자만 보면 좋아 보이는데, 하강 이상은 36건 중 0건을 잡았고 드리프트에는 43분 늦었다. '임계값이 몇 ms인가'보다 '무엇을 이상이라고 부를 것인가'가 먼저라는 이야기.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#PostgreSQL</span><span class="tag">#운영</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|운영|DBA|파이썬">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-moving-z/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 12 · 이상 탐지</span>
+    </div>
+    <h2>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제</h2>
+    <p class="card-desc">최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#운영</span><span class="tag">#DBA</span><span class="tag">#파이썬</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|운영|DBA|파이썬">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-mad/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 13 · 이상 탐지</span>
+    </div>
+    <h2>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</h2>
+    <p class="card-desc">이동 Z-score의 표준편차는 이상값 하나에 크게 흔들린다. 중앙값과 MAD(중앙값 절대편차)로 바꾸면 그 영향이 줄어든다. 같은 데이터에서 점 F1이 0.160에서 0.321로 두 배가 됐고, 트래픽 붕괴는 4종 모두 잡았다. 1.4826이라는 상수의 의미, 60분 창에서 MAD가 0이 되는 경우, 하강 이상에 왜 강한지까지 실측으로 정리한다.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#운영</span><span class="tag">#DBA</span><span class="tag">#파이썬</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|운영|DBA|파이썬">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-ks-test/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 15 · 이상 탐지</span>
+    </div>
+    <h2>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</h2>
+    <p class="card-desc">최근 60분 분포를 지난 7일 같은 시간대 분포와 콜모고로프-스미르노프 검정으로 비교했다. 드리프트를 29분 만에 잡아 다섯 탐지기 중 가장 빨랐지만, 오탐이 하루 453건이었다. 알파를 0.001로 낮춰도 0.02로 낮춰도 해결되지 않는 이유는 p-value가 자기상관 잡음에서 무효이기 때문이다. scipy 없이 구현한 점근 p-value를 균등성 테스트로 검증한 과정까지.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#운영</span><span class="tag">#DBA</span><span class="tag">#파이썬</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|운영|DBA|파이썬">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-ewma/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 14 · 이상 탐지</span>
+    </div>
+    <h2>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유</h2>
+    <p class="card-desc">EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#운영</span><span class="tag">#DBA</span><span class="tag">#파이썬</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|운영|DBA|장애대응">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-comparison/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>5분</span>
+      <span class="series">통계 시리즈 16 · 이상 탐지</span>
+    </div>
+    <h2>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</h2>
+    <p class="card-desc">고정 임계값·이동 Z·강건 MAD·EWMA·KS 검정을 같은 43,200분에 걸어 점 지표와 이벤트 지표를 함께 비교했다. 어떤 탐지기도 모든 종류를 잘 잡지 못한다. 스파이크는 넷이 잡고, 하강은 임계값이 못 잡고, 드리프트는 KS가 가장 빠르지만 오탐이 453건/일이다. 실측 표를 근거로 '무엇을 언제 알람할 것인가'를 정하는 순서와 운영 체크리스트를 정리한다.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#운영</span><span class="tag">#DBA</span><span class="tag">#장애대응</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|통계|Autovacuum|운영|DBA">
   <a class="card-hit" href="/posts/2026-12-11-stats-analyze-maintenance/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

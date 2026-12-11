@@ -397,6 +397,113 @@
 <li><a href="/posts/2026-12-11-dummy-db-tuning-lab/">인덱스를 4개 더 붙였더니 쓰기가 4.7배 느려졌다 — 인덱스의 쓰기 비용</a></li>
 <li><a href="/posts/2026-12-11-oracle-awr-ora01555/">AWR 대기 이벤트 Top 5로 배치 41분을 11분으로</a></li>
 </ul>
+<hr />
+<h2 id="5-통계--db--옵티마이저-추정과-시계열-이상-탐지-연구노트-16편">5. 통계 × DB — 옵티마이저 추정과 시계열 이상 탐지 (연구노트 16편)</h2>
+<p>자격증 트랙과 별개로, 운영에서 실제로 마주치는 두 문제를 통계로 파고든 16편입니다. 모든 숫자는 PostgreSQL 16.2에서 직접 돌린 실측이고, 원자료는 <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a> 에 있습니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>편</th>
+<th>다루는 것</th>
+<th>남는 숫자</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</td>
+<td>q-error ×170</td>
+</tr>
+<tr>
+<td>02</td>
+<td>실험대를 만드는 24초 — Zipf 편향과 계층 종속 데이터 설계</td>
+<td>60만 + 300만 행</td>
+</tr>
+<tr>
+<td>03</td>
+<td>통계 목표치를 10배로 올려도 안 고쳐지는 오차</td>
+<td>×170 → ×168</td>
+</tr>
+<tr>
+<td>04</td>
+<td>CREATE STATISTICS 하나로 170배가 1.02가 되기까지</td>
+<td>×170 → ×1.02</td>
+</tr>
+<tr>
+<td>05</td>
+<td>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV</td>
+<td>8,032 → 24행</td>
+</tr>
+<tr>
+<td>06</td>
+<td>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용 계산</td>
+<td>NL 97.7 vs Hash 475.5ms</td>
+</tr>
+<tr>
+<td>07</td>
+<td>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS</td>
+<td>42,750 vs 98,333장</td>
+</tr>
+<tr>
+<td>08</td>
+<td>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델</td>
+<td>573.5 → 103.6ms</td>
+</tr>
+<tr>
+<td>09</td>
+<td>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄</td>
+<td>35개 플랜 JSON</td>
+</tr>
+<tr>
+<td>10</td>
+<td>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</td>
+<td>19.1s → 4.5s</td>
+</tr>
+<tr>
+<td>11</td>
+<td>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표</td>
+<td>F1 0.794, 하강 0/36</td>
+</tr>
+<tr>
+<td>12</td>
+<td>이동 Z-score는 왜 긴 장애를 놓치는가 — 창이 스스로 적응</td>
+<td>점 R 0.097</td>
+</tr>
+<tr>
+<td>13</td>
+<td>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</td>
+<td>F1 0.160 → 0.321</td>
+</tr>
+<tr>
+<td>14</td>
+<td>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유</td>
+<td>오탐 439 → 5.3/일</td>
+</tr>
+<tr>
+<td>15</td>
+<td>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</td>
+<td>오탐 453/일, 드리프트 29분</td>
+</tr>
+<tr>
+<td>16</td>
+<td>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람 설계 순서</td>
+<td>10개 조합 비교표</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="시리즈에서-얻은-세-문장">시리즈에서 얻은 세 문장</h3>
+<ol>
+<li><strong>추정이 맞아도 플랜이 좋아지지 않는다.</strong> 통계(추정)와 비용 모델(단가)은 별개이고, 후자를 데이터에 맞추지 않으면 정확한 추정이 잘못된 선택을 정당화합니다.</li>
+<li><strong>이론식의 가정이 데이터에서 성립하는지 먼저 본다.</strong> EWMA의 한계식은 백색잡음을 가정하지만 DB 메트릭은 AR(1) 자기상관을 갖습니다. 실측 표준편차로 바꾸자 오탐이 83배 줄었습니다(439 → 5.3/일).</li>
+<li><strong>점 지표 하나로 판단하지 않는다.</strong> 점 F1·이벤트 재현율·첫 감지 지연을 함께 봐야 "놓친 장애"와 "시끄러운 알람"을 구분할 수 있습니다.</li>
+</ol>
+<h3 id="같이-보면-좋은-글_1">같이 보면 좋은 글</h3>
+<ul>
+<li><a href="/posts/2026-12-11-stats-cardinality-gap/">옵티마이저는 왜 11,585행을 68행이라고 믿는가</a></li>
+<li><a href="/posts/2026-12-11-stats-dependencies/">CREATE STATISTICS 하나로 170배가 1.02가 되기까지</a></li>
+<li><a href="/posts/2026-12-11-stats-anomaly-ewma/">EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유</a></li>
+<li><a href="/posts/2026-12-11-stats-anomaly-comparison/">다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</a></li>
+</ul>
     </div>
   </div>
 </article></main>

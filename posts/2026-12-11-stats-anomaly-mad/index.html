@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다 — 미니데이터</title>
+<meta name="description" content="이동 Z-score의 표준편차는 이상값 하나에 크게 흔들린다. 중앙값과 MAD(중앙값 절대편차)로 바꾸면 그 영향이 줄어든다. 같은 데이터에서 점 F1이 0.160에서 0.321로 두 배가 됐고, 트래픽 붕괴는 4종 모두 잡았다. 1.4826이라는 상수의 의미, 60분 창에서 MAD가 0이 되는 경우, 하강 이상에 왜 강한지까지 실측으로 정리한다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다 — 미니데이터">
+<meta property="og:description" content="이동 Z-score의 표준편차는 이상값 하나에 크게 흔들린다. 중앙값과 MAD(중앙값 절대편차)로 바꾸면 그 영향이 줄어든다. 같은 데이터에서 점 F1이 0.160에서 0.321로 두 배가 됐고, 트래픽 붕괴는 4종 모두 잡았다. 1.4826이라는 상수의 의미, 60분 창에서 MAD가 0이 되는 경우, 하강 이상에 왜 강한지까지 실측으로 정리한다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-mad/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 13 · 이상 탐지</p>
+    <h1>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/">#파이썬</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-평균과-표준편차의-약점">1. 평균과 표준편차의 약점</a></li><li class="lvl-2"><a href="#2-중앙값과-mad">2. 중앙값과 MAD</a></li><li class="lvl-2"><a href="#3-결과">3. 결과</a></li><li class="lvl-2"><a href="#4-왜-하강에-강한가">4. 왜 하강에 강한가</a></li><li class="lvl-2"><a href="#5-mad가-0이-되는-함정">5. MAD가 0이 되는 함정</a></li><li class="lvl-2"><a href="#6-k-값을-고르는-법">6. k 값을 고르는 법</a></li><li class="lvl-2"><a href="#7-mad-vs-이동-z--언제-무엇을">7. MAD vs 이동 Z — 언제 무엇을</a></li><li class="lvl-2"><a href="#8-정리">8. 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-평균과-표준편차의-약점">1. 평균과 표준편차의 약점</a></li><li class="lvl-2"><a href="#2-중앙값과-mad">2. 중앙값과 MAD</a></li><li class="lvl-2"><a href="#3-결과">3. 결과</a></li><li class="lvl-2"><a href="#4-왜-하강에-강한가">4. 왜 하강에 강한가</a></li><li class="lvl-2"><a href="#5-mad가-0이-되는-함정">5. MAD가 0이 되는 함정</a></li><li class="lvl-2"><a href="#6-k-값을-고르는-법">6. k 값을 고르는 법</a></li><li class="lvl-2"><a href="#7-mad-vs-이동-z--언제-무엇을">7. MAD vs 이동 Z — 언제 무엇을</a></li><li class="lvl-2"><a href="#8-정리">8. 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 13 · 강건 MAD</strong><br />
+실측: Precision <strong>0.592</strong> · Recall <strong>0.220</strong> · F1 <strong>0.321</strong> · FPR 0.0094 · 오탐 12.7/일<br />
+이동 Z 대비: F1 0.160 → <strong>0.321</strong>(2배), 드리프트 지연 34분 → 81분(느려짐)<br />
+조건: 창 60분 · k=3.5 · 창은 t 이전만 · 최소 30점</p>
+</blockquote>
+<hr />
+<h2 id="1-평균과-표준편차의-약점">1. 평균과 표준편차의 약점</h2>
+<p>이동 Z-score는 창의 평균과 표준편차를 쓴다. 둘 다 <strong>모든 값에 민감</strong>하다. 창 60개 중 하나가 10배 튀면:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">정상: 40, 40, 40, ..., 40   (59개)
+이상: 400                   (1개)
+
+평균   = (40×59 + 400) / 60 = 46
+표준편차 = 46.6            ← 정상 2에서 23배
+
+이상값의 z = (400-46)/46.6 = 7.6   → 여전히 크지만
+다음 값 40의 z = (40-46)/46.6 = -0.13  → 정상으로 보임</code></pre></div>
+<p>이상값 하나가 <strong>창 전체를 오염시킨다</strong>. 이후 몇십 분간은 z가 작게 나와 다른 이상을 놓친다.</p>
+<h2 id="2-중앙값과-mad">2. 중앙값과 MAD</h2>
+<p>중앙값은 순서대로 놓았을 때 가운데 값이다. 이상값 하나가 있어도 가운데가 바뀌지 않는다. MAD는 "중앙값에서 얼마나 떨어져 있는가"의 중앙값이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> detect_mad(x, win=<span class="t-num">60</span>, k=<span class="t-num">3.5</span>):
+    view = trailing_window(x, win)
+    med = np.nanmedian(view, axis=<span class="t-num">1</span>)
+    mad = np.nanmedian(np.abs(view - med[:, <span class="t-kw">None</span>]), axis=<span class="t-num">1</span>)
+    scale = <span class="t-num">1.4826</span> * mad
+    score = np.abs(x - med) / scale
+    <span class="t-kw">return</span> (score &gt; k).astype(np.int8)</code></pre></div>
+<p><strong>1.4826</strong> 은 정규분포에서 MAD를 표준편차로 환산하는 상수다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">정규분포: MAD ≈ 0.6745 × σ   →   σ ≈ 1.4826 × MAD</code></pre></div>
+<p>이 상수를 곱해야 z-score와 같은 단위가 되어 임계값(k=3.5)을 직관적으로 정할 수 있다. 정규분포에서 3.5σ는 약 0.05%다.</p>
+<h2 id="3-결과">3. 결과</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>이동 Z</th>
+<th><strong>MAD</strong></th>
+<th>변화</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision</td>
+<td>0.467</td>
+<td><strong>0.592</strong></td>
+<td>+27%</td>
+</tr>
+<tr>
+<td>Recall</td>
+<td>0.097</td>
+<td><strong>0.220</strong></td>
+<td>2.3배</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>0.160</td>
+<td><strong>0.321</strong></td>
+<td>2배</td>
+</tr>
+<tr>
+<td>FPR</td>
+<td>0.0068</td>
+<td>0.0094</td>
+<td>악화</td>
+</tr>
+<tr>
+<td>오탐/일</td>
+<td>9.2</td>
+<td>12.7</td>
+<td>악화</td>
+</tr>
+</tbody>
+</table></div>
+<p>정밀도와 재현율 모두 올랐고, 대신 오탐이 늘었다. 오탐이 는 이유는 MAD가 0에 가까워지는 순간이 있기 때문이다(§5).</p>
+<p>이벤트 단위:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>이동 Z</th>
+<th>MAD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크</td>
+<td>1.00 (0분)</td>
+<td>1.00 (0분)</td>
+</tr>
+<tr>
+<td>레벨 시프트</td>
+<td>1.00 (0분)</td>
+<td>1.00 (0분)</td>
+</tr>
+<tr>
+<td>드리프트</td>
+<td>1.00 (34분)</td>
+<td>0.80 (<strong>81분</strong>)</td>
+</tr>
+<tr>
+<td>트래픽 붕괴</td>
+<td>0.75</td>
+<td><strong>1.00</strong> (0분)</td>
+</tr>
+</tbody>
+</table></div>
+<p>MAD는 <strong>하강 이상을 100%</strong> 잡았다. 그리고 드리프트는 느려졌다(81분). 트레이드오프가 분명하다.</p>
+<h2 id="4-왜-하강에-강한가">4. 왜 하강에 강한가</h2>
+<p>트래픽이 39ms에서 13ms로 떨어지는 상황을 보자.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">이동 Z (평균 40, 표준편차 2):
+  z = (13-40)/2 = -13.5  → 잡는다
+
+그런데 하강이 길어지면:
+  창의 절반이 13ms → 평균 26, 표준편차 13
+  z = (13-26)/13 = -1.0   → 놓친다</code></pre></div>
+<p>이동 Z도 처음엔 잡는다. 문제는 지속될 때다. MAD는 이렇게 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">중앙값: 창의 절반이 13이면 중앙값이 13으로 이동
+MAD: 정상 구간과 하강 구간이 반씩 → MAD가 커짐
+  → k=3.5를 넘기 어려워짐</code></pre></div>
+<p>이론상 MAD도 적응한다. 그런데 실측에서 MAD가 하강을 100% 잡은 이유는 다르다. <strong>하강의 시작 부분에서 극단적으로 큰 음의 z가 나오기 때문</strong>이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">정상 창: 중앙값 40, MAD 1.3 → scale 1.9
+하강 시작: 값 13
+score = |13-40| / 1.9 = 14.2   → k=3.5 를 크게 초과</code></pre></div>
+<p>이동 Z의 z=13.5와 비슷하지만, MAD는 <strong>창이 오염된 뒤에도 중앙값이 천천히 움직여서</strong> 더 오래 잡는다. 실측 차이는 그 정도다.</p>
+<h2 id="5-mad가-0이-되는-함정">5. MAD가 0이 되는 함정</h2>
+<p>MAD는 "중앙값에서 떨어진 거리의 중앙값"이다. 창의 60개 중 <strong>과반수가 정확히 같은 값</strong>이면 MAD = 0이 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">scale = <span class="t-num">1.4826</span> * mad     <span class="t-cm"># mad = 0 이면 scale = 0</span>
+score = |x - med| / <span class="t-num">0</span>    <span class="t-cm"># → inf 또는 nan</span></code></pre></div>
+<p>실제 메트릭은 소수점이 있어서 정확히 같은 값이 과반이 되기 어렵다. 하지만 <strong>정수로 반올림된 카운터</strong>(QPS, 커넥션 수)나 <strong>0이 많은 지표</strong>에서는 흔하다.</p>
+<p>안전장치를 넣는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">scale = np.where(mad &gt; 1e-<span class="t-num">9</span>, <span class="t-num">1.4826</span> * mad, np.nan)</code></pre></div>
+<p><code>nan</code> 으로 두면 판정하지 않는다(알람 없음). 또는 최소값을 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">scale = np.maximum(<span class="t-num">1.4826</span> * mad, 1e-<span class="t-num">6</span>)</code></pre></div>
+<p>이 랩에서는 첫 방식을 썼다. <strong>판정 불가는 알람이 아니라 침묵</strong>이 맞다고 봤다. 다만 그러면 그 구간의 이상을 놓친다. 운영에서는 "MAD가 0이면 최소 1로 두고 절대 편차로 판정"하는 편이 낫다.</p>
+<h2 id="6-k-값을-고르는-법">6. k 값을 고르는 법</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>k</th>
+<th>정규분포 기대 오탐</th>
+<th>성격</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3.0</td>
+<td>0.27%</td>
+<td>민감, 오탐 많음</td>
+</tr>
+<tr>
+<td><strong>3.5</strong></td>
+<td>0.05%</td>
+<td>균형 (이 랩)</td>
+</tr>
+<tr>
+<td>4.0</td>
+<td>0.006%</td>
+<td>둔감</td>
+</tr>
+<tr>
+<td>5.0</td>
+<td>극히 드묾</td>
+<td>거의 안 걸림</td>
+</tr>
+</tbody>
+</table></div>
+<p>k=3.5는 Iglewicz &amp; Hoaglin의 수정 z-score 기준으로 널리 쓰인다. 정규분포 가정이 있으므로, 실제 데이터가 두꺼운 꼬리(로그정규 등)면 k를 4~5로 올린다.</p>
+<h2 id="7-mad-vs-이동-z--언제-무엇을">7. MAD vs 이동 Z — 언제 무엇을</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>추천</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크가 섞인 데이터</td>
+<td><strong>MAD</strong></td>
+<td>평균·표준편차가 오염됨</td>
+</tr>
+<tr>
+<td>하강 이상</td>
+<td><strong>MAD</strong></td>
+<td>이벤트 100%</td>
+</tr>
+<tr>
+<td>완만한 드리프트</td>
+<td>이동 Z</td>
+<td>MAD는 81분 지연</td>
+</tr>
+<tr>
+<td>값이 정수·이산</td>
+<td>주의</td>
+<td>MAD=0 빈발</td>
+</tr>
+<tr>
+<td>창이 짧음(15분)</td>
+<td>이동 Z</td>
+<td>MAD는 유효 표본이 부족</td>
+</tr>
+</tbody>
+</table></div>
+<p>둘을 함께 쓰는 것도 방법이다. 같은 시점에 둘 다 알람이면 신뢰도가 높다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">both = (flags_z == <span class="t-num">1</span>) &amp; (flags_mad == <span class="t-num">1</span>)</code></pre></div>
+<p>이 랩에서는 측정하지 않았지만, 오탐을 크게 줄이는 표준 기법이다.</p>
+<h2 id="8-정리">8. 정리</h2>
+<ul>
+<li>MAD는 <strong>이상값이 통계를 오염시키지 않게</strong> 만든다. 그 대가로 느려진다.</li>
+<li>점 F1은 2배가 됐지만 드리프트 지연은 34분 → 81분으로 악화됐다.</li>
+<li><code>1.4826</code> 은 MAD를 표준편차 단위로 환산하는 상수다. 정규분포 가정이다.</li>
+<li><strong>MAD=0</strong> 함정은 이산 지표에서 반드시 터진다. 안전장치를 넣어라.</li>
+</ul>
+<p>다음 글은 EWMA다. 지수 가중 이동평균은 창 대신 <strong>망각 계수 λ</strong> 하나로 "얼마나 빨리 잊을지"를 정한다. 그런데 이론 한계식을 그대로 쓰면 오탐이 하루 439건 나온다. 이유는 자기상관이다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-ks-test/"><span>이전 글</span><strong>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-moving-z/"><span>다음 글</span><strong>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "이동 Z-score의 표준편차는 이상값 하나에 크게 흔들린다. 중앙값과 MAD(중앙값 절대편차)로 바꾸면 그 영향이 줄어든다. 같은 데이터에서 점 F1이 0.160에서 0.321로 두 배가 됐고, 트래픽 붕괴는 4종 모두 잡았다. 1.4826이라는 상수의 의미, 60분 창에서 MAD가 0이 되는 경우, 하강 이상에 왜 강한지까지 실측으로 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-mad/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

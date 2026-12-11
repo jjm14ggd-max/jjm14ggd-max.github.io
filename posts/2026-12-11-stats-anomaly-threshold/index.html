@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DB 메트릭에서 &#x27;이상&#x27;이란 무엇인가 — 정적 임계값의 성적표부터 — 미니데이터</title>
+<meta name="description" content="30일 43,200분의 DB 지연 시계열에 스파이크·레벨 시프트·드리프트·트래픽 붕괴 36건을 심고 고정 임계값(p99.5)을 걸었다. Precision 0.926, Recall 0.695, F1 0.794, 오탐 4.7건/일. 숫자만 보면 좋아 보이는데, 하강 이상은 36건 중 0건을 잡았고 드리프트에는 43분 늦었다. &#x27;임계값이 몇 ms인가&#x27;보다 &#x27;무엇을 이상이라고 부를 것인가&#x27;가 먼저라는 이야기.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DB 메트릭에서 &#x27;이상&#x27;이란 무엇인가 — 정적 임계값의 성적표부터 — 미니데이터">
+<meta property="og:description" content="30일 43,200분의 DB 지연 시계열에 스파이크·레벨 시프트·드리프트·트래픽 붕괴 36건을 심고 고정 임계값(p99.5)을 걸었다. Precision 0.926, Recall 0.695, F1 0.794, 오탐 4.7건/일. 숫자만 보면 좋아 보이는데, 하강 이상은 36건 중 0건을 잡았고 드리프트에는 43분 늦었다. &#x27;임계값이 몇 ms인가&#x27;보다 &#x27;무엇을 이상이라고 부를 것인가&#x27;가 먼저라는 이야기.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-threshold/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 11 · 이상 탐지</p>
+    <h1>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-시계열이-이렇게-생겼다">1. 시계열이 이렇게 생겼다</a></li><li class="lvl-2"><a href="#2-고정-임계값부터">2. 고정 임계값부터</a></li><li class="lvl-2"><a href="#3-그런데-이벤트로-보면">3. 그런데 이벤트로 보면</a></li><li class="lvl-2"><a href="#4-점-단위-f1이-감추는-것">4. 점 단위 F1이 감추는 것</a></li><li class="lvl-2"><a href="#5-임계값을-어디에-두나">5. 임계값을 어디에 두나</a></li><li class="lvl-2"><a href="#6-계절성을-걷어내면-나아지나">6. 계절성을 걷어내면 나아지나</a></li><li class="lvl-2"><a href="#7-정적-임계값이-여전히-맞는-경우">7. 정적 임계값이 여전히 맞는 경우</a></li><li class="lvl-2"><a href="#8-다음-글">8. 다음 글</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-시계열이-이렇게-생겼다">1. 시계열이 이렇게 생겼다</a></li><li class="lvl-2"><a href="#2-고정-임계값부터">2. 고정 임계값부터</a></li><li class="lvl-2"><a href="#3-그런데-이벤트로-보면">3. 그런데 이벤트로 보면</a></li><li class="lvl-2"><a href="#4-점-단위-f1이-감추는-것">4. 점 단위 F1이 감추는 것</a></li><li class="lvl-2"><a href="#5-임계값을-어디에-두나">5. 임계값을 어디에 두나</a></li><li class="lvl-2"><a href="#6-계절성을-걷어내면-나아지나">6. 계절성을 걷어내면 나아지나</a></li><li class="lvl-2"><a href="#7-정적-임계값이-여전히-맞는-경우">7. 정적 임계값이 여전히 맞는 경우</a></li><li class="lvl-2"><a href="#8-다음-글">8. 다음 글</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 11 · 이상 탐지 서설</strong><br />
+데이터: 30일 × 1분 = <strong>43,200점</strong> · 주입 이상 <strong>36건 / 1,949점(4.5%)</strong> · 평균 p95 39.45ms<br />
+기준선: 첫 7일(10,080분)로 임계값을 정하고 나머지 23일을 평가<br />
+코드·원자료: <a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab">db-stats-anomaly-lab</a></p>
+</blockquote>
+<hr />
+<h2 id="1-시계열이-이렇게-생겼다">1. 시계열이 이렇게 생겼다</h2>
+<p>실제 DB 메트릭은 세 가지 성분이 겹쳐 있다.</p>
+<ul>
+<li><strong>일중 주기</strong> — 14시 피크, 4시 저점. 진폭이 평균의 ±55%.</li>
+<li><strong>주간 패턴</strong> — 주말 트래픽이 72%.</li>
+<li><strong>자기상관 잡음</strong> — AR(1) 계수 0.85. 한번 올라가면 몇 분간 유지된다.</li>
+</ul>
+<p>여기에 이상을 심었다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>길이</th>
+<th>배수</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크</td>
+<td>5~12분</td>
+<td>3~7배</td>
+<td>순간 폭주 (락, 배치)</td>
+</tr>
+<tr>
+<td>레벨 시프트</td>
+<td>30~60분</td>
+<td>1.5~1.8배</td>
+<td>계단식 상승 (커넥션 고갈)</td>
+</tr>
+<tr>
+<td>드리프트</td>
+<td>3~6시간</td>
+<td>서서히 1.9배</td>
+<td>완만한 악화 (인덱스 bloat)</td>
+</tr>
+<tr>
+<td>트래픽 붕괴</td>
+<td>20~40분</td>
+<td>0.35배</td>
+<td>급감 (앱 장애, DNS)</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 네 가지를 구분하는 것이 중요하다. <strong>탐지기마다 잘 잡는 종류가 다르기 때문</strong>이다.</p>
+<h2 id="2-고정-임계값부터">2. 고정 임계값부터</h2>
+<p>가장 흔한 방식이다. "p95가 200ms 넘으면 알람."</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> detect_static(x, calib_points, quantile=<span class="t-num">99.5</span>):
+    thresh = <span class="t-kw">float</span>(np.percentile(x[:calib_points], quantile))
+    <span class="t-kw">return</span> (x &gt; thresh).astype(np.int8)</code></pre></div>
+<p>첫 7일의 99.5 백분위를 임계값으로 잡고, 나머지 23일에 적용했다. 결과는 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision</td>
+<td>0.926</td>
+</tr>
+<tr>
+<td>Recall</td>
+<td>0.695</td>
+</tr>
+<tr>
+<td>F1</td>
+<td><strong>0.794</strong></td>
+</tr>
+<tr>
+<td>FPR</td>
+<td>0.0034</td>
+</tr>
+<tr>
+<td>오탐</td>
+<td>4.7건/일</td>
+</tr>
+</tbody>
+</table></div>
+<p>나쁘지 않다. 오탐이 하루 5건이면 운영자가 감당할 수 있고, 정밀도 0.93이면 알람 10건 중 9건이 진짜다.</p>
+<h2 id="3-그런데-이벤트로-보면">3. 그런데 이벤트로 보면</h2>
+<p>점 단위 지표는 이상한 점을 감춘다. 주입한 36건을 종류별로 나눠 보자.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>잡은 비율</th>
+<th>첫 감지까지</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크</td>
+<td>1.00</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>레벨 시프트</td>
+<td>1.00</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>드리프트</td>
+<td>1.00</td>
+<td><strong>43분</strong></td>
+</tr>
+<tr>
+<td>트래픽 붕괴</td>
+<td><strong>0.00</strong></td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 가지가 드러난다.</p>
+<p><strong>(1) 하강 이상은 원리적으로 못 잡는다.</strong> 임계값은 "위로 넘으면 알람"이다. p95가 39ms에서 13ms로 떨어지면 임계값(약 95ms)을 넘지 않는다. 36건 중 9건이 이 유형이었고 전부 놓쳤다.</p>
+<p><strong>(2) 드리프트에는 늦다.</strong> 3~6시간에 걸쳐 1.9배로 오르는 이상은 결국 임계값을 넘지만, 그때는 이미 절반쯤 진행된 뒤다. 중앙 43분 지연.</p>
+<h2 id="4-점-단위-f1이-감추는-것">4. 점 단위 F1이 감추는 것</h2>
+<p>점 단위 F1 0.794는 "이상 포인트의 79%를 맞혔다"는 뜻이다. 그런데 이상의 절반은 긴 이벤트(드리프트 3~6시간)다. 긴 이벤트 하나를 잡으면 수백 점이 맞고, 짧은 이벤트 하나를 놓치면 수십 점이 틀린다. <strong>점 수가 많은 이벤트가 지표를 지배한다.</strong></p>
+<p>그래서 두 지표를 함께 봐야 한다.</p>
+<ul>
+<li><strong>점 단위</strong>: 알람이 얼마나 정확한가(운영자 부담)</li>
+<li><strong>이벤트 단위</strong>: 장애를 놓치지 않았는가(위험)</li>
+</ul>
+<p>이 랩은 둘 다 계산한다. <code>metrics.csv</code> 에 점 단위 P/R/F1/FPR과 이벤트별 재현율·지연이 같이 들어 있다.</p>
+<h2 id="5-임계값을-어디에-두나">5. 임계값을 어디에 두나</h2>
+<p>p99.5 대신 다른 분위를 쓰면 어떻게 되는지 보자. 이론적으로는 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>분위</th>
+<th>임계값(대략)</th>
+<th>오탐</th>
+<th>잡는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>p95</td>
+<td>낮음</td>
+<td>많음</td>
+<td>대부분</td>
+</tr>
+<tr>
+<td>p99.5</td>
+<td>중간</td>
+<td>4.7/일</td>
+<td>큰 것만</td>
+</tr>
+<tr>
+<td>p99.9</td>
+<td>높음</td>
+<td>0.5/일</td>
+<td>아주 큰 것만</td>
+</tr>
+</tbody>
+</table></div>
+<p>임계값을 낮추면 오탐이 늘고, 높이면 미탐이 는다. 이 트레이드오프는 <strong>알람을 받는 사람의 시간</strong>과 <strong>놓쳤을 때의 비용</strong>으로 결정된다. 통계가 아니라 조직의 문제다.</p>
+<h2 id="6-계절성을-걷어내면-나아지나">6. 계절성을 걷어내면 나아지나</h2>
+<p>같은 신호를 "어제 같은 시간대 대비 비율"로 바꿔 보자.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> seasonal_adjust(x, lag=<span class="t-num">1440</span>, win=<span class="t-num">60</span>):
+    <span class="t-cm"># t 시점의 값 ÷ (t-1440분 구간의 60분 중앙값)</span>
+    ...</code></pre></div>
+<p>이렇게 하면 밤과 낮을 같은 기준으로 볼 수 있다. 정적 임계값을 이 비율에 걸면:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>입력</th>
+<th>Precision</th>
+<th>Recall</th>
+<th>F1</th>
+<th>오탐/일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원 신호</td>
+<td>0.926</td>
+<td>0.695</td>
+<td><strong>0.794</strong></td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>계절성 제거</td>
+<td>0.758</td>
+<td>0.735</td>
+<td>0.746</td>
+<td>19.6</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>오히려 나빠졌다.</strong> 재현율은 조금 올랐지만(0.695 → 0.735) 오탐이 4배가 됐다(4.7 → 19.6/일).</p>
+<p>이유는 이렇다. 원 신호의 절대 임계값은 "낮에는 안 걸리고 밤에는 잘 걸리는" 비대칭 필터 역할을 한다. 밤에 값이 낮으니 자연히 덜 걸린다. 계절성을 제거하면 그 필터가 사라져서, 정상적인 야간 변동도 임계값을 넘는다.</p>
+<p>이 결과는 "계절성 제거가 나쁘다"는 뜻이 아니다. <strong>전처리와 탐지기를 같이 봐야 한다</strong>는 뜻이다. 계절성 제거는 이동 통계(다음 글들)에서 훨씬 유용하다.</p>
+<h2 id="7-정적-임계값이-여전히-맞는-경우">7. 정적 임계값이 여전히 맞는 경우</h2>
+<ul>
+<li><strong>절대 기준이 있는 지표</strong>: 디스크 사용률 90%, 커넥션 100/100, 복제 지연 60초. 이건 계절성과 무관하다.</li>
+<li><strong>SLO 위반</strong>: "p95 200ms 이하"라는 약속이 있으면 그것이 임계값이다.</li>
+<li><strong>첫 알람</strong>: 튜닝 전에 일단 걸어 두는 용도.</li>
+</ul>
+<p>반대로 <strong>부적합한 경우</strong>:</p>
+<ul>
+<li>하강 이상(트래픽 붕괴, QPS 0)</li>
+<li>완만한 드리프트</li>
+<li>계절성이 강한 지표의 미세한 변화</li>
+</ul>
+<h2 id="8-다음-글">8. 다음 글</h2>
+<p>이동 통계는 "최근 60분과 비교해서 이상한가"를 본다. 계절성과 추세를 스스로 따라가므로 임계값을 사람이 정하지 않아도 된다. 대신 <strong>창이 스스로 적응한다</strong>는 함정이 있다. 긴 장애의 뒷부분을 놓치는 이유를 실측으로 본다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-moving-z/"><span>이전 글</span><strong>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제</strong></a><a class="pn next" href="/posts/2026-12-11-stats-cardinality-gap/"><span>다음 글</span><strong>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "30일 43,200분의 DB 지연 시계열에 스파이크·레벨 시프트·드리프트·트래픽 붕괴 36건을 심고 고정 임계값(p99.5)을 걸었다. Precision 0.926, Recall 0.695, F1 0.794, 오탐 4.7건/일. 숫자만 보면 좋아 보이는데, 하강 이상은 36건 중 0건을 잡았고 드리프트에는 43분 늦었다. '임계값이 몇 ms인가'보다 '무엇을 이상이라고 부를 것인가'가 먼저라는 이야기.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-threshold/", "keywords": "모니터링, 통계, PostgreSQL, 운영, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

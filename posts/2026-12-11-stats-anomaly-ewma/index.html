@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유 — 미니데이터</title>
+<meta name="description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유 — 미니데이터">
+<meta property="og:description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=bfc05496">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">통계 시리즈 14 · 이상 탐지</p>
+    <h1>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/">#모니터링</a><a class="chip" href="/tags/%ED%86%B5%EA%B3%84/">#통계</a><a class="chip" href="/tags/%EC%9A%B4%EC%98%81/">#운영</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/">#파이썬</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-ewma가-하는-일">1. EWMA가 하는 일</a></li><li class="lvl-2"><a href="#2-교과서의-관리-한계">2. 교과서의 관리 한계</a></li><li class="lvl-2"><a href="#3-이론식을-그대로-썼을-때">3. 이론식을 그대로 썼을 때</a></li><li class="lvl-2"><a href="#4-왜-무너지는가">4. 왜 무너지는가</a></li><li class="lvl-2"><a href="#5-해법--자기-자신으로-한계를-만든다">5. 해법 — 자기 자신으로 한계를 만든다</a></li><li class="lvl-2"><a href="#6-결과-해부">6. 결과 해부</a></li><li class="lvl-2"><a href="#7-λ를-바꾸면">7. λ를 바꾸면</a></li><li class="lvl-2"><a href="#8-ewma의-장단점">8. EWMA의 장단점</a></li><li class="lvl-2"><a href="#9-실무-적용--prometheus로-옮긴다면">9. 실무 적용 — Prometheus로 옮긴다면</a></li><li class="lvl-2"><a href="#10-정리">10. 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-ewma가-하는-일">1. EWMA가 하는 일</a></li><li class="lvl-2"><a href="#2-교과서의-관리-한계">2. 교과서의 관리 한계</a></li><li class="lvl-2"><a href="#3-이론식을-그대로-썼을-때">3. 이론식을 그대로 썼을 때</a></li><li class="lvl-2"><a href="#4-왜-무너지는가">4. 왜 무너지는가</a></li><li class="lvl-2"><a href="#5-해법--자기-자신으로-한계를-만든다">5. 해법 — 자기 자신으로 한계를 만든다</a></li><li class="lvl-2"><a href="#6-결과-해부">6. 결과 해부</a></li><li class="lvl-2"><a href="#7-λ를-바꾸면">7. λ를 바꾸면</a></li><li class="lvl-2"><a href="#8-ewma의-장단점">8. EWMA의 장단점</a></li><li class="lvl-2"><a href="#9-실무-적용--prometheus로-옮긴다면">9. 실무 적용 — Prometheus로 옮긴다면</a></li><li class="lvl-2"><a href="#10-정리">10. 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>통계 시리즈 14 · EWMA 관리도</strong><br />
+실측: Precision <strong>0.896</strong> · Recall <strong>0.539</strong> · F1 <strong>0.673</strong> · FPR 0.0039 · 오탐 5.3/일<br />
+이론 한계식 그대로: FPR <strong>0.324</strong> · 오탐 <strong>439/일</strong> (같은 데이터)<br />
+조건: λ=0.2 · L=3 · 보정 구간의 EWMA 표준편차로 한계 설정</p>
+</blockquote>
+<hr />
+<h2 id="1-ewma가-하는-일">1. EWMA가 하는 일</h2>
+<p>지수 가중 이동평균은 최근 값에 더 큰 가중치를 준다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">ewma[<span class="t-num">0</span>] = <span class="t-num">0</span>
+ewma[i] = lam * z[i] + (<span class="t-num">1</span> - lam) * ewma[i-<span class="t-num">1</span>]</code></pre></div>
+<p>λ=0.2면 "새 값 20%, 과거 80%". 창을 쓰지 않으므로 메모리가 O(1)이고, λ 하나로 감도를 조절한다는 장점이 있다.</p>
+<p><strong>반감기</strong>는 이렇게 계산한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">반감기 = ln(0.5) / ln(1-λ)
+λ=0.2 → 3.1 스텝 ≈ 3분
+λ=0.05 → 13.5 스텝</code></pre></div>
+<p>λ가 작으면 과거를 오래 기억해 둔감해지고, 크면 민감해진다. 이 랩은 λ=0.2(반감기 3분)를 썼다.</p>
+<h2 id="2-교과서의-관리-한계">2. 교과서의 관리 한계</h2>
+<p>표준 EWMA 관리도는 이렇게 한계를 만든다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">UCL = μ + L · σ · sqrt(λ/(2-λ))
+LCL = μ - L · σ · sqrt(λ/(2-λ))</code></pre></div>
+<p><code>sqrt(λ/(2-λ))</code> 는 EWMA의 정상상태 표준편차다. λ=0.2면 0.333, L=3이면 ±1σ 수준이다.</p>
+<p>이 식은 <strong>관측치가 독립(백색잡음)</strong> 이라는 가정 위에 서 있다. DB 메트릭은 그렇지 않다. 오늘 데이터는 AR(1) 계수 0.85 — 한번 올라가면 몇 분 유지된다.</p>
+<h2 id="3-이론식을-그대로-썼을-때">3. 이론식을 그대로 썼을 때</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>이론 한계식</th>
+<th>실측 보정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision</td>
+<td>0.144</td>
+<td><strong>0.896</strong></td>
+</tr>
+<tr>
+<td>Recall</td>
+<td>0.881</td>
+<td>0.539</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>0.248</td>
+<td><strong>0.673</strong></td>
+</tr>
+<tr>
+<td>FPR</td>
+<td><strong>0.324</strong></td>
+<td>0.0039</td>
+</tr>
+<tr>
+<td>오탐/일</td>
+<td><strong>439</strong></td>
+<td><strong>5.3</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>오탐이 하루 439건. 알람이 아니라 배경음이다. 재현율 0.881은 "거의 다 잡았다"가 아니라 "거의 다 알람"이라는 뜻이다.</p>
+<h2 id="4-왜-무너지는가">4. 왜 무너지는가</h2>
+<p>자기상관이 있으면 EWMA의 실제 분산이 이론값보다 커진다. AR(1) 계수 φ에 대해 대략 이렇게 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Var(EWMA) ≈ σ² · λ/(2-λ) · (1 + φ)/(1 - φ)     (근사)</code></pre></div>
+<p>φ=0.85면 <code>(1+0.85)/(1-0.85) = 12.3</code>. 표준편차는 √12.3 ≈ <strong>3.5배</strong>다. 이론 한계가 3.5배 좁으니, 정상 변동도 계속 한계를 넘는다.</p>
+<p>실측에서 FPR 0.324는 "정상 포인트의 32%가 알람"이다. 3.5배 좁은 한계와 대략 맞는다.</p>
+<h2 id="5-해법--자기-자신으로-한계를-만든다">5. 해법 — 자기 자신으로 한계를 만든다</h2>
+<p>이론식 대신, <strong>보정 구간에서 EWMA 계열의 표준편차를 직접 잰다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python"><span class="t-kw">def</span> detect_ewma(x, cs, ce, lam=<span class="t-num">0.2</span>, L=<span class="t-num">3.0</span>):
+    calib = x[cs:ce]
+    mu = <span class="t-kw">float</span>(np.mean(calib))
+    sigma = <span class="t-kw">float</span>(np.std(calib, ddof=<span class="t-num">1</span>))
+    z = (x - mu) / sigma                 <span class="t-cm"># 원 스케일 정규화</span>
+
+    ewma = np.empty_like(z)
+    acc = <span class="t-num">0.0</span>
+    <span class="t-kw">for</span> i, v <span class="t-kw">in</span> enumerate(z):
+        acc = lam * v + (<span class="t-num">1</span> - lam) * acc
+        ewma[i] = acc
+
+    <span class="t-cm"># 이론식 대신: 보정 구간의 EWMA 계열이 실제로 얼마나 흔들렸나</span>
+    calib_ewma_std = <span class="t-kw">float</span>(np.std(ewma[cs:ce], ddof=<span class="t-num">1</span>))
+    limit = L * calib_ewma_std
+    <span class="t-kw">return</span> (np.abs(ewma) &gt; limit).astype(np.int8)</code></pre></div>
+<p>바꾼 것은 한 줄이다. <code>sqrt(λ/(2-λ))</code> 대신 <code>std(ewma[calib])</code>. 이론식은 IID 가정이고, 실측값은 그 데이터의 실제 자기상관을 반영한다.</p>
+<p>결과: 오탐 439/일 → <strong>5.3/일</strong>. F1 0.248 → <strong>0.673</strong>.</p>
+<h2 id="6-결과-해부">6. 결과 해부</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision</td>
+<td>0.896</td>
+</tr>
+<tr>
+<td>Recall</td>
+<td>0.539</td>
+</tr>
+<tr>
+<td>F1</td>
+<td>0.673</td>
+</tr>
+<tr>
+<td>FPR</td>
+<td>0.0039</td>
+</tr>
+<tr>
+<td>오탐</td>
+<td>5.3/일</td>
+</tr>
+</tbody>
+</table></div>
+<p>다섯 탐지기 중 <strong>정밀도가 가장 높다</strong>(0.896). 오탐이 적고, 알람이 오면 대개 진짜다.</p>
+<p>이벤트 단위:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>종류</th>
+<th>잡은 비율</th>
+<th>지연</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스파이크</td>
+<td>1.00</td>
+<td>0분</td>
+</tr>
+<tr>
+<td>레벨 시프트</td>
+<td>0.88</td>
+<td>3분</td>
+</tr>
+<tr>
+<td>드리프트</td>
+<td>1.00</td>
+<td><strong>121분</strong></td>
+</tr>
+<tr>
+<td>트래픽 붕괴</td>
+<td>1.00</td>
+<td>8.5분</td>
+</tr>
+</tbody>
+</table></div>
+<p>약점은 <strong>드리프트 121분</strong>이다. λ=0.2는 반감기 3분이라 최근 값만 보므로, 3시간에 걸친 완만한 상승은 매 순간 "조금 높은 정도"로 보인다.</p>
+<h2 id="7-λ를-바꾸면">7. λ를 바꾸면</h2>
+<p>λ가 작으면 과거를 오래 기억해 드리프트에 민감해진다. 대신 스파이크에 둔해진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>λ</th>
+<th>반감기</th>
+<th>성격</th>
+<th>예상</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.05</td>
+<td>13.5분</td>
+<td>둔감, 드리프트에 강함</td>
+<td>오탐↓, 지연↓</td>
+</tr>
+<tr>
+<td><strong>0.2</strong></td>
+<td>3.1분</td>
+<td>균형</td>
+<td>이 랩</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>1분</td>
+<td>민감</td>
+<td>오탐↑, 스파이크↑</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 랩에서는 λ=0.2 하나만 측정했다. 운영에서는 두 개를 같이 돌리는 것도 방법이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Python</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-python">fast = detect_ewma(x, lam=<span class="t-num">0.3</span>)   <span class="t-cm"># 스파이크용</span>
+slow = detect_ewma(x, lam=<span class="t-num">0.05</span>)  <span class="t-cm"># 드리프트용</span></code></pre></div>
+<h2 id="8-ewma의-장단점">8. EWMA의 장단점</h2>
+<p><strong>장점</strong>
+* 메모리 O(1). 스트리밍에 적합하다.
+* λ 하나로 감도를 조절한다.
+* 정밀도가 높다(0.896).
+* 최근 값을 부드럽게 반영해 잡음에 강하다.</p>
+<p><strong>단점</strong>
+* 자기상관 데이터에서 이론 한계가 무효다. <strong>반드시 실측 보정</strong>이 필요하다.
+* 드리프트에 느리다(121분).
+* 급격한 하강에는 둔하다(8.5분 지연, 재현율 1.00이지만).
+* 시작값(0)에 대한 워밍업이 필요하다. 보정 구간을 평가에서 빼는 이유다.</p>
+<h2 id="9-실무-적용--prometheus로-옮긴다면">9. 실무 적용 — Prometheus로 옮긴다면</h2>
+<p>PromQL에는 EWMA가 기본 함수로 없다. <code>holt_winters</code>(이중 지수평활)로 비슷하게 만들 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text"># 단순 이동평균으로 근사 (Prometheus 권장)
+avg_over_time(db_p95_latency_seconds[5m])
+
+# 이중 지수평활 (Holt-Winters)
+holt_winters(db_p95_latency_seconds[1h], 0.2, 0.2)</code></pre></div>
+<p>한계는 <strong>오프라인에서 실측 보정한 값을 상수로 넣는다.</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">(
+  holt_winters(db_p95_latency_seconds[1h], 0.2, 0.2)
+  -
+  avg_over_time(db_p95_latency_seconds[7d] offset 1d)
+)
+/
+(std(holt_winters(...)) * 3)
+&gt; 1</code></pre></div>
+<p>복잡해 보이지만 핵심은 같다. <strong>분모를 이론식이 아니라 실측 변동으로</strong> 두는 것.</p>
+<h2 id="10-정리">10. 정리</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>교과서 한계식을 써도 되나</td>
+<td>자기상관 데이터에서는 안 된다 (오탐 439/일)</td>
+</tr>
+<tr>
+<td>대안은</td>
+<td>보정 구간의 EWMA 표준편차로 한계를 만든다</td>
+</tr>
+<tr>
+<td>λ는</td>
+<td>잡고 싶은 것의 시간 규모의 1/3~1/5 (반감기 기준)</td>
+</tr>
+<tr>
+<td>드리프트는</td>
+<td>λ를 낮춘 보조 탐지기를 병행</td>
+</tr>
+<tr>
+<td>정밀도</td>
+<td>다섯 중 최고(0.896)</td>
+</tr>
+</tbody>
+</table></div>
+<p>다음 글은 마지막 탐지기다. KS 검정은 "분포가 달라졌는가"를 통계적으로 답한다. 드리프트를 가장 빨리 잡았지만(29분), 오탐이 하루 453건이었다. 왜 그런지, p-value를 어떻게 검증했는지 본다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>이전 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-ks-test/"><span>다음 글</span><strong>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=eaad704a" defer></script>
+</body>
+</html>

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 19편">
+<meta name="description" content="PostgreSQL 태그의 글 20편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 19편">
+<meta property="og:description" content="PostgreSQL 태그의 글 20편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">19편의 글</p>
+  <p class="lede">20편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="PostgreSQL|통계|실행계획|SQL 튜닝|DBA">
@@ -157,6 +157,19 @@
     <h2>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</h2>
     <p class="card-desc">PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.</p>
     <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#SQL 튜닝</span><span class="tag">#실행계획</span><span class="tag">#통계</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="모니터링|통계|PostgreSQL|운영|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-stats-anomaly-threshold/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>4분</span>
+      <span class="series">통계 시리즈 11 · 이상 탐지</span>
+    </div>
+    <h2>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</h2>
+    <p class="card-desc">30일 43,200분의 DB 지연 시계열에 스파이크·레벨 시프트·드리프트·트래픽 붕괴 36건을 심고 고정 임계값(p99.5)을 걸었다. Precision 0.926, Recall 0.695, F1 0.794, 오탐 4.7건/일. 숫자만 보면 좋아 보이는데, 하강 이상은 36건 중 0건을 잡았고 드리프트에는 43분 늦었다. '임계값이 몇 ms인가'보다 '무엇을 이상이라고 부를 것인가'가 먼저라는 이야기.</p>
+    <div class="card-tags"><span class="tag">#모니터링</span><span class="tag">#통계</span><span class="tag">#PostgreSQL</span><span class="tag">#운영</span><span class="tag">#DBA</span></div>
   </a>
 </article>
 <article class="card" data-tags="PostgreSQL|통계|Autovacuum|운영|DBA">

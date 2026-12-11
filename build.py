@@ -959,6 +959,26 @@ PF_PROJECTS = [
         "repo": "https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab",
         "post": "14",
     },
+    {
+        "id": "db-stats-anomaly-lab",
+        "name": "db-stats-anomaly-lab",
+        "kicker": "통계 × DB",
+        "lead": "옵티마이저의 170배 추정 오차를 재고, 알람의 오탐을 83배 줄이다",
+        "body": (
+            "PostgreSQL 16.2 에 60만 행 + 300만 행짜리 Zipf 편향·계층 종속 데이터를 만들어 "
+            "카디널리티 추정 오차를 EXPLAIN (ANALYZE, FORMAT JSON) 으로 쟀습니다. "
+            "CREATE STATISTICS (dependencies, mcv) 가 q-error 를 ×170 에서 ×1.02 로 떨어뜨리지만, "
+            "플랜이 바뀌며 4.2배 느려지는 것까지 실측하고, 원인이 random_page_cost 라는 것을 "
+            "강제 플랜 비교로 분리했습니다. 같은 저장소에 30일 43,200분 DB 메트릭에서 고정 임계값·"
+            "이동 Z·MAD·EWMA·KS 검정을 같은 조건으로 비교한 하네스(anomaly_bench.py)가 있고, "
+            "모든 원자료 CSV·플랜 JSON·18개 테스트가 함께 있습니다."
+        ),
+        "svg": "assets/diagrams/pj-db-stats-anomaly.svg",
+        "facts": [("×170→×1.02", "q-error"), ("4.2배", "플랜이 느려진 폭"), ("439→5.3", "오탐/일 (EWMA)"), ("43,200분", "이상 탐지 데이터")],
+        "tags": ["PostgreSQL 16.2", "CREATE STATISTICS", "EXPLAIN", "이상 탐지", "numpy"],
+        "repo": "https://github.com/jjm14ggd-max/db-stats-anomaly-lab",
+        "post": "통계 01",
+    },
 ]
 
 PF_STACK = [
@@ -998,6 +1018,12 @@ PF_STACK = [
         "Text-to-SQL 읽기 전용 롤 · 세션 · RLS 3겹",
         "하루 1회 정합성 점검 파이프라인",
     ]),
+    ("통계 × 운영", [
+        "선택도 추정과 q-error — 확장 통계(dependencies·mcv·ndistinct)",
+        "조인 비용 모델 — random_page_cost·effective_cache_size 보정",
+        "시계열 이상 탐지 — 임계값·Z·MAD·EWMA·KS 를 같은 조건에서 비교",
+        "알람 예산 — 오탐을 '사람의 시간'으로 환산해 층을 나누기",
+    ]),
 ]
 
 PF_RESULTS = [
@@ -1009,7 +1035,11 @@ PF_RESULTS = [
     ("진단 자동화", "12문장 · 6검사", "141 테스트", "장애를 실제로 만들어 통합 테스트 12건"),
     ("LLM SQL 차단", "26/26 · 오탐 0", "226µs p50", "AST 규칙 12개, 라벨 54건"),
     ("하이브리드 검색", "BM25 0.738 → 3-gram 0.952", "RRF 0.881", "런북 24개 · 질의 42개 Recall@3"),
+    ("카디널리티 추정 오차", "×170 → ×1.02", "추정 68 → 11,585행", "PG 16.2 상관 3컬럼, CREATE STATISTICS"),
+    ("정확해진 추정이 고른 플랜", "573.5ms → 103.6ms", "NL 97.7 vs Hash 475.5", "같은 데이터에서 조인 알고리즘만 강제 비교"),
+    ("알람 오탐", "439 → 5.3건/일", "F1 0.248 → 0.673", "EWMA 이론 한계식을 실측 표준편차로 교체"),
 ]
+
 
 
 def render_portfolio(posts):
