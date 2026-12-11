@@ -1116,7 +1116,7 @@ def render_portfolio(posts):
             ("150~245ms", "Failover RTO p50 (23회 실측)"),
             ("761ms", "무중단 컷오버 p50 (5회, 유실 0행)"),
             ("266", "자동화 테스트 (db-doctor)"),
-            (f"{len(posts)}편", "재현·측정 연구노트"),
+            (f"{len(posts)}편", "연구노트 · 설계 노트"),
         ]
     )
 
@@ -1228,7 +1228,7 @@ def render_portfolio(posts):
     <p class="pf-hero-links">
       <a class="btn" href="/portfolio/summary/">1장 요약 (서류 제출용)</a>
       <a class="btn btn-ghost" href="/roadmap/">노선도로 보기</a>
-      <a class="pf-link" href="#notes">연구노트 {len(posts)}편 보기 →</a>
+      <a class="pf-link" href="#notes">글 {len(posts)}편 보기 →</a>
     </p>
   </div>
 </section>
@@ -1264,7 +1264,7 @@ def render_portfolio(posts):
 </section>
 
 <section class="wrap pf-section" id="notes">
-  <h2>연구노트 · {len(ordered)}편</h2>
+  <h2>연구노트 · 설계 노트 · {len(ordered)}편</h2>
   <p class="pf-sub">가설 → 실험 → 실측 → 체크리스트 순서로 쓴 기록입니다. 연구노트(숫자)는 실측값이 없는 글을 올리지 않았고,
   설계 노트(설계 NN)는 실측 대신 구조·제약·체크리스트를 정리한 글입니다.
   번호는 글에 적힌 연구노트 번호이고, P 는 프로젝트 글입니다.</p>
