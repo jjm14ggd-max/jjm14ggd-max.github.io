@@ -1462,7 +1462,7 @@ html[data-theme="dark"] .theme-toggle .i-moon {
 }
 
 /* 아주 좁은 화면: 메뉴가 7개가 되어 태그·RSS 는 숨긴다(둘 다 다른 곳에서 접근 가능) */
-@media (max-width: 560px) {
+@media (max-width: 660px) {
   .nav {
     gap: 0;
   }
@@ -1477,6 +1477,12 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   .btn-ghost {
     margin-left: 0;
     margin-top: 10px;
+  }
+}
+@media (max-width: 430px) {
+  /* 메뉴가 5개라 아주 좁은 화면에서는 로고 글자를 접고 심볼만 남긴다 */
+  .brand-text {
+    display: none;
   }
 }
 
@@ -1635,6 +1641,18 @@ html[data-theme="dark"] {
   stroke-width: 6px;
   stroke-linejoin: round;
 }
+.rm-repo text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.rm-repo:hover text {
+  fill: var(--c, var(--accent));
+}
 .rm-station:hover .rm-dot,
 .rm-station:focus-visible .rm-dot {
   transform: scale(1.35);
@@ -1683,6 +1701,11 @@ html[data-theme="dark"] {
 .rm-map[data-focus="l2"] .rm-station:not([data-line="l2"]),
 .rm-map[data-focus="l3"] .rm-station:not([data-line="l3"]) {
   opacity: 0.2;
+}
+.rm-map[data-focus="l1"] .rm-repo:not([data-line="l1"]),
+.rm-map[data-focus="l2"] .rm-repo:not([data-line="l2"]),
+.rm-map[data-focus="l3"] .rm-repo:not([data-line="l3"]) {
+  opacity: 0.18;
 }
 .rm-map[data-focus="l1"] .rm-lineta:not([data-line="l1"]),
 .rm-map[data-focus="l2"] .rm-lineta:not([data-line="l2"]),
@@ -1788,7 +1811,7 @@ html[data-theme="dark"] {
   display: grid;
   grid-template-columns: 14px minmax(0, 1fr);
   gap: 10px;
-  padding: 11px 0;
+  padding: 9px 0;
   border-top: 1px solid var(--line-soft);
 }
 .rm-row-dot {
@@ -1963,7 +1986,8 @@ html[data-theme="dark"] {
   font-weight: 700;
   font-family: var(--mono);
   font-size: 12px;
-  word-break: break-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 .sm-pj span {
   display: block;

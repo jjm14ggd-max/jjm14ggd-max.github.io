@@ -288,6 +288,13 @@ def render_map(posts, url_path) -> str:
                 f'<text class="rm-name" x="{x + dx}" y="{y + dy}" text-anchor="{anchor}">{esc(st["name"])}</text>'
             )
             parts.append(close_tag)
+            if st.get("repo"):
+                ry = dy - 13 if dy < 0 else dy + 15
+                parts.append(
+                    f'<a class="rm-repo" href="{attr(st["repo"])}" rel="noopener" '
+                    f'aria-label="{attr(st["name"])} GitHub 저장소 열기">'
+                    f'<text x="{x + dx}" y="{y + ry}" text-anchor="{anchor}">GitHub ↗</text></a>'
+                )
 
     # 환승역
     hx, hy = HUB
