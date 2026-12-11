@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 330" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">처리량 대비 동기화 지연</title>
+<desc id="d">20초 × 2회, 게시자 실제 TPS와 하트비트 지연 p50/p95.</desc>
+<rect width="700" height="330" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="306" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">처리량을 5배로 올려도 p50은 5ms 근처, p95만 벌어진다</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">가로: 게시자 실측 TPS · 세로: 커밋 → 적용 지연(ms) · 점 2개 = 2회 측정</text>
+<line x1="86" y1="268.0" x2="654" y2="268.0" stroke="#eef2f8"/><text x="78.0" y="271.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="86" y1="224.0" x2="654" y2="224.0" stroke="#eef2f8"/><text x="78.0" y="227.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">175</text>
+<line x1="86" y1="180.0" x2="654" y2="180.0" stroke="#eef2f8"/><text x="78.0" y="183.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">350</text>
+<line x1="86" y1="136.0" x2="654" y2="136.0" stroke="#eef2f8"/><text x="78.0" y="139.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">525</text>
+<line x1="86" y1="92.0" x2="654" y2="92.0" stroke="#eef2f8"/><text x="78.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">700</text>
+<text x="78.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">지연(ms)</text>
+<line x1="86" y1="92" x2="86" y2="268" stroke="#dde4ef"/><line x1="86" y1="268" x2="654" y2="268" stroke="#dde4ef"/><line x1="180.9" y1="92" x2="180.9" y2="268" stroke="#eef2f8"/><text x="180.9" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">192</text>
+<text x="180.9" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 200</text>
+<line x1="328.4" y1="92" x2="328.4" y2="268" stroke="#eef2f8"/><text x="328.4" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">491</text>
+<text x="328.4" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 500</text>
+<line x1="606.8" y1="92" x2="606.8" y2="268" stroke="#eef2f8"/><text x="606.8" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">1054</text>
+<text x="606.8" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">요청 1,200</text>
+<line x1="531.0" y1="92" x2="531.0" y2="268" stroke="#eef2f8"/><text x="531.0" y="284.0" font-size="10" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">901</text>
+<text x="531.0" y="298.0" font-size="9.5" fill="#4a5768" text-anchor="middle" font-weight="400" opacity="1.0">무제한</text>
+<path d="M180.9,266.8 L328.4,266.7 L606.8,266.6 L531.0,266.0" fill="none" stroke="#0d8b7c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M180.9,265.5 L328.4,265.7 L606.8,265.4 L531.0,168.3" fill="none" stroke="#b45309" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="184.8" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="177.0" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="333.0" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="323.9" cy="266.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="593.1" cy="266.6" r="3.4" fill="#0d8b7c"/>
+<circle cx="620.5" cy="266.7" r="3.4" fill="#0d8b7c"/>
+<circle cx="573.7" cy="266.3" r="3.4" fill="#0d8b7c"/>
+<circle cx="488.3" cy="265.8" r="3.4" fill="#0d8b7c"/>
+<circle cx="184.8" cy="265.8" r="3.4" fill="#b45309"/>
+<circle cx="177.0" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="333.0" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="323.9" cy="265.7" r="3.4" fill="#b45309"/>
+<circle cx="593.1" cy="265.2" r="3.4" fill="#b45309"/>
+<circle cx="620.5" cy="265.6" r="3.4" fill="#b45309"/>
+<circle cx="573.7" cy="99.0" r="3.4" fill="#b45309"/>
+<circle cx="488.3" cy="237.5" r="3.4" fill="#b45309"/>
+<text x="96.0" y="106.0" font-size="10" fill="#0d8b7c" text-anchor="start" font-weight="400" opacity="1.0">p50</text>
+<text x="130.0" y="106.0" font-size="10" fill="#b45309" text-anchor="start" font-weight="400" opacity="1.0">p95</text>
+<text x="28.0" y="300.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">무제한(16워커)에서 p95가 121~672ms로 튄다 — 적용 워커 1개가 1,000건/s 근처에서 포화된다.</text>
+</svg>

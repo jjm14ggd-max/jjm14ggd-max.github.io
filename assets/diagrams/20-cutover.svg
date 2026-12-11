@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 300" role="img" aria-labelledby="t d" font-family="Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',Roboto,sans-serif">
+<title id="t">무중단 컷오버 단계 분해</title>
+<desc id="d">5회 컷오버의 단계별 소요. 총 759~868ms 중 drain이 79%.</desc>
+<rect width="700" height="300" fill="#f7f9fc"/>
+<rect x="12" y="12" width="676" height="276" rx="9" fill="#ffffff" stroke="#dde4ef" stroke-width="1.1"/>
+<text x="28.0" y="38.0" font-size="12.5" fill="#16202b" text-anchor="start" font-weight="600" opacity="1.0">컷오버 761ms의 내역 — 5회 중 4회가 760ms 근처</text>
+<text x="28.0" y="56.0" font-size="9.5" fill="#7b8898" text-anchor="start" font-weight="400" opacity="1.0">동결 50ms · drain 603ms · 시퀀스 32ms · 승격 39ms · 첫 쓰기 24ms</text>
+<line x1="70" y1="236.0" x2="660" y2="236.0" stroke="#eef2f8"/><text x="62.0" y="239.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">0</text>
+<line x1="70" y1="200.0" x2="660" y2="200.0" stroke="#eef2f8"/><text x="62.0" y="203.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">238</text>
+<line x1="70" y1="164.0" x2="660" y2="164.0" stroke="#eef2f8"/><text x="62.0" y="167.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">475</text>
+<line x1="70" y1="128.0" x2="660" y2="128.0" stroke="#eef2f8"/><text x="62.0" y="131.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">712</text>
+<line x1="70" y1="92.0" x2="660" y2="92.0" stroke="#eef2f8"/><text x="62.0" y="95.5" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">950</text>
+<text x="62.0" y="82.0" font-size="10" fill="#7b8898" text-anchor="end" font-weight="400" opacity="1.0">ms</text>
+<line x1="70" y1="92" x2="70" y2="236" stroke="#dde4ef"/><line x1="70" y1="236" x2="660" y2="236" stroke="#dde4ef"/><rect x="106.0" y="230.1" width="46" height="5.9" fill="#9aa6b5"/><rect x="106.0" y="138.7" width="46" height="91.4" fill="#0d8b7c"/><rect x="106.0" y="133.7" width="46" height="5.0" fill="#7cc3b7"/><rect x="106.0" y="127.8" width="46" height="5.9" fill="#3f5a75"/><rect x="106.0" y="124.0" width="46" height="3.8" fill="#b45309"/><text x="129.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="129.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr1</text>
+<rect x="224.0" y="228.8" width="46" height="7.2" fill="#9aa6b5"/><rect x="224.0" y="124.4" width="46" height="104.4" fill="#0d8b7c"/><rect x="224.0" y="119.4" width="46" height="5.1" fill="#7cc3b7"/><rect x="224.0" y="112.1" width="46" height="7.2" fill="#3f5a75"/><rect x="224.0" y="107.8" width="46" height="4.3" fill="#b45309"/><text x="247.0" y="101.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">846</text>
+<text x="247.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr2</text>
+<rect x="342.0" y="228.0" width="46" height="8.0" fill="#9aa6b5"/><rect x="342.0" y="137.3" width="46" height="90.8" fill="#0d8b7c"/><rect x="342.0" y="132.6" width="46" height="4.7" fill="#7cc3b7"/><rect x="342.0" y="125.3" width="46" height="7.3" fill="#3f5a75"/><rect x="342.0" y="121.8" width="46" height="3.5" fill="#b45309"/><text x="365.0" y="115.8" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">753</text>
+<text x="365.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr3</text>
+<rect x="460.0" y="228.3" width="46" height="7.7" fill="#9aa6b5"/><rect x="460.0" y="136.4" width="46" height="91.8" fill="#0d8b7c"/><rect x="460.0" y="132.6" width="46" height="3.8" fill="#7cc3b7"/><rect x="460.0" y="127.7" width="46" height="4.9" fill="#3f5a75"/><rect x="460.0" y="125.6" width="46" height="2.1" fill="#b45309"/><text x="483.0" y="119.6" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">728</text>
+<text x="483.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr4</text>
+<rect x="578.0" y="228.5" width="46" height="7.5" fill="#9aa6b5"/><rect x="578.0" y="137.7" width="46" height="90.8" fill="#0d8b7c"/><rect x="578.0" y="132.9" width="46" height="4.8" fill="#7cc3b7"/><rect x="578.0" y="127.6" width="46" height="5.2" fill="#3f5a75"/><rect x="578.0" y="124.0" width="46" height="3.6" fill="#b45309"/><text x="601.0" y="118.0" font-size="9.5" fill="#16202b" text-anchor="middle" font-weight="600" opacity="1.0">739</text>
+<text x="601.0" y="252.0" font-size="9.5" fill="#7b8898" text-anchor="middle" font-weight="400" opacity="1.0">rr5</text>
+<rect x="70" y="258" width="9" height="9" rx="2" fill="#9aa6b5"/><text x="84.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">동결</text>
+<rect x="166" y="258" width="9" height="9" rx="2" fill="#0d8b7c"/><text x="180.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">drain</text>
+<rect x="262" y="258" width="9" height="9" rx="2" fill="#7cc3b7"/><text x="276.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">시퀀스</text>
+<rect x="358" y="258" width="9" height="9" rx="2" fill="#3f5a75"/><text x="372.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">승격</text>
+<rect x="454" y="258" width="9" height="9" rx="2" fill="#b45309"/><text x="468.0" y="266.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">첫 쓰기</text>
+<text x="28.0" y="284.0" font-size="9.5" fill="#4a5768" text-anchor="start" font-weight="400" opacity="1.0">유실 0행 · 중복 0건 · 아웃박스 중복 0건 (5/5). 단계를 빼면: 동결 생략 4~5행 유실, 시퀀스 생략 시 첫 쓰기 실패.</text>
+</svg>

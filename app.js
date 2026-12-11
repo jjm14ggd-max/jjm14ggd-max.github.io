@@ -182,4 +182,17 @@
     window.addEventListener("scroll", tick, { passive: true });
     window.addEventListener("resize", tick);
   }
+
+  /* ── 커리어 노선도: 노선 필터 ─────────────────── */
+  var rmMap = document.querySelector(".rm-map");
+  if (rmMap) {
+    document.querySelectorAll(".rm-filter").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        rmMap.setAttribute("data-focus", btn.getAttribute("data-focus"));
+        document.querySelectorAll(".rm-filter").forEach(function (b) {
+          b.classList.toggle("on", b === btn);
+        });
+      });
+    });
+  }
 })();

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1장 요약 — 미니데이터</title>
+<meta name="description" content="채용담당자용 1장 요약 — Oracle·PostgreSQL·MySQL 운영 DBA 미니데이터. 핵심 수치 6개, 프로젝트 6종, 다루는 스택과 일하는 방식.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="1장 요약 — 미니데이터">
+<meta property="og:description" content="채용담당자용 1장 요약 — Oracle·PostgreSQL·MySQL 운영 DBA 미니데이터. 핵심 수치 6개, 프로젝트 6종, 다루는 스택과 일하는 방식.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/portfolio/summary/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=2a823b73">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="sm-sheet">
+  <header class="sm-head">
+    <div>
+      <p class="sm-eyebrow">DBA · DATABASE RELIABILITY ENGINEER</p>
+      <h1>미니데이터 <span>minidata</span></h1>
+      <p class="sm-sub">Oracle·PostgreSQL·MySQL 운영 2년 반 (2024.07~) · 재현과 측정으로 장애를 줄이는 DBA</p>
+    </div>
+    <div class="sm-head-links">
+      <a href="https://jjm14ggd-max.github.io/portfolio/">포트폴리오</a>
+      <a href="https://jjm14ggd-max.github.io/roadmap/">노선도</a>
+      <a href="https://github.com/jjm14ggd-max" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <section class="sm-block">
+    <h2>3줄 요약</h2>
+    <ol class="sm-lines">
+      <li><b>운영에서 출발했습니다.</b> 2024년 7월부터 Oracle 중심 운영 DB 의 성능 저하와 장애를 진단했고,
+      같은 문제가 다시 나지 않도록 절차와 도구로 남기는 일을 했습니다.</li>
+      <li><b>결론 전에 직접 재현합니다.</b> 70만 건 편향 데이터로 실행계획 변동을, PG 16.2 에서 failover RTO 를 23회,
+      dead tuple·XID wraparound 를 실서버에서 쟀습니다. 이 블로그의 모든 숫자는 실험 조건과 원자료가 함께 있습니다.</li>
+      <li><b>AI를 운영에 안전하게 붙입니다.</b> LLM 이 만든 SQL 을 AST·읽기 전용 세션·EXPLAIN 세 겹으로 거르고,
+      읽기 전용 진단 CLI(db-doctor)와 MCP 진단 서버로 장애 첫 5분을 자동화합니다.</li>
+    </ol>
+  </section>
+
+  <section class="sm-block">
+    <h2>핵심 수치 6</h2>
+    <ul class="sm-metrics"><li><b>390×</b><span class="sm-k">쿼리 실행 시간</span><span class="sm-s">50.1ms → 0.129ms (70만 건 편향 데이터)</span></li><li><b>150~245ms</b><span class="sm-k">Failover RTO p50</span><span class="sm-s">PG 16.2 · 5 시나리오 × 23회 실측</span></li><li><b>0.077% / 0건</b><span class="sm-k">Failover 유실</span><span class="sm-s">async / sync — 커밋 ack 기준</span></li><li><b>×170 → ×1.02</b><span class="sm-k">카디널리티 추정 오차</span><span class="sm-s">CREATE STATISTICS 전후, 같은 데이터</span></li><li><b>439 → 5.3</b><span class="sm-k">알람 오탐/일</span><span class="sm-s">고정 임계값 → EWMA, 43,200분 데이터</span></li><li><b>141</b><span class="sm-k">자동화 테스트</span><span class="sm-s">db-doctor · 런타임 의존성 0</span></li></ul>
+  </section>
+
+  <section class="sm-block">
+    <h2>프로젝트 6종 — 코드·원자료 공개</h2>
+    <div class="sm-table-wrap">
+      <table class="sm-table">
+        <thead><tr><th>저장소</th><th>무엇을</th><th>측정값</th><th>글</th></tr></thead>
+        <tbody><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/db-doctor" rel="noopener">db-doctor</a><span>진단 CLI</span></td><td>운영 DB 30초 헬스체크</td><td class="sm-fact">6 검사 · 12 SQL 문장 · 141 테스트</td><td class="sm-post"><a href="/posts/2026-12-11-db-doctor-cli/">실측 글</a></td></tr><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/ha-failover-lab" rel="noopener">ha-failover-lab</a><span>실측 하네스</span></td><td>Failover RTO 를 내 환경에서 다시 잰다</td><td class="sm-fact">23회 5 시나리오 · 150~245ms RTO p50 · 0.077% async 유실</td><td class="sm-post"><a href="/posts/2026-12-11-pg-failover-rto/">실측 글</a></td></tr><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/k8s-db-monitoring-lab" rel="noopener">k8s-db-monitoring-lab</a><span>K8s · 모니터링</span></td><td>쿠버네티스에서 DB 를 운영한다는 것</td><td class="sm-fact">3노드 HA 클러스터 · 10종 알람 + 런북 · 27개 대시보드 패널</td><td class="sm-post"><a href="/posts/2026-12-11-k8s-cnpg-monitoring/">실측 글</a></td></tr><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/ai-sql-guard-rag-lab" rel="noopener">ai-sql-guard-rag-lab</a><span>AI × DB · 실측</span></td><td>LLM SQL을 세 겹으로 거르고, 검색을 같은 질의로 잰다</td><td class="sm-fact">54 라벨 SQL · 226µs 정적 검사 p50 · 14/14 계획 판정</td><td class="sm-post"><a href="/posts/2026-12-11-ai-db-guardrail-rag-measure/">실측 글</a></td></tr><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab" rel="noopener">pg-vacuum-xid-bloat-lab</a><span>실측 랩</span></td><td>bloat 는 VACUUM 으로 안 줄어든다 — 그걸 숫자로</td><td class="sm-fact">2.62× bloat 배수 (기본) · 0건 xmin 고정 시 제거 · −85.3% VACUUM FULL 후</td><td class="sm-post"><a href="/posts/2026-12-11-pg-vacuum-xid-bloat/">실측 글</a></td></tr><tr><td class="sm-pj"><a href="https://github.com/jjm14ggd-max/db-stats-anomaly-lab" rel="noopener">db-stats-anomaly-lab</a><span>통계 × DB</span></td><td>옵티마이저의 170배 추정 오차를 재고, 알람의 오탐을 83배 줄이다</td><td class="sm-fact">×170→×1.02 q-error · 4.2배 플랜이 느려진 폭 · 439→5.3 오탐/일 (EWMA)</td><td class="sm-post"><a href="/posts/2026-12-11-stats-cardinality-gap/">실측 글</a></td></tr></tbody>
+      </table>
+    </div>
+    <p class="sm-caption">모든 저장소에 재현 스크립트·원자료 CSV·테스트가 함께 있습니다.
+    실측 글 30편이 블로그에 있고, 노선도에서 역 단위로 연결됩니다.</p>
+  </section>
+
+  <section class="sm-block">
+    <h2>다루는 것 — 도구 이름보다 무엇을 보고 판단하는지</h2>
+    <div class="sm-stack"><div class="sm-stack-item"><h3>Oracle</h3><p>AWR 대기 이벤트 · 바인드 피킹/SPM · ORA-01555 · SCT/DMS 이관</p></div><div class="sm-stack-item"><h3>PostgreSQL</h3><p>VACUUM/XID/bloat · 스트리밍 복제 failover · pgvector · 확장 통계</p></div><div class="sm-stack-item"><h3>MySQL·InnoDB</h3><p>Gap/Next-Key Lock · 데드락 로그 · Online DDL · 청크 삭제</p></div><div class="sm-stack-item"><h3>AWS·K8s</h3><p>RDS/Aurora 운영 패턴 · Terraform 재현 · CloudNativePG 3노드 HA</p></div><div class="sm-stack-item"><h3>AI×DB</h3><p>LLM SQL 3겹 가드레일 · 하이브리드 검색 · MCP 진단 서버</p></div><div class="sm-stack-item"><h3>통계×운영</h3><p>q-error · 조인 비용 모델 · 임계값/Z/MAD/EWMA/KS 비교</p></div></div>
+  </section>
+
+  <section class="sm-block">
+    <h2>일하는 방식</h2>
+    <ul class="sm-principles"><li><b>재현</b><span>결론 전에 랩에서 같은 장애를 만든다. 70만 건 편향 데이터, 60만 dead tuple, 23회 failover.</span></li><li><b>측정</b><span>전→후 숫자와 측정 창을 함께 적는다. 측정 방법을 말할 수 없는 숫자는 쓰지 않는다.</span></li><li><b>남김</b><span>절차·알람·런북·테스트로 바꿔 남긴다. db-doctor 141 테스트, 알람 10종 + 런북, CI 계약 검증.</span></li></ul>
+  </section>
+
+  <footer class="sm-foot">
+    <p><b>지원 포지션</b> — 서비스 DBA · DBRE · 데이터 플랫폼 (PostgreSQL/Aurora 중심, 2~5년 차)</p>
+    <p>이 요약의 모든 수치는 <a href="https://jjm14ggd-max.github.io/portfolio/">/portfolio/</a> 와
+    <a href="https://jjm14ggd-max.github.io/roadmap/">/roadmap/</a> 에서 원문으로 확인할 수 있습니다.</p>
+    <p class="sm-print-hint">인쇄하거나 PDF 로 저장하려면 <button type="button" class="sm-print-btn" onclick="window.print()">PDF 로 저장 / 인쇄</button></p>
+  </footer>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

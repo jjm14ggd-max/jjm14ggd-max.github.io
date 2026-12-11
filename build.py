@@ -29,6 +29,10 @@ ROOT = Path(__file__).resolve().parent
 POSTS_DIR = ROOT / "posts"
 INBOX = ROOT.parent / "downloads" / "블로그-연구노트"
 
+sys.path.insert(0, str(ROOT))
+import roadmap_page  # noqa: E402  (/roadmap/ 노선도 페이지)
+import summary_page  # noqa: E402  (/portfolio/summary/ 1장 요약)
+
 SITE_TITLE = "미니데이터"
 SITE_TAGLINE = "DB & AI Engineering Notes"
 SITE_DESC = "데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL."
@@ -549,6 +553,8 @@ def import_inbox(posts):
 
 NAV = [
     ("/portfolio/", "포트폴리오"),
+    ("/roadmap/", "노선도"),
+    ("/portfolio/summary/", "1장 요약"),
     ("/", "글"),
     ("/study/", "스터디"),
     ("/tags/", "태그"),
@@ -680,7 +686,9 @@ def render_index(posts):
     <h1>데이터베이스와 AI 시스템을<br>운영하며 남긴 기록</h1>
     <p class="lede">Oracle·PostgreSQL·MySQL 튜닝과 장애 대응, 벡터 검색과 Text-to-SQL까지.
     직접 재현하고 숫자로 확인한 것만 적습니다.</p>
-    <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 {len(PF_PROJECTS)}종</a></p>
+    <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 {len(PF_PROJECTS)}종</a>
+      <a class="btn btn-ghost" href="/roadmap/">커리어 노선도</a>
+      <a class="btn btn-ghost" href="/portfolio/summary/">1장 요약</a></p>
     <div class="hero-meta">
       <span>최근 업데이트 {human_date(latest)}</span>
       <span class="dot"></span>
@@ -1136,7 +1144,8 @@ def render_portfolio(posts):
     </p>
     <ul class="pf-metrics">{metrics}</ul>
     <p class="pf-hero-links">
-      <a class="btn" href="https://github.com/jjm14ggd-max" rel="noopener">GitHub 저장소</a>
+      <a class="btn" href="/portfolio/summary/">1장 요약 (서류 제출용)</a>
+      <a class="btn btn-ghost" href="/roadmap/">노선도로 보기</a>
       <a class="pf-link" href="#notes">연구노트 {len(posts)}편 보기 →</a>
     </p>
   </div>
@@ -1250,6 +1259,8 @@ def render_sitemap(posts):
     urls = [
         (SITE_URL + "/", dt.date.today()),
         (SITE_URL + "/portfolio/", dt.date.today()),
+        (SITE_URL + "/portfolio/summary/", dt.date.today()),
+        (SITE_URL + "/roadmap/", dt.date.today()),
         (SITE_URL + "/study/", dt.date.today()),
         (SITE_URL + "/tags/", dt.date.today()),
     ]
@@ -1318,6 +1329,14 @@ def main():
     (ROOT / "index.html").write_text(render_index(posts), encoding="utf-8")
     (ROOT / "portfolio").mkdir(exist_ok=True)
     (ROOT / "portfolio" / "index.html").write_text(render_portfolio(posts), encoding="utf-8")
+    (ROOT / "portfolio" / "summary").mkdir(parents=True, exist_ok=True)
+    (ROOT / "portfolio" / "summary" / "index.html").write_text(
+        summary_page.render_summary(posts, page, url_path, PF_PROJECTS), encoding="utf-8"
+    )
+    (ROOT / "roadmap").mkdir(exist_ok=True)
+    (ROOT / "roadmap" / "index.html").write_text(
+        roadmap_page.render_roadmap(posts, page, url_path), encoding="utf-8"
+    )
     (ROOT / "study").mkdir(exist_ok=True)
     (ROOT / "study" / "index.html").write_text(render_study(), encoding="utf-8")
     (ROOT / "tags").mkdir(exist_ok=True)
