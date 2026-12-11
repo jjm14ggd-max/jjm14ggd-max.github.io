@@ -839,28 +839,28 @@ RULES = [
 <h2 id="9-배포-전-체크리스트">9. 배포 전 체크리스트</h2>
 <p><strong>A-1. pgvector 도입과 인덱스</strong></p>
 <ul>
-<li>☐ 인덱스와 힙 크기를 합쳐 RAM 예산 안에 들어오는가</li>
-<li>☐ 저장 타입(vector / halfvec / 양자화)을 정했는가 — 3072차원은 <code>halfvec</code> 필수</li>
-<li>☐ 테넌트 필터 방식(부분 인덱스 / 파티션 / Iterative Scan)을 정했는가</li>
-<li>☐ 표본 200건으로 Recall@10을 측정했고, 목표 Recall과 p95를 숫자로 합의했는가</li>
-<li>☐ <code>CREATE INDEX CONCURRENTLY</code> 실패 시 INVALID 인덱스 정리 절차가 있는가</li>
-<li>☐ dead tuple 20% 초과, 대량 적재 후 Recall 재측정 기준이 있는가</li>
+<li>[ ] 인덱스와 힙 크기를 합쳐 RAM 예산 안에 들어오는가</li>
+<li>[ ] 저장 타입(vector / halfvec / 양자화)을 정했는가 — 3072차원은 <code>halfvec</code> 필수</li>
+<li>[ ] 테넌트 필터 방식(부분 인덱스 / 파티션 / Iterative Scan)을 정했는가</li>
+<li>[ ] 표본 200건으로 Recall@10을 측정했고, 목표 Recall과 p95를 숫자로 합의했는가</li>
+<li>[ ] <code>CREATE INDEX CONCURRENTLY</code> 실패 시 INVALID 인덱스 정리 절차가 있는가</li>
+<li>[ ] dead tuple 20% 초과, 대량 적재 후 Recall 재측정 기준이 있는가</li>
 </ul>
 <p><strong>A-2. RAG 동기화</strong></p>
 <ul>
-<li>☐ 문서 삭제 시 청크가 함께 삭제되는가(<code>ON DELETE CASCADE</code> 또는 배치)</li>
-<li>☐ 문서가 짧아질 때 남는 청크를 지우는가</li>
-<li>☐ 내용 해시로 재임베딩을 건너뛰는가</li>
-<li>☐ outbox 이벤트가 미처리로 쌓이지 않았는지 알람이 있는가</li>
-<li>☐ <code>embedding IS NULL</code>과 문서-청크 정합성 점검을 매일 도는가</li>
+<li>[ ] 문서 삭제 시 청크가 함께 삭제되는가(<code>ON DELETE CASCADE</code> 또는 배치)</li>
+<li>[ ] 문서가 짧아질 때 남는 청크를 지우는가</li>
+<li>[ ] 내용 해시로 재임베딩을 건너뛰는가</li>
+<li>[ ] outbox 이벤트가 미처리로 쌓이지 않았는지 알람이 있는가</li>
+<li>[ ] <code>embedding IS NULL</code>과 문서-청크 정합성 점검을 매일 도는가</li>
 </ul>
 <p><strong>A-3. Text-to-SQL 배포</strong></p>
 <ul>
-<li>☐ LLM 계정이 슈퍼유저·테이블 소유자가 아니고, <code>public</code> 스키마 권한을 회수했는가</li>
-<li>☐ <code>statement_timeout</code>·<code>lock_timeout</code>이 걸려 있고 DDL/DML이 실제로 실패하는지 확인했는가</li>
-<li>☐ 파서 단계에서 단일 SELECT만 통과하고, <code>EXPLAIN</code> 비용·<code>LIMIT</code> 상한이 있는가</li>
-<li>☐ RLS 테넌트 정책이 기본 차단으로 동작하는가</li>
-<li>☐ <code>security_invoker</code> 뷰 또는 <code>security_barrier</code>를 검토했는가</li>
+<li>[ ] LLM 계정이 슈퍼유저·테이블 소유자가 아니고, <code>public</code> 스키마 권한을 회수했는가</li>
+<li>[ ] <code>statement_timeout</code>·<code>lock_timeout</code>이 걸려 있고 DDL/DML이 실제로 실패하는지 확인했는가</li>
+<li>[ ] 파서 단계에서 단일 SELECT만 통과하고, <code>EXPLAIN</code> 비용·<code>LIMIT</code> 상한이 있는가</li>
+<li>[ ] RLS 테넌트 정책이 기본 차단으로 동작하는가</li>
+<li>[ ] <code>security_invoker</code> 뷰 또는 <code>security_barrier</code>를 검토했는가</li>
 </ul>
 <hr />
 <h2 id="10-정리--벡터는-결국-데이터다">10. 정리 — 벡터는 결국 데이터다</h2>

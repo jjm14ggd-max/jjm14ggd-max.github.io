@@ -633,28 +633,28 @@ SELECT * FROM hypopg_reset();   -- 검증 후 반드시 정리
 
 **A-1. pgvector 도입과 인덱스**
 
-- ☐ 인덱스와 힙 크기를 합쳐 RAM 예산 안에 들어오는가
-- ☐ 저장 타입(vector / halfvec / 양자화)을 정했는가 — 3072차원은 `halfvec` 필수
-- ☐ 테넌트 필터 방식(부분 인덱스 / 파티션 / Iterative Scan)을 정했는가
-- ☐ 표본 200건으로 Recall@10을 측정했고, 목표 Recall과 p95를 숫자로 합의했는가
-- ☐ `CREATE INDEX CONCURRENTLY` 실패 시 INVALID 인덱스 정리 절차가 있는가
-- ☐ dead tuple 20% 초과, 대량 적재 후 Recall 재측정 기준이 있는가
+- [ ] 인덱스와 힙 크기를 합쳐 RAM 예산 안에 들어오는가
+- [ ] 저장 타입(vector / halfvec / 양자화)을 정했는가 — 3072차원은 `halfvec` 필수
+- [ ] 테넌트 필터 방식(부분 인덱스 / 파티션 / Iterative Scan)을 정했는가
+- [ ] 표본 200건으로 Recall@10을 측정했고, 목표 Recall과 p95를 숫자로 합의했는가
+- [ ] `CREATE INDEX CONCURRENTLY` 실패 시 INVALID 인덱스 정리 절차가 있는가
+- [ ] dead tuple 20% 초과, 대량 적재 후 Recall 재측정 기준이 있는가
 
 **A-2. RAG 동기화**
 
-- ☐ 문서 삭제 시 청크가 함께 삭제되는가(`ON DELETE CASCADE` 또는 배치)
-- ☐ 문서가 짧아질 때 남는 청크를 지우는가
-- ☐ 내용 해시로 재임베딩을 건너뛰는가
-- ☐ outbox 이벤트가 미처리로 쌓이지 않았는지 알람이 있는가
-- ☐ `embedding IS NULL`과 문서-청크 정합성 점검을 매일 도는가
+- [ ] 문서 삭제 시 청크가 함께 삭제되는가(`ON DELETE CASCADE` 또는 배치)
+- [ ] 문서가 짧아질 때 남는 청크를 지우는가
+- [ ] 내용 해시로 재임베딩을 건너뛰는가
+- [ ] outbox 이벤트가 미처리로 쌓이지 않았는지 알람이 있는가
+- [ ] `embedding IS NULL`과 문서-청크 정합성 점검을 매일 도는가
 
 **A-3. Text-to-SQL 배포**
 
-- ☐ LLM 계정이 슈퍼유저·테이블 소유자가 아니고, `public` 스키마 권한을 회수했는가
-- ☐ `statement_timeout`·`lock_timeout`이 걸려 있고 DDL/DML이 실제로 실패하는지 확인했는가
-- ☐ 파서 단계에서 단일 SELECT만 통과하고, `EXPLAIN` 비용·`LIMIT` 상한이 있는가
-- ☐ RLS 테넌트 정책이 기본 차단으로 동작하는가
-- ☐ `security_invoker` 뷰 또는 `security_barrier`를 검토했는가
+- [ ] LLM 계정이 슈퍼유저·테이블 소유자가 아니고, `public` 스키마 권한을 회수했는가
+- [ ] `statement_timeout`·`lock_timeout`이 걸려 있고 DDL/DML이 실제로 실패하는지 확인했는가
+- [ ] 파서 단계에서 단일 SELECT만 통과하고, `EXPLAIN` 비용·`LIMIT` 상한이 있는가
+- [ ] RLS 테넌트 정책이 기본 차단으로 동작하는가
+- [ ] `security_invoker` 뷰 또는 `security_barrier`를 검토했는가
 
 ---
 

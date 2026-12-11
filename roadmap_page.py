@@ -289,7 +289,7 @@ def render_map(posts, url_path) -> str:
             )
             parts.append(close_tag)
             if st.get("repo"):
-                ry = dy - 13 if dy < 0 else dy + 15
+                ry = dy - 21 if dy < 0 else dy + 22
                 parts.append(
                     f'<a class="rm-repo" href="{attr(st["repo"])}" rel="noopener" '
                     f'aria-label="{attr(st["name"])} GitHub 저장소 열기">'

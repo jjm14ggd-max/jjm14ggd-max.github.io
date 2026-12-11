@@ -497,11 +497,11 @@
 <p>즉 임계를 넘기면 누가 시키지 않아도 서버가 freeze vacuum을 띄운다. 무서운 부분은 그 다음이다. 이 aggressive vacuum은 <strong>취소할 수 없고</strong>, 4번 실험처럼 xmin이 고정돼 있으면 아무것도 못 지운 채 같은 일을 반복한다. 디스크와 CPU를 쓰면서 시계는 그대로인 상태 — 그게 wraparound 직전 운영에서 벌어지는 일이다.</p>
 <h2 id="7-운영-체크리스트-이-랩에서-확인한-것만">7. 운영 체크리스트 (이 랩에서 확인한 것만)</h2>
 <ul>
-<li>☐ <strong><code>n_dead_tup</code>이 아니라 <code>age(relfrozenxid)</code>를 알람에 건다.</strong> wraparound는 dead tuple 수와 무관하게 온다.</li>
-<li>☐ <strong>큰 테이블은 테이블 단위로</strong> <code>autovacuum_vacuum_scale_factor</code>를 낮춘다. 전역 값을 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.</li>
-<li>☐ <strong><code>idle in transaction</code>을 만드는 코드 경로를 찾는다.</strong> 차단 여부는 <code>pg_stat_activity.backend_xmin</code>으로 확인하고, <code>idle_in_transaction_session_timeout</code>을 건다.</li>
-<li>☐ <strong>bloat는 VACUUM으로 안 줄어든다.</strong> 줄여야 할 때는 <code>VACUUM FULL</code>(ACCESS EXCLUSIVE) 또는 <code>pg_repack</code> 중에서 고르고, <strong>잠금 시간을 먼저 측정</strong>한다.</li>
-<li>☐ <strong>DDL은 vacuum이 끝난 직후에 던진다.</strong> vacuum 뒤에 줄을 선 ACCESS EXCLUSIVE는 그 뒤의 DML까지 세운다.</li>
+<li>[ ] <strong><code>n_dead_tup</code>이 아니라 <code>age(relfrozenxid)</code>를 알람에 건다.</strong> wraparound는 dead tuple 수와 무관하게 온다.</li>
+<li>[ ] <strong>큰 테이블은 테이블 단위로</strong> <code>autovacuum_vacuum_scale_factor</code>를 낮춘다. 전역 값을 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.</li>
+<li>[ ] <strong><code>idle in transaction</code>을 만드는 코드 경로를 찾는다.</strong> 차단 여부는 <code>pg_stat_activity.backend_xmin</code>으로 확인하고, <code>idle_in_transaction_session_timeout</code>을 건다.</li>
+<li>[ ] <strong>bloat는 VACUUM으로 안 줄어든다.</strong> 줄여야 할 때는 <code>VACUUM FULL</code>(ACCESS EXCLUSIVE) 또는 <code>pg_repack</code> 중에서 고르고, <strong>잠금 시간을 먼저 측정</strong>한다.</li>
+<li>[ ] <strong>DDL은 vacuum이 끝난 직후에 던진다.</strong> vacuum 뒤에 줄을 선 ACCESS EXCLUSIVE는 그 뒤의 DML까지 세운다.</li>
 </ul>
 <h2 id="8-원자료와-재현">8. 원자료와 재현</h2>
 <ul>

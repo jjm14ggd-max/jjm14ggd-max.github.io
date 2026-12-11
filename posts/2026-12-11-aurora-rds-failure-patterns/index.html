@@ -593,38 +593,38 @@ aws cloudwatch put-metric-alarm \
 <h2 id="10-첫-90일-체크리스트">10. 첫 90일 체크리스트</h2>
 <h3 id="101-구성">10.1 구성</h3>
 <ul>
-<li>☐ 인스턴스별 static/dynamic 파라미터 목록을 뽑아 두었다</li>
-<li>☐ <code>pending-reboot</code> 상태를 감시하는 알람이 있다</li>
-<li>☐ <code>{DBInstanceClassMemory...}</code> 수식 파라미터를 고정값으로 덮지 않았다</li>
-<li>☐ 클러스터 / 인스턴스 파라미터 그룹의 역할을 구분해 문서화했다</li>
-<li>☐ 스토리지 타입(gp2/gp3)과 <code>MaxAllocatedStorage</code>를 확인했다</li>
-<li>☐ Aurora라면 I/O 모델(Standard / I/O-Optimized)의 비용 구조를 이해했다</li>
+<li>[ ] 인스턴스별 static/dynamic 파라미터 목록을 뽑아 두었다</li>
+<li>[ ] <code>pending-reboot</code> 상태를 감시하는 알람이 있다</li>
+<li>[ ] <code>{DBInstanceClassMemory...}</code> 수식 파라미터를 고정값으로 덮지 않았다</li>
+<li>[ ] 클러스터 / 인스턴스 파라미터 그룹의 역할을 구분해 문서화했다</li>
+<li>[ ] 스토리지 타입(gp2/gp3)과 <code>MaxAllocatedStorage</code>를 확인했다</li>
+<li>[ ] Aurora라면 I/O 모델(Standard / I/O-Optimized)의 비용 구조를 이해했다</li>
 </ul>
 <h3 id="102-가용성">10.2 가용성</h3>
 <ul>
-<li>☐ 애플리케이션은 클러스터·리더 엔드포인트만 쓴다</li>
-<li>☐ DNS TTL, connect/socket timeout, keepalive가 설정돼 있다</li>
-<li>☐ 재연결에 지터와 백오프가 있다</li>
-<li>☐ Failover 우선순위(tier)를 의도대로 배치했다</li>
-<li>☐ <code>max_connections</code> ≥ (풀 크기 × 앱 인스턴스 수) × 1.25</li>
-<li>☐ RDS Proxy를 쓴다면 pinning 비율을 본다</li>
-<li>☐ Global DB라면 <code>AuroraGlobalDBReplicationLag</code> 알람과 연 1회 switchover 훈련이 있다</li>
+<li>[ ] 애플리케이션은 클러스터·리더 엔드포인트만 쓴다</li>
+<li>[ ] DNS TTL, connect/socket timeout, keepalive가 설정돼 있다</li>
+<li>[ ] 재연결에 지터와 백오프가 있다</li>
+<li>[ ] Failover 우선순위(tier)를 의도대로 배치했다</li>
+<li>[ ] <code>max_connections</code> ≥ (풀 크기 × 앱 인스턴스 수) × 1.25</li>
+<li>[ ] RDS Proxy를 쓴다면 pinning 비율을 본다</li>
+<li>[ ] Global DB라면 <code>AuroraGlobalDBReplicationLag</code> 알람과 연 1회 switchover 훈련이 있다</li>
 </ul>
 <h3 id="103-관측">10.3 관측</h3>
 <ul>
-<li>☐ Enhanced Monitoring 1초 / Performance Insights(또는 Database Insights) 켜짐</li>
-<li>☐ error log, slow query log export 켜짐</li>
-<li>☐ <code>pg_stat_statements</code>(또는 <code>performance_schema</code>) 상시 수집</li>
-<li>☐ RDS 이벤트를 수집·보관한다</li>
-<li>☐ 복제 지연 지표를 엔진별 올바른 단위로 본다 (ms vs 초)</li>
+<li>[ ] Enhanced Monitoring 1초 / Performance Insights(또는 Database Insights) 켜짐</li>
+<li>[ ] error log, slow query log export 켜짐</li>
+<li>[ ] <code>pg_stat_statements</code>(또는 <code>performance_schema</code>) 상시 수집</li>
+<li>[ ] RDS 이벤트를 수집·보관한다</li>
+<li>[ ] 복제 지연 지표를 엔진별 올바른 단위로 본다 (ms vs 초)</li>
 </ul>
 <h3 id="104-배포">10.4 배포</h3>
 <ul>
-<li>☐ Blue/Green 전환 창에 쓰기 차단·커넥션 끊김이 있음을 공지한다</li>
-<li>☐ 전환 전 복제 지연 0 확인, 긴 DDL·트랜잭션 정리</li>
-<li>☐ PostgreSQL이면 PK 없는 테이블, unlogged 테이블, DDL/DCL 금지 시간대를 정했다</li>
-<li>☐ 전환 타임아웃(기본 300초)을 워크로드에 맞게 조정했다</li>
-<li>☐ 전환 후 이전 환경을 읽기 전용으로만 다룬다</li>
+<li>[ ] Blue/Green 전환 창에 쓰기 차단·커넥션 끊김이 있음을 공지한다</li>
+<li>[ ] 전환 전 복제 지연 0 확인, 긴 DDL·트랜잭션 정리</li>
+<li>[ ] PostgreSQL이면 PK 없는 테이블, unlogged 테이블, DDL/DCL 금지 시간대를 정했다</li>
+<li>[ ] 전환 타임아웃(기본 300초)을 워크로드에 맞게 조정했다</li>
+<li>[ ] 전환 후 이전 환경을 읽기 전용으로만 다룬다</li>
 </ul>
 <hr />
 <h2 id="11-정리--클라우드-db-장애의-공통-뿌리">11. 정리 — 클라우드 DB 장애의 공통 뿌리</h2>

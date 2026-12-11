@@ -426,38 +426,38 @@ aws cloudwatch put-metric-alarm \
 
 ### 10.1 구성
 
-- ☐ 인스턴스별 static/dynamic 파라미터 목록을 뽑아 두었다
-- ☐ `pending-reboot` 상태를 감시하는 알람이 있다
-- ☐ `{DBInstanceClassMemory...}` 수식 파라미터를 고정값으로 덮지 않았다
-- ☐ 클러스터 / 인스턴스 파라미터 그룹의 역할을 구분해 문서화했다
-- ☐ 스토리지 타입(gp2/gp3)과 `MaxAllocatedStorage`를 확인했다
-- ☐ Aurora라면 I/O 모델(Standard / I/O-Optimized)의 비용 구조를 이해했다
+- [ ] 인스턴스별 static/dynamic 파라미터 목록을 뽑아 두었다
+- [ ] `pending-reboot` 상태를 감시하는 알람이 있다
+- [ ] `{DBInstanceClassMemory...}` 수식 파라미터를 고정값으로 덮지 않았다
+- [ ] 클러스터 / 인스턴스 파라미터 그룹의 역할을 구분해 문서화했다
+- [ ] 스토리지 타입(gp2/gp3)과 `MaxAllocatedStorage`를 확인했다
+- [ ] Aurora라면 I/O 모델(Standard / I/O-Optimized)의 비용 구조를 이해했다
 
 ### 10.2 가용성
 
-- ☐ 애플리케이션은 클러스터·리더 엔드포인트만 쓴다
-- ☐ DNS TTL, connect/socket timeout, keepalive가 설정돼 있다
-- ☐ 재연결에 지터와 백오프가 있다
-- ☐ Failover 우선순위(tier)를 의도대로 배치했다
-- ☐ `max_connections` ≥ (풀 크기 × 앱 인스턴스 수) × 1.25
-- ☐ RDS Proxy를 쓴다면 pinning 비율을 본다
-- ☐ Global DB라면 `AuroraGlobalDBReplicationLag` 알람과 연 1회 switchover 훈련이 있다
+- [ ] 애플리케이션은 클러스터·리더 엔드포인트만 쓴다
+- [ ] DNS TTL, connect/socket timeout, keepalive가 설정돼 있다
+- [ ] 재연결에 지터와 백오프가 있다
+- [ ] Failover 우선순위(tier)를 의도대로 배치했다
+- [ ] `max_connections` ≥ (풀 크기 × 앱 인스턴스 수) × 1.25
+- [ ] RDS Proxy를 쓴다면 pinning 비율을 본다
+- [ ] Global DB라면 `AuroraGlobalDBReplicationLag` 알람과 연 1회 switchover 훈련이 있다
 
 ### 10.3 관측
 
-- ☐ Enhanced Monitoring 1초 / Performance Insights(또는 Database Insights) 켜짐
-- ☐ error log, slow query log export 켜짐
-- ☐ `pg_stat_statements`(또는 `performance_schema`) 상시 수집
-- ☐ RDS 이벤트를 수집·보관한다
-- ☐ 복제 지연 지표를 엔진별 올바른 단위로 본다 (ms vs 초)
+- [ ] Enhanced Monitoring 1초 / Performance Insights(또는 Database Insights) 켜짐
+- [ ] error log, slow query log export 켜짐
+- [ ] `pg_stat_statements`(또는 `performance_schema`) 상시 수집
+- [ ] RDS 이벤트를 수집·보관한다
+- [ ] 복제 지연 지표를 엔진별 올바른 단위로 본다 (ms vs 초)
 
 ### 10.4 배포
 
-- ☐ Blue/Green 전환 창에 쓰기 차단·커넥션 끊김이 있음을 공지한다
-- ☐ 전환 전 복제 지연 0 확인, 긴 DDL·트랜잭션 정리
-- ☐ PostgreSQL이면 PK 없는 테이블, unlogged 테이블, DDL/DCL 금지 시간대를 정했다
-- ☐ 전환 타임아웃(기본 300초)을 워크로드에 맞게 조정했다
-- ☐ 전환 후 이전 환경을 읽기 전용으로만 다룬다
+- [ ] Blue/Green 전환 창에 쓰기 차단·커넥션 끊김이 있음을 공지한다
+- [ ] 전환 전 복제 지연 0 확인, 긴 DDL·트랜잭션 정리
+- [ ] PostgreSQL이면 PK 없는 테이블, unlogged 테이블, DDL/DCL 금지 시간대를 정했다
+- [ ] 전환 타임아웃(기본 300초)을 워크로드에 맞게 조정했다
+- [ ] 전환 후 이전 환경을 읽기 전용으로만 다룬다
 
 ---
 

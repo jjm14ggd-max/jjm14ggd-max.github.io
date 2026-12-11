@@ -418,17 +418,17 @@ insert into lab_deadlock values (1,0),(2,0) on conflict do nothing;
 
 랩과 운영의 차이는 클러스터 크기가 아니라 **경계**다. 이 랩은 재현 가능한 최소 구성이고, 아래 항목이 그 경계다.
 
-- ☐ **TLS** — CNPG 자동 인증서 사용, `pg_hba`는 `hostssl`만, 앱은 `sslmode=verify-full`
-- ☐ **superuser 차단** — `enableSuperuserAccess: false`, 앱 롤은 최소권한 + `CONNECTION LIMIT`, 운영자 접속은 인증서 기반
-- ☐ **PgBouncer** — `Pooler` CRD(transaction pooling)를 앞에 두고 `max_connections`는 실제 동시 실행 수 기준으로 낮춘다. 커넥션 포화의 근본 해법
-- ☐ **Secrets** — Sealed Secrets/External Secrets, S3 키 로테이션, 만료 알람
-- ☐ **백업 리허설** — 월 1회 PITR 복구를 실제로 수행하고 RTO를 기록. **백업 성공률이 아니라 복구 성공이 지표**
-- ☐ **AZ 분산** — `topology.kubernetes.io/zone` anti-affinity + 스토리지 zone 제약 확인
-- ☐ **PDB** — 노드 drain 시 2대 이상 동시 축출을 막는 `PodDisruptionBudget`
-- ☐ **QoS** — requests=limits(Guaranteed), memory limit ≥ `shared_buffers` + 백엔드 예산
-- ☐ **NetworkPolicy** — 앱 네임스페이스 → 5432 인바운드만, 이그레스는 S3·DNS만
-- ☐ **알람 라우팅** — critical은 호출, warning은 업무 채널. `InstanceDown`이 뜨면 같은 클러스터의 lag 알람을 **억제(inhibition)** 해 중복 호출을 막는다
-- ☐ **런북 주소** — `runbook_url`을 실제 사내 런북으로 교체(현재는 자리표시자)
+- [ ] **TLS** — CNPG 자동 인증서 사용, `pg_hba`는 `hostssl`만, 앱은 `sslmode=verify-full`
+- [ ] **superuser 차단** — `enableSuperuserAccess: false`, 앱 롤은 최소권한 + `CONNECTION LIMIT`, 운영자 접속은 인증서 기반
+- [ ] **PgBouncer** — `Pooler` CRD(transaction pooling)를 앞에 두고 `max_connections`는 실제 동시 실행 수 기준으로 낮춘다. 커넥션 포화의 근본 해법
+- [ ] **Secrets** — Sealed Secrets/External Secrets, S3 키 로테이션, 만료 알람
+- [ ] **백업 리허설** — 월 1회 PITR 복구를 실제로 수행하고 RTO를 기록. **백업 성공률이 아니라 복구 성공이 지표**
+- [ ] **AZ 분산** — `topology.kubernetes.io/zone` anti-affinity + 스토리지 zone 제약 확인
+- [ ] **PDB** — 노드 drain 시 2대 이상 동시 축출을 막는 `PodDisruptionBudget`
+- [ ] **QoS** — requests=limits(Guaranteed), memory limit ≥ `shared_buffers` + 백엔드 예산
+- [ ] **NetworkPolicy** — 앱 네임스페이스 → 5432 인바운드만, 이그레스는 S3·DNS만
+- [ ] **알람 라우팅** — critical은 호출, warning은 업무 채널. `InstanceDown`이 뜨면 같은 클러스터의 lag 알람을 **억제(inhibition)** 해 중복 호출을 막는다
+- [ ] **런북 주소** — `runbook_url`을 실제 사내 런북으로 교체(현재는 자리표시자)
 
 마지막 항목이 가장 자주 미뤄지는 부분이다. `runbook_url`이 자리표시자인 알람은, 새벽 3시에 링크를 눌렀을 때 404를 보여 준다.
 
