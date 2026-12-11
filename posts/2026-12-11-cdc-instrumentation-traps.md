@@ -85,12 +85,12 @@ FROM pg_replication_slots WHERE slot_name = 'sub1_slot';
 
 ## 7. 함정 목록 (복붙용)
 
-- [ ] 지연 = 두 사건의 시각 차. 관측 시각이 섞이지 않았는가
-- [ ] 구독자 트리거는 `ENABLE REPLICA TRIGGER`
-- [ ] 페이로드는 비압축 난수. `repeat()` 금지
-- [ ] 슬롯 보관량은 `restart_lsn` 기준. `pg_wal` 크기 아님
-- [ ] 초 단위 처리량은 통계 뷰의 갱신 주기 확인
-- [ ] 타임스탬프는 `clock_timestamp()`
-- [ ] `pg_current_wal_insert_lsn()`은 **다른 세션의 쓰기도 포함**한다(drain 판정이 늦어질 수 있음)
+- ☐ 지연 = 두 사건의 시각 차. 관측 시각이 섞이지 않았는가
+- ☐ 구독자 트리거는 `ENABLE REPLICA TRIGGER`
+- ☐ 페이로드는 비압축 난수. `repeat()` 금지
+- ☐ 슬롯 보관량은 `restart_lsn` 기준. `pg_wal` 크기 아님
+- ☐ 초 단위 처리량은 통계 뷰의 갱신 주기 확인
+- ☐ 타임스탬프는 `clock_timestamp()`
+- ☐ `pg_current_wal_insert_lsn()`은 **다른 세션의 쓰기도 포함**한다(drain 판정이 늦어질 수 있음)
 
 이 랩의 모든 숫자는 이 일곱 개를 통과한 뒤에 나온 값이다. 그리고 이 목록은 앞으로도 계속 늘어날 것이다 — **계측 코드를 의심하는 습관**이 벤치마크의 절반이다.

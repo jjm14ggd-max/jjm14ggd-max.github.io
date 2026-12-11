@@ -311,10 +311,10 @@ python3 scripts/summary.py results/2026-12-11/runs.csv
 
 **미리 재둬야 하는 것**
 
-- [ ] 우리 링크의 왕복 RTT (async RPO ≈ RTT × TPS)
-- [ ] 우리 TPS에서 `pg_ctl promote` 소요(112~546ms 범위가 나왔다)
-- [ ] 앱 재시도 간격과 풀 리셋 방식 → 여기서 RTO가 결정된다
-- [ ] `synchronous_commit` 단계별 커밋 p50 (sync는 12.5배가 됐다)
+- ☐ 우리 링크의 왕복 RTT (async RPO ≈ RTT × TPS)
+- ☐ 우리 TPS에서 `pg_ctl promote` 소요(112~546ms 범위가 나왔다)
+- ☐ 앱 재시도 간격과 풀 리셋 방식 → 여기서 RTO가 결정된다
+- ☐ `synchronous_commit` 단계별 커밋 p50 (sync는 12.5배가 됐다)
 
 **장애 중 확인 순서**
 
@@ -326,9 +326,9 @@ python3 scripts/summary.py results/2026-12-11/runs.csv
 
 **하지 말 것**
 
-- [ ] 옛 primary를 그냥 다시 켜서 쓰기 받기 (timeline이 갈라진 두 primary가 된다 → `pg_rewind` 또는 재구축)
-- [ ] promote 전에 standby를 재시작하기 (받은 WAL을 다시 재생하는 시간이 RTO에 더해진다)
-- [ ] sync를 켜 놓고 링크 RTT를 안 재기 (커밋 지연이 12.5배가 된 사례)
+- ☐ 옛 primary를 그냥 다시 켜서 쓰기 받기 (timeline이 갈라진 두 primary가 된다 → `pg_rewind` 또는 재구축)
+- ☐ promote 전에 standby를 재시작하기 (받은 WAL을 다시 재생하는 시간이 RTO에 더해진다)
+- ☐ sync를 켜 놓고 링크 RTT를 안 재기 (커밋 지연이 12.5배가 된 사례)
 
 ---
 

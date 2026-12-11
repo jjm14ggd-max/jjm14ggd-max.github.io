@@ -159,11 +159,11 @@ DETAIL:  Key (id)=(1) already exists.</code></pre></div>
 </table></div>
 <h2 id="6-컷오버-체크리스트에-넣을-것">6. 컷오버 체크리스트에 넣을 것</h2>
 <ul>
-<li>[ ] 이관 대상 시퀀스 <strong>목록을 뽑았다</strong> (<code>information_schema.sequences</code> + <code>pg_sequences</code>)</li>
-<li>[ ] 각 시퀀스의 <code>last_value</code>, <code>is_called</code>를 <strong>동결 후·승격 전</strong>에 읽었다</li>
-<li>[ ] <code>setval</code>을 새 프라이머리에 적용하고 <strong>삽입 테스트</strong>를 했다</li>
-<li>[ ] 애플리케이션의 <code>INSERT</code>가 실제로 성공하는지 <strong>동결 해제 후 1건</strong> 확인했다</li>
-<li>[ ] 시퀀스가 아닌 다른 상태(예: <code>nextval</code> 캐시, 애플리케이션 카운터)도 확인했다</li>
+<li>☐ 이관 대상 시퀀스 <strong>목록을 뽑았다</strong> (<code>information_schema.sequences</code> + <code>pg_sequences</code>)</li>
+<li>☐ 각 시퀀스의 <code>last_value</code>, <code>is_called</code>를 <strong>동결 후·승격 전</strong>에 읽었다</li>
+<li>☐ <code>setval</code>을 새 프라이머리에 적용하고 <strong>삽입 테스트</strong>를 했다</li>
+<li>☐ 애플리케이션의 <code>INSERT</code>가 실제로 성공하는지 <strong>동결 해제 후 1건</strong> 확인했다</li>
+<li>☐ 시퀀스가 아닌 다른 상태(예: <code>nextval</code> 캐시, 애플리케이션 카운터)도 확인했다</li>
 </ul>
 <h2 id="7-이-실험이-보여주는-더-큰-교훈">7. 이 실험이 보여주는 더 큰 교훈</h2>
 <p>컷오버 검증은 <strong>"데이터가 맞나"</strong> 로 끝내면 안 된다. 이 랩에서 <code>lost_keys=0</code>, <code>count_matches=true</code>, <code>duplicate_keys=0</code>이었는데 서비스는 죽어 있었다. 검증은 세 층이어야 한다.</p>

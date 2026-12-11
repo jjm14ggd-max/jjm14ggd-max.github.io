@@ -850,44 +850,44 @@ db-doctor --dsn <span class="t-st">"$DSN"</span> --checks bloat,locks --format m
 <h2 id="11-체크리스트">11. 체크리스트</h2>
 <p><strong>A. 대량 삭제 전</strong></p>
 <ul>
-<li>[ ] 기간 삭제라면 파티션 DROP으로 바꿀 수 있는가</li>
-<li>[ ] 삭제 조건 컬럼에 인덱스가 있는가</li>
-<li>[ ] 대상 행 수와 예상 소요를 숫자로 적었는가</li>
-<li>[ ] 복제 지연·HLL·락 대기 중단 기준을 합의했는가</li>
-<li>[ ] 워터마크(재개 지점)를 저장하는가</li>
-<li>[ ] 오래 열린 트랜잭션·복제 슬롯·준비된 트랜잭션이 없는가</li>
-<li>[ ] 롤백 계획이 있는가 (대량 DELETE는 롤백이 더 비쌀 수 있다)</li>
+<li>☐ 기간 삭제라면 파티션 DROP으로 바꿀 수 있는가</li>
+<li>☐ 삭제 조건 컬럼에 인덱스가 있는가</li>
+<li>☐ 대상 행 수와 예상 소요를 숫자로 적었는가</li>
+<li>☐ 복제 지연·HLL·락 대기 중단 기준을 합의했는가</li>
+<li>☐ 워터마크(재개 지점)를 저장하는가</li>
+<li>☐ 오래 열린 트랜잭션·복제 슬롯·준비된 트랜잭션이 없는가</li>
+<li>☐ 롤백 계획이 있는가 (대량 DELETE는 롤백이 더 비쌀 수 있다)</li>
 </ul>
 <p><strong>B. 실행 중</strong></p>
 <ul>
-<li>[ ] 청크당 별도 커밋인가</li>
-<li>[ ] 매 청크마다 지표를 샘플링하는가</li>
-<li>[ ] 지연 시 자동으로 sleep·청크 축소하는가</li>
-<li>[ ] 진행률과 남은 양을 볼 수 있는가</li>
+<li>☐ 청크당 별도 커밋인가</li>
+<li>☐ 매 청크마다 지표를 샘플링하는가</li>
+<li>☐ 지연 시 자동으로 sleep·청크 축소하는가</li>
+<li>☐ 진행률과 남은 양을 볼 수 있는가</li>
 </ul>
 <p><strong>C. 완료 후</strong></p>
 <ul>
-<li>[ ] 잔여 행을 확인했는가</li>
-<li>[ ] 통계를 갱신했는가(<code>ANALYZE</code>)</li>
-<li>[ ] bloat·데드 튜플을 측정했는가</li>
-<li>[ ] 공간 회수(재구축)가 필요한지 판단했는가</li>
-<li>[ ] 워터마크 정리와 작업 로그를 남겼는가</li>
+<li>☐ 잔여 행을 확인했는가</li>
+<li>☐ 통계를 갱신했는가(<code>ANALYZE</code>)</li>
+<li>☐ bloat·데드 튜플을 측정했는가</li>
+<li>☐ 공간 회수(재구축)가 필요한지 판단했는가</li>
+<li>☐ 워터마크 정리와 작업 로그를 남겼는가</li>
 </ul>
 <p><strong>D. DDL 전</strong></p>
 <ul>
-<li>[ ] <code>ALGORITHM</code>·<code>LOCK</code>을 명시했는가 (MySQL)</li>
-<li>[ ] <code>lock_wait_timeout</code>·<code>lock_timeout</code>을 짧게 잡았는가</li>
-<li>[ ] 재작성(COPY)인지 확인하고 소요·공간을 계산했는가</li>
-<li>[ ] 긴 트랜잭션이 없는 시간대인가</li>
-<li>[ ] 되돌리기 절차가 있는가</li>
-<li>[ ] 큰 테이블이면 <code>gh-ost</code>/<code>pt-osc</code> 또는 expand-contract를 검토했는가</li>
+<li>☐ <code>ALGORITHM</code>·<code>LOCK</code>을 명시했는가 (MySQL)</li>
+<li>☐ <code>lock_wait_timeout</code>·<code>lock_timeout</code>을 짧게 잡았는가</li>
+<li>☐ 재작성(COPY)인지 확인하고 소요·공간을 계산했는가</li>
+<li>☐ 긴 트랜잭션이 없는 시간대인가</li>
+<li>☐ 되돌리기 절차가 있는가</li>
+<li>☐ 큰 테이블이면 <code>gh-ost</code>/<code>pt-osc</code> 또는 expand-contract를 검토했는가</li>
 </ul>
 <p><strong>E. DDL 후</strong></p>
 <ul>
-<li>[ ] INVALID 인덱스가 남지 않았는가 (<code>indisvalid</code>, MySQL은 인덱스 상태)</li>
-<li>[ ] 통계 갱신했는가</li>
-<li>[ ] 애플리케이션 쿼리 계획이 바뀌지 않았는가</li>
-<li>[ ] 복제 지연이 회복됐는가</li>
+<li>☐ INVALID 인덱스가 남지 않았는가 (<code>indisvalid</code>, MySQL은 인덱스 상태)</li>
+<li>☐ 통계 갱신했는가</li>
+<li>☐ 애플리케이션 쿼리 계획이 바뀌지 않았는가</li>
+<li>☐ 복제 지연이 회복됐는가</li>
 </ul>
 <hr />
 <h2 id="12-정리--지우는-일과-바꾸는-일은-같은-문제다">12. 정리 — 지우는 일과 바꾸는 일은 같은 문제다</h2>

@@ -183,11 +183,11 @@ order by xid_age desc limit 10;
 
 ## 7. 운영 체크리스트 (이 랩에서 확인한 것만)
 
-- [ ] **`n_dead_tup`이 아니라 `age(relfrozenxid)`를 알람에 건다.** wraparound는 dead tuple 수와 무관하게 온다.
-- [ ] **큰 테이블은 테이블 단위로** `autovacuum_vacuum_scale_factor`를 낮춘다. 전역 값을 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.
-- [ ] **`idle in transaction`을 만드는 코드 경로를 찾는다.** 차단 여부는 `pg_stat_activity.backend_xmin`으로 확인하고, `idle_in_transaction_session_timeout`을 건다.
-- [ ] **bloat는 VACUUM으로 안 줄어든다.** 줄여야 할 때는 `VACUUM FULL`(ACCESS EXCLUSIVE) 또는 `pg_repack` 중에서 고르고, **잠금 시간을 먼저 측정**한다.
-- [ ] **DDL은 vacuum이 끝난 직후에 던진다.** vacuum 뒤에 줄을 선 ACCESS EXCLUSIVE는 그 뒤의 DML까지 세운다.
+- ☐ **`n_dead_tup`이 아니라 `age(relfrozenxid)`를 알람에 건다.** wraparound는 dead tuple 수와 무관하게 온다.
+- ☐ **큰 테이블은 테이블 단위로** `autovacuum_vacuum_scale_factor`를 낮춘다. 전역 값을 낮추면 작은 테이블에서 vacuum이 너무 자주 돈다.
+- ☐ **`idle in transaction`을 만드는 코드 경로를 찾는다.** 차단 여부는 `pg_stat_activity.backend_xmin`으로 확인하고, `idle_in_transaction_session_timeout`을 건다.
+- ☐ **bloat는 VACUUM으로 안 줄어든다.** 줄여야 할 때는 `VACUUM FULL`(ACCESS EXCLUSIVE) 또는 `pg_repack` 중에서 고르고, **잠금 시간을 먼저 측정**한다.
+- ☐ **DDL은 vacuum이 끝난 직후에 던진다.** vacuum 뒤에 줄을 선 ACCESS EXCLUSIVE는 그 뒤의 DML까지 세운다.
 
 ## 8. 원자료와 재현
 

@@ -86,11 +86,11 @@ SELECT setval('shop.orders_id_seq', <last_value>, <is_called>);
 
 ## 6. 컷오버 체크리스트에 넣을 것
 
-- [ ] 이관 대상 시퀀스 **목록을 뽑았다** (`information_schema.sequences` + `pg_sequences`)
-- [ ] 각 시퀀스의 `last_value`, `is_called`를 **동결 후·승격 전**에 읽었다
-- [ ] `setval`을 새 프라이머리에 적용하고 **삽입 테스트**를 했다
-- [ ] 애플리케이션의 `INSERT`가 실제로 성공하는지 **동결 해제 후 1건** 확인했다
-- [ ] 시퀀스가 아닌 다른 상태(예: `nextval` 캐시, 애플리케이션 카운터)도 확인했다
+- ☐ 이관 대상 시퀀스 **목록을 뽑았다** (`information_schema.sequences` + `pg_sequences`)
+- ☐ 각 시퀀스의 `last_value`, `is_called`를 **동결 후·승격 전**에 읽었다
+- ☐ `setval`을 새 프라이머리에 적용하고 **삽입 테스트**를 했다
+- ☐ 애플리케이션의 `INSERT`가 실제로 성공하는지 **동결 해제 후 1건** 확인했다
+- ☐ 시퀀스가 아닌 다른 상태(예: `nextval` 캐시, 애플리케이션 카운터)도 확인했다
 
 ## 7. 이 실험이 보여주는 더 큰 교훈
 
