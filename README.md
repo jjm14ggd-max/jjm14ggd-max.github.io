@@ -9,13 +9,13 @@ Jekyll 없이 **순수 HTML/CSS + 파이썬 생성 스크립트**로 만들어 G
 ## 글 발행 (한 줄)
 
 ```bash
-cd /workspace/blog-repo   # 이 저장소
+cd <이 저장소>
 python3 build.py && git push
 ```
 
 `build.py`가 하는 일:
 
-1. `../downloads/블로그-연구노트/` 에 새 원고가 있으면 `posts/` 로 가져옵니다.
+1. `블로그-연구노트/` 인박스에 새 원고가 있으면 `posts/` 로 가져옵니다.
    - 파일명이 `YYYY-MM-DD_*.md` 인 것만 (안내문·메모 제외)
    - `-게시본.md` 를 우선 사용하고, 같은 이름의 `-연구노트.md` 는 건너뜁니다
    - 같은 날짜 폴더 `YYYY-MM-DD_카드/*.png` 가 있으면 `assets/<slug>/` 로 복사해
