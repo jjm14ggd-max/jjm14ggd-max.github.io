@@ -1364,6 +1364,55 @@ html[data-theme="dark"] .theme-toggle .i-moon {
   line-height: 1.65;
   color: var(--text-soft);
 }
+.pf-track {
+  margin: 0 0 18px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.pf-track h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  letter-spacing: -0.015em;
+}
+.pf-track .pf-sub {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+.pf-track-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-track-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--surface-2);
+}
+.pf-track-list h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pf-track-list h4 a {
+  text-decoration: none;
+}
+.pf-track-list p {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.55;
+  color: var(--text-soft);
+}
+@media (min-width: 760px) {
+  .pf-track-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .pf-table {
   margin: 0;
 }

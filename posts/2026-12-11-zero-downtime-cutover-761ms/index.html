@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=dbc134e5">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -260,7 +260,7 @@
 <p>다음 글은 이 761ms에서 <strong>가장 큰 조각인 drain</strong>을 더 파본다. 컷오버 시간을 줄이려면 promote가 아니라 drain을 손봐야 한다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-target-1000/"><span>이전 글</span><strong>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-target-1000/"><span>이전 글</span><strong>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</strong></a><a class="pn next" href="/posts/2026-12-11-zfs-db-storage-tuning/"><span>다음 글</span><strong>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "무중단 컷오버 761ms — 5회 측정으로 분해한 6단계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/", "keywords": "PostgreSQL, CDC, 무중단 전환, 실측"}</script>
 </article></main>
 <footer class="site-foot">

@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층 — 미니데이터</title>
+<meta name="description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층 — 미니데이터">
+<meta property="og:description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">운영 설계 노트 28 · 데이터 거버넌스</p>
+    <h1>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>22분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/SafeDB/">#SafeDB</a><a class="chip" href="/tags/%EC%95%94%ED%98%B8%ED%99%94/">#암호화</a><a class="chip" href="/tags/TDM/">#TDM</a><a class="chip" href="/tags/Informatica/">#Informatica</a><a class="chip" href="/tags/%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4/">#개인정보</a><a class="chip" href="/tags/%EA%B1%B0%EB%B2%84%EB%84%8C%EC%8A%A4/">#거버넌스</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-문제--같은-데이터가-세-곳에-있고-세-곳의-규칙이-다르다">1. 문제 — 같은 데이터가 세 곳에 있고, 세 곳의 규칙이 다르다</a></li><li class="lvl-2"><a href="#2-구성부터--어디서-암호화가-일어나는가">2. 구성부터 — 어디서 암호화가 일어나는가</a></li><li class="lvl-2"><a href="#3-암호-방식이-검색-가능-범위를-정한다">3. 암호 방식이 검색 가능 범위를 정한다</a></li><li class="lvl-2"><a href="#4-인덱스에-정확히-무슨-일이-생기나">4. 인덱스에 정확히 무슨 일이 생기나</a></li><li class="lvl-2"><a href="#5-like를-살리는-네-가지-설계">5. LIKE를 살리는 네 가지 설계</a></li><li class="lvl-2"><a href="#6-성능-트레이드오프--어디서-느려지나">6. 성능 트레이드오프 — 어디서 느려지나</a></li><li class="lvl-2"><a href="#7-키-관리와-운영--암호화의-절반은-키다">7. 키 관리와 운영 — 암호화의 절반은 키다</a></li><li class="lvl-2"><a href="#8-어떤-컬럼에-어떤-방식을--판단표">8. 어떤 컬럼에 어떤 방식을 — 판단표</a></li><li class="lvl-2"><a href="#9-1부-체크리스트">9. 1부 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-문제--같은-데이터가-세-곳에-있고-세-곳의-규칙이-다르다">1. 문제 — 같은 데이터가 세 곳에 있고, 세 곳의 규칙이 다르다</a></li><li class="lvl-2"><a href="#2-구성부터--어디서-암호화가-일어나는가">2. 구성부터 — 어디서 암호화가 일어나는가</a></li><li class="lvl-2"><a href="#3-암호-방식이-검색-가능-범위를-정한다">3. 암호 방식이 검색 가능 범위를 정한다</a></li><li class="lvl-2"><a href="#4-인덱스에-정확히-무슨-일이-생기나">4. 인덱스에 정확히 무슨 일이 생기나</a></li><li class="lvl-2"><a href="#5-like를-살리는-네-가지-설계">5. LIKE를 살리는 네 가지 설계</a></li><li class="lvl-2"><a href="#6-성능-트레이드오프--어디서-느려지나">6. 성능 트레이드오프 — 어디서 느려지나</a></li><li class="lvl-2"><a href="#7-키-관리와-운영--암호화의-절반은-키다">7. 키 관리와 운영 — 암호화의 절반은 키다</a></li><li class="lvl-2"><a href="#8-어떤-컬럼에-어떤-방식을--판단표">8. 어떤 컬럼에 어떤 방식을 — 판단표</a></li><li class="lvl-2"><a href="#9-1부-체크리스트">9. 1부 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>운영 설계 노트 · 데이터 거버넌스 3계층</strong><br />
+대상: 컬럼 암호화(SafeDB 계열) · 테스트 데이터 관리(Informatica TDM) · 대용량 ETL(Informatica PowerCenter 계열)<br />
+근거: 제품 공개 문서·인증 자료(SafeDB 구성과 방식, Informatica TDM의 엔터티·서브셋·마스킹 플랜), 개인정보보호법의 가명정보 개념, 암호 방식의 일반 성질.<br />
+<strong>이 글에는 랩 실측값이 없고, 사내 수치도 쓰지 않았다.</strong> 대신 "무엇이 왜 느려지고 왜 검색이 안 되는가"와 그때 쓰는 설계·검증 절차를 남긴다.<br />
+결론부터: 이 세 도구는 같은 문제의 세 층이다. <strong>운영에서는 암호화로 원본을 지키고, 테스트로 내릴 때는 TDM으로 형태와 관계를 유지한 채 비식별화하고, 그 데이터를 옮기는 배치는 Informatica에서 병목 지점을 분리해 제어한다.</strong> 한 층이 비면 나머지 두 층이 무의미해진다 — 마스킹 없이 뜬 테스트 DB는 두 번째 개인정보 사본이고, 암호화된 컬럼을 배치가 복호화해 적재하면 거버넌스는 그 지점에서 끊긴다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-근거-범위">0. 이 글의 근거 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SafeDB의 구성·방식</td>
+<td><strong>제품 공개 자료·CC 인증서 기준</strong> (컬럼 단위 암/복호화, API/Plug-In 방식, Policy Server·Manager·Agent·SDK, 순서보존·형태보존)</td>
+</tr>
+<tr>
+<td>Informatica TDM의 개념</td>
+<td><strong>제품 문서 기준</strong> (엔터티·그룹·템플릿, 서브셋 플랜, 마스킹 플랜·정책·규칙, 시드, 테스트 데이터 웨어하우스)</td>
+</tr>
+<tr>
+<td>암호 방식별 검색 가능 범위</td>
+<td><strong>암호 기법의 일반 성질</strong>(결정적·확률적·순서보존·형태보존) + 벤더별 구현 차이</td>
+</tr>
+<tr>
+<td>성능 수치(ms·%, 건수)</td>
+<td><strong>쓰지 않았다.</strong> 컬럼 수·행 수·하드웨어에 따라 달라져 남의 숫자는 오해만 만든다</td>
+</tr>
+<tr>
+<td>법적 요건</td>
+<td><strong>법령·고시의 개념</strong>만. 실제 적용은 조직의 법무·보호부서 판단</td>
+</tr>
+<tr>
+<td>사내 구성·컬럼 목록·정책값</td>
+<td><strong>쓰지 않는다.</strong> 아래 판단표와 체크리스트 형식만 가져가면 된다</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="1-문제--같은-데이터가-세-곳에-있고-세-곳의-규칙이-다르다">1. 문제 — 같은 데이터가 세 곳에 있고, 세 곳의 규칙이 다르다</h2>
+<p>운영 DB에는 주민번호·계좌·카드·연락처가 있다. 개발·테스트 DB에는 "운영과 같은 모양"의 데이터가 필요하다. 야간 배치는 그 데이터를 수십 테이블에 걸쳐 옮긴다. 세 곳의 요구가 정면으로 충돌한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>위치</th>
+<th>원하는 것</th>
+<th>위험</th>
+<th>통제 수단</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>운영 DB</td>
+<td>검색·정렬·집계가 빨라야 한다</td>
+<td>내부자·계정 탈취로 원본 유출</td>
+<td>컬럼 암호화, 접근 통제, 감사</td>
+</tr>
+<tr>
+<td>테스트 DB</td>
+<td>운영과 같은 분포·관계로 버그가 재현돼야 한다</td>
+<td>개인정보 사본이 통제 밖에 생긴다</td>
+<td>TDM 서브세팅·마스킹</td>
+</tr>
+<tr>
+<td>배치(ETL)</td>
+<td>대용량을 정해진 시간에 옮겨야 한다</td>
+<td>마스킹 지점을 우회하거나, 개인정보가 로그·파일에 남는다</td>
+<td>배치 설계·파라미터·감사</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 글의 주장은 하나다. <strong>암호화는 "켜면 되는 것"이 아니라 "무엇을 포기하는지 목록으로 갖고 켜는 것"</strong>이고, 그 포기 목록이 TDM과 ETL 설계를 결정한다.</p>
+<hr />
+<h2 id="2-구성부터--어디서-암호화가-일어나는가">2. 구성부터 — 어디서 암호화가 일어나는가</h2>
+<p>SafeDB 계열 제품은 컬럼 단위로 암/복호화하고, 정책과 키를 중앙에서 관리한다. 공개 자료 기준 구성은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구성요소</th>
+<th>역할</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Policy Server</td>
+<td>암호화 정책과 키 관리</td>
+</tr>
+<tr>
+<td>Manager</td>
+<td>관리자 웹 UI (정책 입력)</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>정책을 받아 SDK·Plug-In에 배포</td>
+</tr>
+<tr>
+<td>SDK (C·Java)</td>
+<td>애플리케이션에서 직접 암/복호화 (<strong>API 방식</strong>)</td>
+</tr>
+<tr>
+<td>Plug-In</td>
+<td>DBMS 안에서 암/복호화 (<strong>SQL-API 방식</strong>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>두 방식의 차이는 성능이 아니라 <strong>암호화가 일어나는 위치</strong>다. 이 차이가 뒤에 나오는 모든 제약을 만든다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>API(SDK) 방식</th>
+<th>Plug-In(SQL-API) 방식</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>암/복호화 위치</td>
+<td>애플리케이션 서버</td>
+<td>DBMS</td>
+</tr>
+<tr>
+<td>DB가 보는 값</td>
+<td><strong>암호문만</strong></td>
+<td>함수 호출이 포함된 SQL</td>
+</tr>
+<tr>
+<td>애플리케이션 수정</td>
+<td>필요(API 호출)</td>
+<td>최소(함수 삽입), 제품에 따라 Filter 방식</td>
+</tr>
+<tr>
+<td>DB CPU 부하</td>
+<td>낮음</td>
+<td>높음</td>
+</tr>
+<tr>
+<td>인덱스 활용</td>
+<td>암호문 그대로 인덱스</td>
+<td>함수 기반 인덱스/복호화 비용 문제</td>
+</tr>
+<tr>
+<td>키가 DB에 있는가</td>
+<td>아님(앱에 있음)</td>
+<td><strong>DB 안에 있음</strong>(플러그인이 키를 받음)</td>
+</tr>
+<tr>
+<td>유출 시나리오</td>
+<td>DB 덤프만으로는 복호화 불가</td>
+<td>DB 서버·플러그인·정책서버까지 뚫리면 위험</td>
+</tr>
+</tbody>
+</table></div>
+<p>"DB에 키가 있다"는 것은 편의와 보안의 맞바꿈이다. Plug-In 방식은 SQL을 거의 고치지 않아도 되지만, <strong>DB 서버 자체가 신뢰 경계 안에 들어온다.</strong> 반대로 SDK 방식은 DB가 뚫려도 원본이 나오지 않는 대신, 애플리케이션을 고쳐야 하고 앱 서버가 신뢰 경계가 된다.</p>
+<h2 id="3-암호-방식이-검색-가능-범위를-정한다">3. 암호 방식이 검색 가능 범위를 정한다</h2>
+<p>여기가 이 글의 핵심이다. "컬럼 암호화하면 인덱스가 안 탄다"는 말은 정확하지 않다. <strong>어떤 암호 방식을 골랐느냐에 따라 되는 것과 안 되는 것이 갈린다.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>같은 평문의 암호문</th>
+<th><code>=</code> 검색</th>
+<th>범위(<code>BETWEEN</code>)</th>
+<th><code>ORDER BY</code></th>
+<th><code>LIKE 'ab%'</code></th>
+<th><code>LIKE '%ab%'</code></th>
+<th>누출되는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>확률적</strong>(행마다 다른 IV)</td>
+<td>매번 다름</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>없음(가장 안전)</td>
+</tr>
+<tr>
+<td><strong>결정적</strong>(고정 IV·salt)</td>
+<td>항상 같음</td>
+<td>○</td>
+<td>✗</td>
+<td>✗</td>
+<td>△ (접두 토큰 별도)</td>
+<td>✗</td>
+<td><strong>값의 빈도</strong></td>
+</tr>
+<tr>
+<td><strong>순서 보존</strong>(OPE)</td>
+<td>항상 같음</td>
+<td>○</td>
+<td>○</td>
+<td>○</td>
+<td>✗</td>
+<td>✗</td>
+<td><strong>순서·분포</strong></td>
+</tr>
+<tr>
+<td><strong>형태 보존</strong>(FPE)</td>
+<td>결정적이면 같음</td>
+<td>○</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>✗</td>
+<td>형식·길이</td>
+</tr>
+<tr>
+<td><strong>토큰화·블라인드 인덱스</strong></td>
+<td>토큰이 같음</td>
+<td>○</td>
+<td>별도 설계</td>
+<td>✗</td>
+<td>○ (설계에 따라)</td>
+<td>○ (n-gram)</td>
+<td><strong>검색 패턴</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 이렇다.</p>
+<ol>
+<li><strong><code>=</code> 검색과 유니크 제약은 결정적 암호화로만 된다.</strong> 같은 값이 같은 암호문이어야 인덱스가 같은 키를 찾는다.</li>
+<li><strong>범위 검색과 정렬은 순서 보존 암호화(OPE)로만 된다.</strong> 대신 암호문의 대소가 평문의 대소와 같아서 <strong>순서와 대략적 분포가 새어 나간다.</strong> 값의 순위를 알면 추론 공격의 재료가 된다.</li>
+<li><strong><code>LIKE '%...%'</code>는 어떤 방식으로도 "그냥" 되지 않는다.</strong> 암호문에는 부분 문자열이라는 개념이 없다. 이 하나가 실무에서 가장 큰 벽이다.</li>
+<li><strong>형태 보존(FPE)은 길이·형식이 유지될 뿐 순서는 유지하지 않는다.</strong> 주민번호처럼 자릿수가 고정된 값을 스키마 변경 없이 넣는 용도다.</li>
+<li><strong>확률적 암호화는 가장 안전하고 가장 쓸모가 없다.</strong> 검색이 필요한 컬럼에는 사실상 못 쓴다. 반대로 검색이 필요 없는 컬럼(메모·첨부·상세 주소)에는 이것이 정답이다.</li>
+</ol>
+<blockquote>
+<p>제품마다 이름과 구현이 다르다. SafeDB는 <strong>순서 보존 암호화(특허)와 형태 보존 암호화</strong>를 제공한다고 공개 자료에 적고 있고, 인덱스 암호화 상태에서도 검색 성능을 보장하는 것을 목표로 내세운다. 그러나 "성능이 보장된다"는 말과 "모든 SQL이 그대로 동작한다"는 말은 다르다. <strong>어떤 술어(<code>=</code>, 범위, <code>LIKE</code>, 집계)가 가능한지는 반드시 해당 버전의 문서와 테스트로 확인</strong>해야 한다.</p>
+</blockquote>
+<h2 id="4-인덱스에-정확히-무슨-일이-생기나">4. 인덱스에 정확히 무슨 일이 생기나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>SQL 형태</th>
+<th>인덱스가 타는가</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WHERE 주민번호 = :v</code></td>
+<td>○ (결정적·OPE)</td>
+<td>암호문 동등 비교</td>
+</tr>
+<tr>
+<td><code>WHERE 주민번호 BETWEEN :a AND :b</code></td>
+<td>○ (OPE만)</td>
+<td>암호문 대소 = 평문 대소</td>
+</tr>
+<tr>
+<td><code>WHERE 이름 LIKE '김%'</code></td>
+<td>✗ (기본)</td>
+<td>접두만으로는 암호문을 만들 수 없다</td>
+</tr>
+<tr>
+<td><code>WHERE 이름 LIKE '%철수%'</code></td>
+<td>✗</td>
+<td>부분 문자열 개념 없음</td>
+</tr>
+<tr>
+<td><code>ORDER BY 이름</code></td>
+<td>○ (OPE만)</td>
+<td>그 외에는 정렬 의미 없음</td>
+</tr>
+<tr>
+<td><code>MIN/MAX/SUM/AVG(급여)</code></td>
+<td>✗</td>
+<td>암호문 산술 불가</td>
+</tr>
+<tr>
+<td><code>COUNT(DISTINCT 값)</code></td>
+<td>△ (결정적)</td>
+<td>같은 값이 같은 암호문일 때만</td>
+</tr>
+<tr>
+<td><code>A.고객ID = B.고객ID</code> (조인)</td>
+<td>○ (같은 키·같은 모드일 때)</td>
+<td>테이블마다 salt가 다르면 조인 불가</td>
+</tr>
+<tr>
+<td><code>DECRYPT(컬럼) = :v</code></td>
+<td>✗ (일반 인덱스)</td>
+<td>컬럼에 함수를 씌우면 인덱스 무효</td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 줄이 Plug-In 방식의 함정이다. SQL에 복호화 함수를 넣으면 <strong>일반 인덱스가 무효화</strong>되고, 함수 기반 인덱스를 만들면 <strong>그 인덱스에 평문이 저장된다.</strong> 암호화한 의미가 인덱스에서 사라지는 셈이다. 그래서 "Plug-In 방식은 SQL을 안 고쳐도 된다"는 말은 "SQL이 조금 바뀐다"는 말과 함께 읽어야 한다.</p>
+<h2 id="5-like를-살리는-네-가지-설계">5. <code>LIKE</code>를 살리는 네 가지 설계</h2>
+<p>부분 검색이 꼭 필요하면 암호화 방식이 아니라 <strong>검색 구조</strong>를 바꾼다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설계</th>
+<th>원리</th>
+<th>되는 검색</th>
+<th>비용</th>
+<th>누출</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>접두 토큰(블라인드 인덱스)</strong></td>
+<td>평문 앞 1~N자를 HMAC한 토큰을 별도 컬럼·테이블에 저장</td>
+<td><code>LIKE 'abc%'</code></td>
+<td>토큰 테이블이 N배로 늘어난다</td>
+<td>접두 분포</td>
+</tr>
+<tr>
+<td><strong>n-gram 토큰</strong></td>
+<td>값을 2~3글자씩 잘라 각각 HMAC, 역색인</td>
+<td><code>LIKE '%abc%'</code></td>
+<td>인덱스가 값 길이에 비례해 커지고, 후보를 다시 걸러야 한다</td>
+<td>검색 패턴, 근사 길이</td>
+</tr>
+<tr>
+<td><strong>검색 전용 파생 컬럼</strong></td>
+<td>마스킹·정규화한 값을 별도 컬럼/테이블에 두고 그쪽으로 검색</td>
+<td>자유도 높음</td>
+<td>원본과의 동기화·정합성 관리</td>
+<td>파생 값의 노출 범위</td>
+</tr>
+<tr>
+<td><strong>검색엔진 이관</strong></td>
+<td>색인은 검색엔진, 원본은 암호화 DB</td>
+<td>전문검색</td>
+<td>아키텍처·동기화 추가</td>
+<td>색인 저장소의 통제 수준</td>
+</tr>
+</tbody>
+</table></div>
+<p>실무 순서는 이렇다.</p>
+<ol>
+<li><strong>그 컬럼에 부분 검색이 정말 필요한가</strong>를 먼저 확인한다. 필요 없으면 확률적 암호화로 끝난다.</li>
+<li>필요하면 <strong>접두 검색으로 충분한가</strong>. 이름·상호·제품코드는 대부분 접두 검색이면 충분하다.</li>
+<li>그래도 안 되면 <strong>n-gram 또는 검색엔진</strong>으로 간다. 이때 비용은 저장 공간과 동기화 지연이다.</li>
+<li>어느 쪽이든 <strong>검색 결과의 원본 표시</strong>는 별도 권한으로 통제한다. 검색이 된다는 것과 원문을 볼 수 있다는 것은 다르다.</li>
+</ol>
+<blockquote>
+<p>흔한 실수: <code>LIKE</code>를 살리려고 컬럼을 결정적 암호화로 바꾸고 나서 "값이 그대로 보인다"고 착각하는 것. 결정적 암호화는 <strong>같은 값이 같은 암호문</strong>일 뿐, 부분 일치를 지원하지 않는다.</p>
+</blockquote>
+<h2 id="6-성능-트레이드오프--어디서-느려지나">6. 성능 트레이드오프 — 어디서 느려지나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>비용</th>
+<th>어디서</th>
+<th>크기에 영향받는 것</th>
+<th>줄이는 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>암/복호화 CPU</td>
+<td>API면 앱 서버, Plug-In이면 DB 서버</td>
+<td>조회 행 수 × 암호화 컬럼 수</td>
+<td>필요한 컬럼만, 배치 API, 결과 집합 축소</td>
+</tr>
+<tr>
+<td>컬럼 길이 팽창</td>
+<td>저장·인덱스·네트워크</td>
+<td>블록 암호 패딩·IV·태그, 인코딩(Base64면 +33%)</td>
+<td>형태 보존(길이 유지), 바이너리 저장, 스키마 여유</td>
+</tr>
+<tr>
+<td><strong>행 마이그레이션</strong></td>
+<td>Oracle 등에서 컬럼이 커질 때</td>
+<td>UPDATE로 길이가 늘어난 행</td>
+<td><code>pctfree</code> 여유, 신규 테이블 재적재</td>
+</tr>
+<tr>
+<td>인덱스 크기</td>
+<td>인덱스 스캔·버퍼 캐시</td>
+<td>암호문 길이 × 행 수</td>
+<td>형태 보존, 불필요 인덱스 정리</td>
+</tr>
+<tr>
+<td>통계 왜곡</td>
+<td>옵티마이저</td>
+<td>암호문 히스토그램</td>
+<td>OPE면 분포 유지, 아니면 추정 보정</td>
+</tr>
+<tr>
+<td>정렬·집계 불가</td>
+<td>애플리케이션</td>
+<td>결과 전체</td>
+<td>앱 집계, 집계 전용 테이블</td>
+</tr>
+<tr>
+<td>왕복 증가</td>
+<td>Plug-In 방식</td>
+<td>함수 호출·파라미터</td>
+<td>배열 처리, SQL 재작성</td>
+</tr>
+</tbody>
+</table></div>
+<p>특히 <strong>컬럼 길이 팽창</strong>은 성능 문제이자 스키마 문제다. <code>VARCHAR2(20)</code>에 13자 주민번호를 넣던 컬럼이 암호화 후 40바이트를 넘으면, 스키마를 늘려야 하고, 기존 행을 UPDATE하면 Oracle에서는 <strong>행 마이그레이션</strong>이 생겨 한 행을 읽는 데 블록 두 개를 읽게 된다. "암호화했더니 조회가 느려졌다"의 상당 부분이 암호 연산이 아니라 이 구조 변경에서 온다.</p>
+<h2 id="7-키-관리와-운영--암호화의-절반은-키다">7. 키 관리와 운영 — 암호화의 절반은 키다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>운영 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>컬럼별 키</td>
+<td>컬럼마다 다른 키를 쓸 수 있다. 대신 키 개수 = 관리 대상 수</td>
+</tr>
+<tr>
+<td>키 회전</td>
+<td>암호문에 <strong>버전 태그</strong>를 넣고, 구키·신키 이중 읽기 → 재암호화 → 구키 폐기</td>
+</tr>
+<tr>
+<td>백업·복구</td>
+<td>키가 없으면 백업은 쓰레기다. <strong>키 백업을 DB 백업과 분리 보관</strong>, 복구 리허설에 키 포함</td>
+</tr>
+<tr>
+<td>조인 키</td>
+<td>같은 값으로 조인하려면 테이블 간 <strong>같은 키·같은 모드</strong>. 테이블별 salt가 다르면 조인이 깨진다</td>
+</tr>
+<tr>
+<td>유니크 제약</td>
+<td>결정적·OPE에서만 성립. 확률적이면 DB 제약을 포기하고 앱에서 검증</td>
+</tr>
+<tr>
+<td>권한</td>
+<td>컬럼 단위 접근 권한(사용자·IP·시간대). 복호화 권한과 조회 권한을 분리</td>
+</tr>
+<tr>
+<td>감사</td>
+<td>누가 어떤 컬럼을 복호화했는지 남긴다. 정책 변경 이력도 함께</td>
+</tr>
+<tr>
+<td>폐기</td>
+<td>키 파기 = 데이터 파기. 폐기 절차와 증적을 남긴다</td>
+</tr>
+</tbody>
+</table></div>
+<p>키 회전은 "한 번 돌리면 끝"이 아니다. 재암호화하는 동안 <strong>구키로 쓴 행과 신키로 쓴 행이 공존</strong>하고, 그 기간에는 두 키를 모두 읽을 수 있어야 한다. 이 기간을 짧게 잡으면 배치가 밀리고, 길게 잡으면 키 관리 대상이 두 배가 된다. 회전 창(window)을 정하고 그 기간의 배치 일정을 미리 비워 두는 것이 운영의 몫이다.</p>
+<h2 id="8-어떤-컬럼에-어떤-방식을--판단표">8. 어떤 컬럼에 어떤 방식을 — 판단표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>컬럼의 쓰임</th>
+<th>필요한 술어</th>
+<th>선택</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>주민번호·카드번호(검증용)</td>
+<td><code>=</code> 만</td>
+<td>결정적 또는 형태 보존</td>
+<td>유니크·동등 검색만 필요</td>
+</tr>
+<tr>
+<td>계좌번호(정렬·범위 조회)</td>
+<td><code>=</code>, 범위, 정렬</td>
+<td>순서 보존</td>
+<td>정렬·범위가 업무에 필요</td>
+</tr>
+<tr>
+<td>이름(접두 검색)</td>
+<td><code>LIKE 'x%'</code>, <code>=</code></td>
+<td>결정적 + 접두 토큰</td>
+<td>부분 검색은 토큰으로</td>
+</tr>
+<tr>
+<td>주소(전문 검색)</td>
+<td><code>LIKE '%x%'</code></td>
+<td>검색엔진 또는 파생 컬럼</td>
+<td>암호문 부분 검색은 불가</td>
+</tr>
+<tr>
+<td>금액·수량(집계)</td>
+<td><code>SUM</code>, <code>AVG</code></td>
+<td><strong>암호화 대상 아님</strong>(또는 앱 집계)</td>
+<td>암호문 산술 불가</td>
+</tr>
+<tr>
+<td>메모·상세·첨부</td>
+<td>검색 없음</td>
+<td>확률적 암호화</td>
+<td>가장 안전한 방식</td>
+</tr>
+<tr>
+<td>조인 키(고객ID)</td>
+<td><code>=</code> 조인</td>
+<td>결정적, 전 테이블 동일 키</td>
+<td>조인 일관성</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표를 만들지 않고 "일단 다 암호화"하면, 6개월 뒤에 "이 컬럼 때문에 통계 배치가 안 돈다"는 요청이 온다. <strong>암호화 대상 목록과 포기한 술어 목록을 같은 문서에 적어 두는 것</strong>이 이 작업의 절반이다.</p>
+<h2 id="9-1부-체크리스트">9. 1부 체크리스트</h2>
+<p><strong>도입 전</strong>
+- [ ] 암호화 대상 컬럼 목록과 <strong>각 컬럼에 필요한 술어</strong>(<code>=</code>, 범위, <code>LIKE</code>, 집계, 조인)를 표로 만들었다
+- [ ] 컬럼별 암호 방식과 <strong>포기한 술어</strong>를 문서화했다
+- [ ] API/Plug-In 중 어느 방식인지, 그에 따른 신뢰 경계(앱 vs DB)를 정했다
+- [ ] 컬럼 길이 팽창을 반영한 스키마 변경 계획(여유 공간·재적재)이 있다
+- [ ] 조인 키의 키·salt 일관성 기준을 정했다</p>
+<p><strong>도입 후</strong>
+- [ ] 암호화 컬럼을 쓰는 SQL 목록을 뽑아 <strong>실행 계획이 바뀌었는지</strong> 확인했다
+- [ ] 상위 조회의 p95를 <strong>도입 전과 같은 조건</strong>으로 비교했다
+- [ ] 통계(히스토그램) 재수집 후 추정 오차를 확인했다
+- [ ] 키 회전 절차와 회전 기간의 배치 일정을 정했다
+- [ ] 키 백업·복구를 리허설에 포함했다
+- [ ] 복호화 감사 로그를 수집·보관한다</p>
+<hr />
+<h1 id="2부-tdm--운영-데이터를-테스트로-내리는-규칙">2부. TDM — 운영 데이터를 테스트로 내리는 규칙</h1>
+<h2 id="10-tdm이-하는-일--복제가-아니라-쓸-수-있는-사본-만들기">10. TDM이 하는 일 — 복제가 아니라 "쓸 수 있는 사본 만들기"</h2>
+<p>Informatica TDM(Test Data Management)은 운영 데이터의 <strong>작은 사본</strong>을 만들고, 그 안의 민감 정보를 <strong>마스킹</strong>해서 비운영 환경에 공급한다. 제품 문서의 개념은 이렇게 정리된다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>개념</th>
+<th>뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>프로젝트</td>
+<td>TDM 컴포넌트를 담는 단위</td>
+</tr>
+<tr>
+<td>연결</td>
+<td>소스·타깃 DB, 리포지토리, 서비스 연결</td>
+</tr>
+<tr>
+<td>논리 관계</td>
+<td>물리 FK가 없는 테이블 사이의 관계를 제약으로 정의</td>
+</tr>
+<tr>
+<td><strong>엔터티</strong></td>
+<td>드라이빙 테이블 + 관련 테이블 묶음 (서브셋의 단위)</td>
+</tr>
+<tr>
+<td>그룹</td>
+<td>서로 관계없는 테이블 묶음</td>
+</tr>
+<tr>
+<td>템플릿</td>
+<td>엔터티·그룹의 조합(선택)</td>
+</tr>
+<tr>
+<td><strong>서브셋 플랜</strong></td>
+<td>어떤 엔터티를 어떤 필터(기간·기능·지역·비율·행 수)로 뽑을지</td>
+</tr>
+<tr>
+<td><strong>마스킹 플랜</strong></td>
+<td>정책·규칙을 컬럼에 적용하는 계획</td>
+</tr>
+<tr>
+<td>생성 플랜</td>
+<td>운영 데이터 없이 규칙으로 데이터를 만드는 계획</td>
+</tr>
+<tr>
+<td>테스트 데이터 웨어하우스</td>
+<td>만들어진 테스트 데이터셋의 <strong>버전 보관·복원</strong></td>
+</tr>
+<tr>
+<td>시드(seed)</td>
+<td>같은 마스킹 결과를 재현하는 시작값</td>
+</tr>
+</tbody>
+</table></div>
+<p>중요한 것은 <strong>서브셋이 "참조 무결성을 유지한 채" 만들어진다</strong>는 점이다. 주문 1만 건만 뽑으면 그 주문의 고객·상품·배송·정산 행이 함께 따라와야 한다. 이걸 사람이 손으로 하면 반드시 빠뜨린다.</p>
+<h2 id="11-서브세팅--무엇을-기준으로-자르나">11. 서브세팅 — 무엇을 기준으로 자르나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>결정</th>
+<th>선택지</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>드라이빙 테이블</td>
+<td>주문 / 고객 / 기간</td>
+<td>같은 "1만 건"이라도 따라오는 데이터 양이 완전히 다르다</td>
+</tr>
+<tr>
+<td>필터</td>
+<td>기간, 상태, 지역, 비율, 행 수, 간격</td>
+<td>업무 시나리오를 대표하는가</td>
+</tr>
+<tr>
+<td>관계 방향</td>
+<td>부모→자식(포함), 자식→부모(참조)</td>
+<td>FK 방향을 무시하면 고아 행이 생긴다</td>
+</tr>
+<tr>
+<td>순환 참조</td>
+<td>스테이징 연결 필요</td>
+<td>문서: 순환 관계 테이블은 스테이징을 거쳐야 엔터티에 넣을 수 있다</td>
+</tr>
+<tr>
+<td>기준·코드 테이블</td>
+<td><strong>전체 복사</strong></td>
+<td>코드가 빠지면 조인 결과가 0건이 된다</td>
+</tr>
+<tr>
+<td>볼륨</td>
+<td>참조 폐포(fan-out) 포함</td>
+<td>"1만 건"이 실제로는 수십만 행이 될 수 있다</td>
+</tr>
+</tbody>
+</table></div>
+<p>서브세팅의 실패는 대부분 <strong>크기 추정</strong>에서 온다. 드라이빙 테이블 1만 건을 자르면 자식 테이블이 평균 30건씩 붙어 30만 행이 되고, 그중 한 테이블이 다시 10배로 늘어난다. 그래서 순서는 이렇게 잡는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">① 후보 필터로 각 테이블의 예상 행 수를 먼저 센다(COUNT만)
+② 가장 큰 자식 테이블을 찾아 필터를 조정한다
+③ 참조 무결성이 유지되는지 역방향으로 확인한다
+④ 실제 서브셋을 만들고 ⑤ 검증 쿼리로 고아 0건을 확인한다</code></pre></div>
+<h2 id="12-마스킹--무엇을-유지하고-무엇을-바꾸나">12. 마스킹 — 무엇을 유지하고 무엇을 바꾸나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>기법</th>
+<th>방식</th>
+<th>재현성</th>
+<th>조인 유지</th>
+<th>분포 보존</th>
+<th>쓰는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>치환(Substitution)</td>
+<td>사전의 다른 값으로 교체</td>
+<td>시드로 재현</td>
+<td>값별 고정이면 유지</td>
+<td>사전에 따라</td>
+<td>이름·주소</td>
+</tr>
+<tr>
+<td>셔플(Shuffle)</td>
+<td>같은 컬럼 안에서 값 섞기</td>
+<td>시드</td>
+<td><strong>깨질 수 있음</strong></td>
+<td>○ (값 집합 유지)</td>
+<td>통계 분석용</td>
+</tr>
+<tr>
+<td>키 마스킹</td>
+<td>HMAC 등으로 결정적 변환</td>
+<td>항상</td>
+<td>○ (같은 키)</td>
+<td>✗</td>
+<td>ID·조인 키</td>
+</tr>
+<tr>
+<td>암호화</td>
+<td>암호문으로 대체</td>
+<td>○</td>
+<td>○</td>
+<td>✗</td>
+<td>원복이 필요한 경우</td>
+</tr>
+<tr>
+<td>형태 보존</td>
+<td>길이·형식 유지</td>
+<td>○</td>
+<td>○</td>
+<td>형식만</td>
+<td>주민번호·카드</td>
+</tr>
+<tr>
+<td>무효화(Nulling)</td>
+<td>값 삭제</td>
+<td>○</td>
+<td>✗ (FK면 불가)</td>
+<td>✗</td>
+<td>선택 동의 항목</td>
+</tr>
+<tr>
+<td>합성 생성</td>
+<td>규칙으로 새로 만든다</td>
+<td>○</td>
+<td>별도 설계</td>
+<td>설계대로</td>
+<td>운영 데이터를 아예 안 쓸 때</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>테스트가 성립하려면 "같은 값은 같은 가명"이어야 한다.</strong> 고객 A의 주문 3건이 서로 다른 가명으로 바뀌면 조인도, 업무 규칙도 깨진다. 그런데 같은 가명을 쓰는 순간 <strong>가명 자체가 결합 키</strong>가 되어 재식별 위험이 생긴다. 이 둘은 동시에 만족시킬 수 없으므로, <strong>결합이 필요한 범위 안에서만 결정적으로</strong> 만들고 그 범위를 문서화한다.</p>
+<h2 id="13-가명처리와-비식별화--법이-요구하는-것과-테스트가-요구하는-것">13. 가명처리와 비식별화 — 법이 요구하는 것과 테스트가 요구하는 것</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>뜻</th>
+<th>테스트 환경에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>비식별화</td>
+<td>개인을 알아볼 수 없게 만드는 모든 조치(삭제·마스킹·집계 등)</td>
+<td>자유롭게 쓸 수 있는 형태</td>
+</tr>
+<tr>
+<td><strong>가명처리</strong></td>
+<td>추가 정보 없이는 특정 개인을 알아볼 수 없게 하는 조치</td>
+<td><strong>목적 제한</strong>(통계작성·과학적 연구·공익적 기록보존 등), 별도 보관, 재식별 금지</td>
+</tr>
+<tr>
+<td>익명정보</td>
+<td>더 이상 개인정보가 아닌 정보</td>
+<td>제한 없음(입증 책임은 처리자)</td>
+</tr>
+</tbody>
+</table></div>
+<p>테스트 환경은 대개 "통계작성·연구" 목적에 해당하지 않는다. 그렇다면 <strong>가명정보를 테스트에 쓰는 순간 목적 외 이용</strong>이 될 수 있다. 실무에서는 이렇게 정리한다.</p>
+<ol>
+<li>테스트 데이터는 <strong>비식별화(마스킹)</strong> 를 기본으로 한다. 가명처리는 법적 요건과 위원회 검토가 붙는 별도 절차로 둔다.</li>
+<li>가명처리한 데이터를 반출·활용할 때는 <strong>적정성 검토와 반출 심의</strong> 기록을 남긴다.</li>
+<li>마스킹만으로 재식별 가능성이 남는 조합(희소 질병 + 나이 + 지역 등)은 <strong>추가 조치</strong>(일반화·구간화)를 한다.</li>
+<li>판단은 DBA가 아니라 <strong>개인정보 보호 조직</strong>이 한다. DBA는 "무엇이 남아 있는지"를 증명하는 역할이다.</li>
+</ol>
+<h2 id="14-정합성-검증--마스킹했다를-증명하는-6가지">14. 정합성 검증 — "마스킹했다"를 증명하는 6가지</h2>
+<p>마스킹 작업의 완료 조건은 "플랜이 성공했다"가 아니다. 아래 6개를 통과해야 한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>검증</th>
+<th>방법</th>
+<th>실패의 뜻</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 행 수</td>
+<td>테이블별 예상 행 수와 실제 비교</td>
+<td>서브셋 필터 오류·누락</td>
+</tr>
+<tr>
+<td>2. 참조 무결성</td>
+<td>부모 없는 자식 행(<code>LEFT JOIN ... IS NULL</code>) 0건</td>
+<td>관계 누락, 순환 참조</td>
+</tr>
+<tr>
+<td>3. 유니크</td>
+<td>PK·유니크 키 중복 0건</td>
+<td>마스킹 충돌(치환 사전 크기 부족)</td>
+</tr>
+<tr>
+<td>4. 마스킹 잔존</td>
+<td>정규식·데이터 도메인 프로파일로 원본 패턴 스캔</td>
+<td>규칙 미적용 컬럼</td>
+</tr>
+<tr>
+<td>5. 업무 규칙</td>
+<td>주문합계 = 라인 합계 등 도메인 검증</td>
+<td>서브셋·마스킹이 관계를 깨뜨림</td>
+</tr>
+<tr>
+<td>6. 분포</td>
+<td>주요 컬럼의 상위 값·히스토그램 비교</td>
+<td>테스트가 운영을 대표하지 못함</td>
+</tr>
+</tbody>
+</table></div>
+<p>4번이 가장 자주 빠진다. 컬럼 목록을 사람이 관리하면 신규 컬럼이 생길 때마다 구멍이 난다. <strong>데이터 도메인(프로파일)으로 "개인정보처럼 보이는 컬럼"을 먼저 찾고, 그 목록과 마스킹 규칙을 대조</strong>하는 순서가 안전하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 예: 참조 무결성 검증 (자식 → 부모)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> orphan_rows
+<span class="t-kw">FROM</span>   주문 o
+<span class="t-kw">LEFT</span>   <span class="t-kw">JOIN</span> 고객 c <span class="t-kw">ON</span> c.고객ID = o.고객ID
+<span class="t-kw">WHERE</span>  c.고객ID <span class="t-kw">IS</span> <span class="t-kw">NULL</span>;
+
+<span class="t-cm">-- 예: 마스킹 잔존 스캔 (패턴은 조직 규칙으로)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">COUNT</span>(*) <span class="t-kw">FROM</span> 고객 <span class="t-kw">WHERE</span> 이름 REGEXP <span class="t-st">'^[가-힣]{2,4}$'</span>;</code></pre></div>
+<h2 id="15-리프레시와-버전--테스트-데이터도-형상관리-대상이다">15. 리프레시와 버전 — 테스트 데이터도 형상관리 대상이다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>리프레시 주기</td>
+<td>릴리스 주기와 맞춘다. 매번 새로 뜨면 재현성이 사라진다</td>
+</tr>
+<tr>
+<td>버전 보관</td>
+<td>테스트 데이터 웨어하우스에 버전을 남기고, 버그 재현 시 그 버전으로 되돌린다</td>
+</tr>
+<tr>
+<td>시드 고정</td>
+<td>마스킹 시드를 릴리스 단위로 고정해 "같은 입력 → 같은 출력"을 보장</td>
+</tr>
+<tr>
+<td>초기화</td>
+<td>테스트 실행 전 리셋 절차(스냅샷 복원·재적재)를 자동화</td>
+</tr>
+<tr>
+<td>공급 시간</td>
+<td>개발자가 요청해서 받기까지의 시간을 지표로 관리</td>
+</tr>
+<tr>
+<td>폐기</td>
+<td>테스트 환경 수명이 끝나면 데이터·계정·접근 권한을 함께 회수</td>
+</tr>
+</tbody>
+</table></div>
+<p>스냅샷·클론(1번 글 6절)과 TDM은 여기서 만난다. <strong>클론으로 빠르게 뜨고, TDM으로 비식별화하고, 스냅샷으로 리셋한다.</strong> 순서를 바꾸면(마스킹 전에 클론을 개발자에게 주면) 통제가 무너진다.</p>
+<h2 id="16-2부-체크리스트">16. 2부 체크리스트</h2>
+<ul>
+<li>[ ] 테스트 데이터의 <strong>용도</strong>(버그 재현·성능 시험·교육)를 먼저 정했다</li>
+<li>[ ] 드라이빙 테이블·필터·볼륨을 업무 시나리오로 정당화했다</li>
+<li>[ ] 참조 폐포를 포함한 예상 행 수를 먼저 셌다</li>
+<li>[ ] 순환 참조·논리 관계를 엔터티에 반영했다</li>
+<li>[ ] 코드·기준 테이블은 전체 복사했다</li>
+<li>[ ] 마스킹 규칙이 <strong>조인 키 일관성</strong>을 유지한다</li>
+<li>[ ] 마스킹 시드를 릴리스 단위로 고정했다</li>
+<li>[ ] 6가지 정합성 검증을 자동화해 결과를 남긴다</li>
+<li>[ ] 가명처리·반출은 별도 심의 절차를 거친다</li>
+<li>[ ] 테스트 데이터 버전과 폐기 절차가 있다</li>
+</ul>
+<hr />
+<h1 id="3부-informatica--대용량-배치가-멈추는-다섯-지점">3부. Informatica — 대용량 배치가 멈추는 다섯 지점</h1>
+<h2 id="17-병목은-항상-다섯-곳-중-하나다">17. 병목은 항상 다섯 곳 중 하나다</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지점</th>
+<th>증상</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>① 소스 읽기</td>
+<td>Reader 처리량이 낮다</td>
+<td>소스 SQL·인덱스·푸시다운 여부</td>
+</tr>
+<tr>
+<td>② 변환</td>
+<td>특정 변환에서 Throughput이 떨어진다</td>
+<td>세션 로그의 변환별 통계, 캐시·정렬</td>
+</tr>
+<tr>
+<td>③ 타깃 쓰기</td>
+<td>Writer가 느리다</td>
+<td>인덱스·제약·커밋 간격·벌크 여부</td>
+</tr>
+<tr>
+<td>④ 네트워크</td>
+<td>읽기·쓰기 모두 느리고 CPU는 한가</td>
+<td>대역폭·왕복, 원격 DB</td>
+</tr>
+<tr>
+<td>⑤ DB 락·동시성</td>
+<td>특정 시간에만 느리다</td>
+<td>타깃 대기 이벤트, 동시 실행 세션 수</td>
+</tr>
+</tbody>
+</table></div>
+<p>세션 로그는 이 다섯을 구분해 준다. Reader/Writer/Transformation별 <strong>처리 행 수와 소요 시간</strong>을 보고, "느린 단계"를 하나로 좁힌 뒤에만 손을 댄다. 여러 개를 동시에 바꾸면 무엇이 효과였는지 영원히 모른다.</p>
+<h2 id="18-진단-순서--재현-가능한-6단계">18. 진단 순서 — 재현 가능한 6단계</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">① 매핑 하나만, 대상 하나만 돌려 기준선을 만든다 (동시 실행·의존성 제거)
+② 세션 로그에서 가장 느린 단계를 찾는다 (Reader / Transformation / Writer)
+③ 그 단계의 "일"을 줄일 수 있는가  → 필터·푸시다운·증분(CDC)
+④ 한 번에 처리하는 양을 줄일 수 있는가 → 커밋 간격·배열 크기·DTM 버퍼
+⑤ 병렬로 나눌 수 있는가          → 파티셔닝
+⑥ 그래도 안 되면 구조를 바꾼다     → 타깃 인덱스/제약 재구성, 스테이징 분리</code></pre></div>
+<p>③이 가장 큰 효과를 내는 경우가 많다. <strong>소스에서 걸러야 할 것을 타깃까지 가져와서 버리는 배치</strong>가 흔하다. 전체 기간을 매번 읽으면서 증분만 반영하는 설계라면, CDC(PowerExchange 등)로 바꾸는 것만으로 야간 창이 비기도 한다.</p>
+<h2 id="19-튜닝-수단--무엇이-무엇을-바꾸나">19. 튜닝 수단 — 무엇이 무엇을 바꾸나</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>수단</th>
+<th>효과</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>푸시다운</strong>(소스/타깃/전체)</td>
+<td>변환을 DB에서 실행해 데이터 이동을 줄인다</td>
+<td>DB가 감당할 수 있어야. 지원되지 않는 표현식은 조용히 안 내려간다</td>
+</tr>
+<tr>
+<td><strong>파티셔닝</strong>(라운드로빈·해시·키 범위)</td>
+<td>병렬 처리로 처리량 증가</td>
+<td>타깃 경합·순서 보장·정렬 요구 변환과 충돌</td>
+</tr>
+<tr>
+<td><strong>커밋 간격</strong></td>
+<td>트랜잭션 크기 조절</td>
+<td>너무 크면 UNDO·락·재시작 시간 증가, 작으면 오버헤드</td>
+</tr>
+<tr>
+<td><strong>벌크 로딩</strong>(Direct Path 등)</td>
+<td>타깃 쓰기 대폭 감소</td>
+<td>제약·트리거·로깅과 상충</td>
+</tr>
+<tr>
+<td><strong>인덱스·제약 비활성 후 재생성</strong></td>
+<td>적재 중 유지 비용 제거</td>
+<td>실패 시 재생성까지 시간 계획에 포함</td>
+</tr>
+<tr>
+<td><strong>룩업 캐시</strong>(정적·동적·영구)</td>
+<td>반복 조회 제거</td>
+<td>메모리 초과 시 디스크 스필, 캐시 무효화 시점</td>
+</tr>
+<tr>
+<td><strong>정렬 입력</strong>(Sorted Input)</td>
+<td>정렬 변환의 추가 정렬 제거</td>
+<td>소스가 실제로 정렬돼 있어야</td>
+</tr>
+<tr>
+<td><strong>DTM 버퍼</strong></td>
+<td>변환 간 파이프라인 여유</td>
+<td>메모리 경합, 과도하면 스왑</td>
+</tr>
+<tr>
+<td><strong>세션 동시 실행 수</strong></td>
+<td>전체 처리량</td>
+<td>타깃 DB·소스 DB가 병목이면 역효과</td>
+</tr>
+<tr>
+<td><strong>증분(CDC)</strong></td>
+<td>읽는 양 자체를 줄인다</td>
+<td>초기 적재·재처리 설계 필요</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="20-배치에서-개인정보가-새는-지점">20. 배치에서 개인정보가 새는 지점</h2>
+<p>거버넌스 관점에서 배치는 "데이터가 지나가는 길"이다. 암호화와 마스킹을 해 두어도 배치에서 새면 끝이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>새는 곳</th>
+<th>예</th>
+<th>통제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세션 로그</td>
+<td>오류 행 값이 그대로 찍힘</td>
+<td>오류 로그 마스킹 설정, 리젝트 파일 접근 통제</td>
+</tr>
+<tr>
+<td>파라미터·SQL 오버라이드</td>
+<td>조건에 주민번호가 하드코딩</td>
+<td>코드 리뷰, 파라미터 파일 암호화</td>
+</tr>
+<tr>
+<td>임시·스테이징 테이블</td>
+<td>마스킹 전 원본이 남음</td>
+<td>적재 직후 마스킹, 작업 후 즉시 삭제</td>
+</tr>
+<tr>
+<td>리젝트·배드 파일</td>
+<td>실패 행이 파일로 떨어짐</td>
+<td>파일 암호화·보관 기간·접근 권한</td>
+</tr>
+<tr>
+<td>추출 파일</td>
+<td>중간 산출물이 공유 폴더에</td>
+<td>경로·권한·보존 정책</td>
+</tr>
+<tr>
+<td>개발자 디버깅</td>
+<td>운영 값을 화면에 출력</td>
+<td>디버깅 모드 제한, 감사</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>마스킹은 가능한 한 원천에 가깝게</strong> 하는 것이 원칙이다. 운영 → 스테이징 → 마스킹 → 테스트로 가는 동안 원본이 여러 곳에 복제되면, 그 복제본마다 통제가 필요해진다.</p>
+<h2 id="21-3부-체크리스트">21. 3부 체크리스트</h2>
+<ul>
+<li>[ ] 세션 로그에서 Reader/Transformation/Writer 처리량을 분리해 봤다</li>
+<li>[ ] 매핑 하나·대상 하나로 기준선을 만들었다</li>
+<li>[ ] 소스에서 걸러야 할 것을 타깃까지 가져오지 않는가</li>
+<li>[ ] 푸시다운이 실제로 적용됐는지(실행 계획·로그) 확인했다</li>
+<li>[ ] 커밋 간격과 재시작 전략이 함께 정해져 있다</li>
+<li>[ ] 벌크 로딩과 제약·인덱스 재생성 시간이 SLA 안에 있다</li>
+<li>[ ] 룩업 캐시가 메모리를 넘지 않는지 확인했다</li>
+<li>[ ] 파티셔닝이 순서·정렬 요구와 충돌하지 않는다</li>
+<li>[ ] 오류 행·리젝트 파일에 원본이 남지 않는다</li>
+<li>[ ] 파라미터·환경 설정이 버전관리되고, 운영 값이 코드에 없다</li>
+</ul>
+<hr />
+<h2 id="22-세-계층을-하나로--어디서-무엇을-막나">22. 세 계층을 하나로 — 어디서 무엇을 막나</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">[운영 DB]  원본 + 컬럼 암호화(SafeDB) + 접근 통제 + 감사
+    │                 └─ 키·정책은 별도 서버
+    │   추출(ETL) — 마스킹은 원천에 가깝게
+    ▼
+[스테이징]  최소 기간·최소 컬럼만, 적재 직후 마스킹, 작업 후 삭제
+    │   TDM 서브셋(참조 무결성) + 마스킹(시드 고정)
+    ▼
+[테스트 DB]  비식별 데이터 + 정합성 6검증 + 버전·리셋
+    │   스냅샷·클론으로 공급
+    ▼
+[개발자]  최소 권한, 반출 통제, 폐기 시 회수</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>계층</th>
+<th>막는 것</th>
+<th>증명하는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>암호화</td>
+<td>저장 매체·백업 유출</td>
+<td>컬럼별 암호 방식, 복호화 감사</td>
+</tr>
+<tr>
+<td>TDM</td>
+<td>테스트 환경의 개인정보</td>
+<td>서브셋 기준·마스킹 규칙·6검증 결과</td>
+</tr>
+<tr>
+<td>ETL</td>
+<td>이동 중 노출·우회</td>
+<td>파라미터·로그·리젝트 파일 통제, 배치 감사</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 계층의 공통 원칙은 <strong>"원본은 한 곳에만, 나머지는 파생물"</strong> 이다. 파생물이 늘어날수록 통제 목록도 늘어난다.</p>
+<hr />
+<h2 id="23-정리--이-노트에서-남는-다섯-문장">23. 정리 — 이 노트에서 남는 다섯 문장</h2>
+<ol>
+<li><strong>컬럼 암호화는 인덱스를 전부 죽이지 않는다.</strong> 결정적이면 <code>=</code>과 유니크, 순서 보존이면 범위와 정렬까지 된다. 대신 그 대가로 값의 빈도나 순서가 새어 나간다.</li>
+<li><strong><code>LIKE '%...%'</code>는 암호 방식으로 풀 문제가 아니라 검색 구조로 풀 문제다.</strong> 접두 토큰, n-gram, 파생 컬럼, 검색엔진 중에서 비용과 누출을 보고 고른다.</li>
+<li><strong>성능 저하의 절반은 암호 연산이 아니라 길이 팽창과 행 마이그레이션에서 온다.</strong> 스키마·인덱스·통계를 함께 계획해야 한다.</li>
+<li><strong>테스트 데이터는 "작은 사본"이 아니라 "증명된 사본"이다.</strong> 참조 무결성, 마스킹 잔존, 업무 규칙, 분포까지 6가지로 검증하고 버전으로 관리한다.</li>
+<li><strong>배치는 병목을 하나로 좁힌 뒤에 손댄다.</strong> 소스에서 거를 것, 한 번에 처리할 양, 병렬화 순서로 내려가고, 그 전에 개인정보가 로그·리젝트 파일로 새는 길을 막는다.</li>
+</ol>
+<hr />
+<p><em>미니데이터 — 암호화는 켜는 순간 "무엇을 못 하게 되는지"가 정해지고, TDM은 그 제약 위에서 테스트를 성립시키는 일입니다. 이 글의 근거는 제품 공개 문서와 암호 기법의 일반 성질이며, 사내 구성·수치는 쓰지 않았습니다.</em></p>
+<hr />
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>이전 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a><a class="pn next" href="/posts/2026-12-11-sequence-sync-cutover-trap/"><span>다음 글</span><strong>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/", "keywords": "SafeDB, 암호화, TDM, Informatica, 개인정보, 거버넌스, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

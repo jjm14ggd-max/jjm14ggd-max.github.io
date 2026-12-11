@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운영 DB에 사람이 직접 붙지 않게 만든다 — RemoteSQL 접속 통제·SQL 결재·감사 로그 운영 기준 — 미니데이터</title>
+<meta name="description" content="권한을 가진 사람의 정상 접속이 가장 큰 사각지대다. 망분리 환경에서 웹 기반 원격 DB 관리(RemoteSQL 계열)로 접속 경로를 한 곳으로 모으고, 프록시 계정에 세션을 태깅하고, SQL을 지문으로 결재해 승인된 문장만 실행하며, 대량 조회·반출을 임계값으로 막고, 감사 로그로 이상 행위를 탐지하는 운영 기준을 정리했다. 결재가 새벽 장애를 막지 않도록 긴급 경로를 설계하는 방법까지.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="운영 DB에 사람이 직접 붙지 않게 만든다 — RemoteSQL 접속 통제·SQL 결재·감사 로그 운영 기준 — 미니데이터">
+<meta property="og:description" content="권한을 가진 사람의 정상 접속이 가장 큰 사각지대다. 망분리 환경에서 웹 기반 원격 DB 관리(RemoteSQL 계열)로 접속 경로를 한 곳으로 모으고, 프록시 계정에 세션을 태깅하고, SQL을 지문으로 결재해 승인된 문장만 실행하며, 대량 조회·반출을 임계값으로 막고, 감사 로그로 이상 행위를 탐지하는 운영 기준을 정리했다. 결재가 새벽 장애를 막지 않도록 긴급 경로를 설계하는 방법까지.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-remotesql-db-access-governance/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">운영 설계 노트 29 · DB 접근 거버넌스</p>
+    <h1>운영 DB에 사람이 직접 붙지 않게 만든다 — RemoteSQL 접속 통제·SQL 결재·감사 로그 운영 기준</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>13분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/RemoteSQL/">#RemoteSQL</a><a class="chip" href="/tags/DB%20%EC%A0%91%EA%B7%BC%EC%A0%9C%EC%96%B4/">#DB 접근제어</a><a class="chip" href="/tags/%EA%B0%90%EC%82%AC/">#감사</a><a class="chip" href="/tags/%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4/">#개인정보</a><a class="chip" href="/tags/%EA%B1%B0%EB%B2%84%EB%84%8C%EC%8A%A4/">#거버넌스</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-사각지대는-권한이-없는-사람이-아니라-권한이-있는-사람이다">1. 사각지대는 "권한이 없는 사람"이 아니라 "권한이 있는 사람"이다</a></li><li class="lvl-2"><a href="#2-구조--접속-경로를-한-곳으로-모은다">2. 구조 — 접속 경로를 한 곳으로 모은다</a></li><li class="lvl-2"><a href="#3-경로-통제--직접-접속을-불가능하게-만든다">3. 경로 통제 — 직접 접속을 "불가능"하게 만든다</a></li><li class="lvl-2"><a href="#4-sql-결재--승인된-문장만-실행을-어떻게-보장하나">4. SQL 결재 — "승인된 문장만 실행"을 어떻게 보장하나</a></li><li class="lvl-2"><a href="#5-대량-추출조회-통제--읽었는가보다-얼마나-나갔는가">5. 대량 추출·조회 통제 — "읽었는가"보다 "얼마나 나갔는가"</a></li><li class="lvl-2"><a href="#6-감사-로그--사고-후에-쓸-수-있어야-감사다">6. 감사 로그 — 사고 후에 쓸 수 있어야 감사다</a></li><li class="lvl-2"><a href="#7-장애-대응과의-충돌--새벽-3시에-결재를-받을-수는-없다">7. 장애 대응과의 충돌 — 새벽 3시에 결재를 받을 수는 없다</a></li><li class="lvl-2"><a href="#8-정리--운영-파라미터가-아니라-운영-규칙">8. 정리 — 운영 파라미터가 아니라 운영 규칙</a></li><li class="lvl-2"><a href="#9-체크리스트">9. 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-사각지대는-권한이-없는-사람이-아니라-권한이-있는-사람이다">1. 사각지대는 "권한이 없는 사람"이 아니라 "권한이 있는 사람"이다</a></li><li class="lvl-2"><a href="#2-구조--접속-경로를-한-곳으로-모은다">2. 구조 — 접속 경로를 한 곳으로 모은다</a></li><li class="lvl-2"><a href="#3-경로-통제--직접-접속을-불가능하게-만든다">3. 경로 통제 — 직접 접속을 "불가능"하게 만든다</a></li><li class="lvl-2"><a href="#4-sql-결재--승인된-문장만-실행을-어떻게-보장하나">4. SQL 결재 — "승인된 문장만 실행"을 어떻게 보장하나</a></li><li class="lvl-2"><a href="#5-대량-추출조회-통제--읽었는가보다-얼마나-나갔는가">5. 대량 추출·조회 통제 — "읽었는가"보다 "얼마나 나갔는가"</a></li><li class="lvl-2"><a href="#6-감사-로그--사고-후에-쓸-수-있어야-감사다">6. 감사 로그 — 사고 후에 쓸 수 있어야 감사다</a></li><li class="lvl-2"><a href="#7-장애-대응과의-충돌--새벽-3시에-결재를-받을-수는-없다">7. 장애 대응과의 충돌 — 새벽 3시에 결재를 받을 수는 없다</a></li><li class="lvl-2"><a href="#8-정리--운영-파라미터가-아니라-운영-규칙">8. 정리 — 운영 파라미터가 아니라 운영 규칙</a></li><li class="lvl-2"><a href="#9-체크리스트">9. 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>운영 설계 노트 · DB 접근 거버넌스</strong><br />
+대상: 웹 기반 원격 DB 관리·SQL 결재(RemoteSQL 계열) + DB 접근제어 + 감사 로그<br />
+근거: 제품 공개 자료(망분리 환경의 웹 기반 원격 DB 관리, JDBC 표준 연동, 접속 승인 프로세스, 결과 마스킹, 암호화 통신), 접근통제·감사의 일반 원칙, 개인정보 안전성 확보조치 기준의 접속기록 보관 개념.<br />
+<strong>이 글에는 랩 실측값이 없고, 사내 정책값도 쓰지 않았다.</strong> 임계값·보관 기간처럼 조직마다 다른 값은 "어떻게 정하는가"로만 적었다.<br />
+결론부터: 접근 통제의 목적은 <strong>사람을 막는 것이 아니라 행위를 증명 가능하게 만드는 것</strong>이다. 직접 접속을 없애고, 승인된 SQL만 실행되게 하고, 모든 실행을 원본 그대로 남기면 — 장애 대응 속도는 오히려 빨라진다. 무엇이 실행됐는지 로그에 있기 때문이다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-근거-범위">0. 이 글의 근거 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RemoteSQL 계열 제품의 기능</td>
+<td><strong>공개 자료 기준</strong> (웹 기반, 망분리, Oracle·PostgreSQL·Tibero 등, JDBC 표준 연동, 접속 승인, 데이터 마스킹, 암호화 통신)</td>
+</tr>
+<tr>
+<td>결재·감사 설계</td>
+<td><strong>일반 원칙 + 내가 쓰는 순서.</strong> 제품 기능이 아니라 운영 규칙이다</td>
+</tr>
+<tr>
+<td>임계값·보관 기간</td>
+<td><strong>쓰지 않았다.</strong> 조직의 규정·업무량으로 정하는 값이다</td>
+</tr>
+<tr>
+<td>법적 요건</td>
+<td><strong>개념만</strong> (접속기록 보관 의무, 목적 제한). 실제 값은 법무·보호부서 확인</td>
+</tr>
+<tr>
+<td>사내 구성·계정·시스템명</td>
+<td><strong>쓰지 않는다</strong></td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="1-사각지대는-권한이-없는-사람이-아니라-권한이-있는-사람이다">1. 사각지대는 "권한이 없는 사람"이 아니라 "권한이 있는 사람"이다</h2>
+<p>DB 접근 통제를 이야기할 때 대부분이 떠올리는 것은 외부 공격자다. 그런데 실제 유출 사고의 상당 부분은 <strong>정상 계정으로, 정상 시간에, 정상 도구로</strong> 일어난다. DBA·개발자·협력사 직원은 업무상 운영 DB에 붙을 권한을 갖고 있고, 그 권한은 대개 "필요한 만큼"보다 넓다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>통제 없을 때</th>
+<th>실제로 일어나는 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>개인 계정으로 직접 접속</td>
+<td>누가 봤는지 DB 로그에는 계정만 남는다</td>
+</tr>
+<tr>
+<td>조회 건수 제한 없음</td>
+<td><code>SELECT *</code> 한 번으로 수십만 건이 PC로</td>
+</tr>
+<tr>
+<td>결과 마스킹 없음</td>
+<td>화면에 주민번호가 그대로</td>
+</tr>
+<tr>
+<td>다운로드 자유</td>
+<td>엑셀 파일이 메일로 나간다</td>
+</tr>
+<tr>
+<td>변경 이력 없음</td>
+<td>UPDATE 전 값을 아무도 모른다</td>
+</tr>
+<tr>
+<td>결재 없는 DDL</td>
+<td>점검 시간에 인덱스가 사라진다</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 필요한 것은 방화벽 한 겹이 아니라 <strong>경로·행위·증적의 세 겹</strong>이다. RemoteSQL 계열 도구는 이 세 겹을 한 곳에 모으는 역할을 한다.</p>
+<hr />
+<h2 id="2-구조--접속-경로를-한-곳으로-모은다">2. 구조 — 접속 경로를 한 곳으로 모은다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">[사용자 PC]  브라우저(웹) ── 암호화 통신 ──┐
+                                          ▼
+                                   [원격 DB 관리 포털]
+                                   ├─ 인증(LDAP·SSO·2차 인증)
+                                   ├─ 권한(DB·스키마·SQL 유형)
+                                   ├─ 결재(사전/사후/긴급)
+                                   ├─ 실행(프록시 계정)
+                                   └─ 결과 마스킹·반출 통제
+                                          │ JDBC
+                                          ▼
+                                     [운영 DB]</code></pre></div>
+<p>공개 자료 기준으로 이런 도구의 특징은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>기능</th>
+<th>뜻</th>
+<th>운영에서 중요한 이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>웹 기반</td>
+<td>클라이언트 설치 없이 브라우저에서</td>
+<td>망분리·재택 환경에서도 같은 통제</td>
+</tr>
+<tr>
+<td>다중 DBMS</td>
+<td>Oracle·PostgreSQL·Tibero 등</td>
+<td>DB마다 다른 도구를 쓰면 정책이 흩어진다</td>
+</tr>
+<tr>
+<td>JDBC 표준 연동</td>
+<td>기존 DB 접근제어와 연결</td>
+<td>접근제어·감사와 이중으로 관리하지 않는다</td>
+</tr>
+<tr>
+<td>접속 승인 프로세스</td>
+<td>접속 자체를 결재</td>
+<td>망분리 환경에서 "왜 붙었나"를 남긴다</td>
+</tr>
+<tr>
+<td>결과 마스킹</td>
+<td>조회 결과의 민감 컬럼 가림</td>
+<td>화면·복사·다운로드 단계에서 막는다</td>
+</tr>
+<tr>
+<td>암호화 통신</td>
+<td>구간 암호화</td>
+<td>망분리 우회 구간을 만들지 않는다</td>
+</tr>
+<tr>
+<td>가상 테이블(확장형)</td>
+<td>원천 노출 없이 일부만 공개</td>
+<td>개발·분석용 조회 범위를 줄인다</td>
+</tr>
+</tbody>
+</table></div>
+<p>핵심은 <strong>DB로 가는 길이 하나</strong>가 되는 것이다. 길이 하나면 정책도 하나, 로그도 하나다.</p>
+<h2 id="3-경로-통제--직접-접속을-불가능하게-만든다">3. 경로 통제 — 직접 접속을 "불가능"하게 만든다</h2>
+<p>정책 문서에 "직접 접속 금지"라고 쓰는 것과 실제로 못 붙게 만드는 것은 다르다. 아래를 모두 해야 "불가능"해진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>조치</th>
+<th>확인 방법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>네트워크</td>
+<td>DB 리스너에 <strong>포털 서버 IP만</strong> 허용</td>
+<td><code>tnsnames</code>·방화벽 정책·<code>pg_hba.conf</code></td>
+</tr>
+<tr>
+<td>계정</td>
+<td>사람이 쓰는 DB 계정의 비밀번호를 <strong>아무도 모른다</strong>(볼트·에이전트 주입)</td>
+<td>계정 목록 대조, 비밀번호 변경 이력</td>
+</tr>
+<tr>
+<td>도구</td>
+<td>개인 PC의 SQL 클라이언트 실행 차단(필요 시 화이트리스트)</td>
+<td>단말 관리 정책</td>
+</tr>
+<tr>
+<td>DB</td>
+<td>접속 로그·세션 추적(<code>DBMS_APPLICATION_INFO</code>, <code>application_name</code> 등)</td>
+<td>DB 세션 목록에 포털 외 출처가 있는지</td>
+</tr>
+<tr>
+<td>예외</td>
+<td>직접 접속이 필요한 정당한 업무(백업·복제)는 <strong>별도 계정·별도 경로</strong>로 분리</td>
+<td>예외 목록과 승인 근거</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="31-프록시-계정--세션-태깅">3.1 프록시 계정 + 세션 태깅</h3>
+<p>포털이 DB에 붙을 때 쓰는 계정은 <strong>사람마다 하나가 아니라, 포털이 관리하는 실행 계정</strong>이다. 그러면 DB 로그에는 실행 계정만 남는다. 이때 "누가"를 남기는 것이 세션 태깅이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>DB</th>
+<th>태깅 수단</th>
+<th>남는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td><code>DBMS_APPLICATION_INFO.SET_MODULE/ACTION/CLIENT_INFO</code></td>
+<td>사용자 ID·요청 번호·결재 번호</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>application_name</code>, <code>SET LOCAL</code> 파라미터</td>
+<td>요청 ID·사용자</td>
+</tr>
+<tr>
+<td>MySQL</td>
+<td><code>SET @user</code>, <code>performance_schema</code> 세션 속성</td>
+<td>요청 ID·사용자</td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td><code>sp_set_session_context</code></td>
+<td>요청 ID·사용자</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 태깅이 없으면 사고 조사 때 "실행 계정이 실행했다"까지만 나오고 멈춘다. <strong>DB 감사 로그와 포털 감사 로그를 잇는 유일한 키가 세션 태그</strong>이므로, 도구가 지원하는지 도입 전에 확인해야 한다.</p>
+<h3 id="32-비상-계정break-glass">3.2 비상 계정(break-glass)</h3>
+<p>직접 접속을 막으면 반드시 "포털이 죽었을 때"가 문제가 된다. 비상 계정은 <strong>없애는 것이 아니라 봉인</strong>한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>보관</td>
+<td>물리적 봉인 또는 볼트, 보관자 2인</td>
+</tr>
+<tr>
+<td>사용 조건</td>
+<td>포털 장애·긴급 복구 등 사전에 적은 조건만</td>
+</tr>
+<tr>
+<td>사용 절차</td>
+<td>사용 → 즉시 통보 → <strong>사후 승인</strong> → 사유 기록</td>
+</tr>
+<tr>
+<td>사용 후</td>
+<td>비밀번호 즉시 회전, 세션 로그·DB 로그 대조</td>
+</tr>
+<tr>
+<td>리허설</td>
+<td>반기 1회, 봉인 해제·재봉인 절차 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p>비상 계정이 없으면 사람들은 "몰래 만든 계정"을 만든다. 그게 진짜 사각지대다.</p>
+<hr />
+<h2 id="4-sql-결재--승인된-문장만-실행을-어떻게-보장하나">4. SQL 결재 — "승인된 문장만 실행"을 어떻게 보장하나</h2>
+<h3 id="41-요청-유형을-나눈다">4.1 요청 유형을 나눈다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>유형</th>
+<th>예</th>
+<th>결재</th>
+<th>기본 통제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>단순 조회</td>
+<td>장애 확인, 건수 확인</td>
+<td>자동 승인 또는 사후</td>
+<td>행 수 제한, 마스킹</td>
+</tr>
+<tr>
+<td>대량 조회</td>
+<td>리포트 추출, 정산 대조</td>
+<td><strong>사전 결재</strong></td>
+<td>목적·기간·컬럼·행 수 명시</td>
+</tr>
+<tr>
+<td>데이터 변경(DML)</td>
+<td>보정 UPDATE</td>
+<td>사전 결재 + 백업</td>
+<td>변경 전후 이미지, 롤백 SQL</td>
+</tr>
+<tr>
+<td>구조 변경(DDL)</td>
+<td>인덱스·컬럼 추가</td>
+<td>사전 결재 + 리뷰</td>
+<td>실행 창, 롤백 계획</td>
+</tr>
+<tr>
+<td>권한 변경</td>
+<td>GRANT, 계정</td>
+<td>별도 결재선</td>
+<td>최소 권한 검토</td>
+</tr>
+<tr>
+<td>반출</td>
+<td>파일 다운로드</td>
+<td>사전 결재</td>
+<td>암호화·보관 기간</td>
+</tr>
+</tbody>
+</table></div>
+<p>유형을 나누지 않으면 모든 요청이 같은 결재선을 타서 <strong>중요한 요청이 묻히거나, 사소한 요청이 지연</strong>된다.</p>
+<h3 id="42-결재-문서에-반드시-들어갈-것">4.2 결재 문서에 반드시 들어갈 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>대상(DB·스키마·테이블)</td>
+<td>범위를 흐리게 두면 승인도 흐려진다</td>
+</tr>
+<tr>
+<td><strong>SQL 원문</strong></td>
+<td>말로 된 요청은 실행 시점에 달라진다</td>
+</tr>
+<tr>
+<td>예상 행 수·결과 크기</td>
+<td>대량 여부를 판단하는 근거</td>
+</tr>
+<tr>
+<td>실행 시간대·횟수</td>
+<td>야간·반복 실행 통제</td>
+</tr>
+<tr>
+<td>목적(업무·티켓 번호)</td>
+<td>사후에 "왜"를 증명</td>
+</tr>
+<tr>
+<td>롤백·백업 계획(DML·DDL)</td>
+<td>되돌릴 수 있는가</td>
+</tr>
+<tr>
+<td>검증 방법</td>
+<td>실행 후 무엇으로 확인하나</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="43-실행-시점의-통제--승인과-실행-사이를-잇는-것">4.3 실행 시점의 통제 — 승인과 실행 사이를 잇는 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>통제</th>
+<th>방법</th>
+<th>막는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SQL 지문(fingerprint)</strong></td>
+<td>리터럴을 정규화한 해시로 승인 문장과 실행 문장 대조</td>
+<td>승인 후 문장 바꿔치기</td>
+</tr>
+<tr>
+<td>바인드 범위</td>
+<td>승인된 값 범위·개수 확인</td>
+<td>같은 SQL로 범위를 넓히기</td>
+</tr>
+<tr>
+<td>실행 횟수·유효기간</td>
+<td>승인당 N회, 기한까지</td>
+<td>승인 재사용</td>
+</tr>
+<tr>
+<td><strong>3자 실행</strong></td>
+<td>요청자 ≠ 실행자(DBA가 대신 실행)</td>
+<td>권한자 단독 실행</td>
+</tr>
+<tr>
+<td>예약 실행</td>
+<td>정해진 시각에만</td>
+<td>업무 시간 침범</td>
+</tr>
+<tr>
+<td>사전 점검</td>
+<td>실행 전 계획·락 확인</td>
+<td>대량 변경이 서비스를 멈춤</td>
+</tr>
+</tbody>
+</table></div>
+<p>SQL 지문은 "같은 문장"을 정의하는 가장 실용적인 방법이다. 다만 지문만으로는 <strong>바인드 값</strong>이 달라질 수 있으므로, "지문 + 바인드 프로파일 + 최대 행 수"를 함께 승인하는 편이 안전하다.</p>
+<h3 id="44-결재가-병목이-되지-않게">4.4 결재가 병목이 되지 않게</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>문제</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>승인자가 자리에 없다</td>
+<td>대결자·위임 결재, 승인 SLA(예: 30분)</td>
+</tr>
+<tr>
+<td>반복되는 같은 요청</td>
+<td>템플릿 SQL·정기 승인(기간·횟수 한정)</td>
+</tr>
+<tr>
+<td>새벽 장애</td>
+<td>온콜 사전 승인, 긴급 사후 승인 경로</td>
+</tr>
+<tr>
+<td>승인은 많은데 실행은 안 함</td>
+<td>승인 만료, 미실행 승인 정리</td>
+</tr>
+<tr>
+<td>반려 사유가 불명확</td>
+<td>반려 코드(범위·목적·백업·시간) 표준화</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="5-대량-추출조회-통제--읽었는가보다-얼마나-나갔는가">5. 대량 추출·조회 통제 — "읽었는가"보다 "얼마나 나갔는가"</h2>
+<p>조회는 안전한 행위처럼 보이지만, 개인정보 유출의 대부분은 조회로 시작한다. 통제는 세 지점에 건다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지점</th>
+<th>통제</th>
+<th>예</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>문장</td>
+<td><code>WHERE</code> 없는 조회, <code>SELECT *</code>, 카티션 조인 차단</td>
+<td>정책 위반 시 실행 전 차단</td>
+</tr>
+<tr>
+<td>결과</td>
+<td>행 수 임계값, 민감 컬럼 마스킹, 샘플링</td>
+<td>초과 시 결재 또는 차단</td>
+</tr>
+<tr>
+<td>반출</td>
+<td>다운로드·클립보드·인쇄 통제</td>
+<td>승인된 형식·건수만</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="51-임계값은-감이-아니라-기준선으로">5.1 임계값은 감이 아니라 기준선으로</h3>
+<p>임계값을 낮게 잡으면 정상 업무가 막히고, 높게 잡으면 통제가 없다. 기준선을 만드는 순서는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">① 업무별 정상 조회 패턴을 2~4주 수집한다 (사용자·테이블·행 수·시간대)
+② 상위 95~99% 구간을 정상 범위로 정의한다
+③ 그 위를 "결재 필요", 훨씬 위를 "차단"으로 나눈다
+④ 오탐률을 주기적으로 측정해 임계값을 다시 맞춘다</code></pre></div>
+<p><strong>임계값은 한 번 정하고 끝나지 않는다.</strong> 신규 업무가 생기면 정상 범위가 바뀐다. 분기마다 재계산하지 않으면 1년 뒤에는 아무도 임계값을 신뢰하지 않는다.</p>
+<h3 id="52-마스킹은-결과-단계에서">5.2 마스킹은 결과 단계에서</h3>
+<p>암호화(1번 글 1부)가 저장 단계라면, 결과 마스킹은 <strong>보는 단계</strong>다. 둘은 대체재가 아니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>저장</th>
+<th>조회 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원본이 꼭 필요한 업무(본인 확인)</td>
+<td>암호화</td>
+<td>권한 있으면 복호화 표시</td>
+</tr>
+<tr>
+<td>일반 상담·CS</td>
+<td>암호화</td>
+<td>뒤 4자리만</td>
+</tr>
+<tr>
+<td>분석·통계</td>
+<td>암호화 또는 집계 테이블</td>
+<td>집계값만</td>
+</tr>
+<tr>
+<td>개발·테스트</td>
+<td>비식별(TDM)</td>
+<td>원본 없음</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="6-감사-로그--사고-후에-쓸-수-있어야-감사다">6. 감사 로그 — 사고 후에 쓸 수 있어야 감사다</h2>
+<h3 id="61-남겨야-할-것">6.1 남겨야 할 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>누가(사용자·부서·IP·단말)</td>
+<td>책임 소재</td>
+</tr>
+<tr>
+<td>언제(시작·종료·소요)</td>
+<td>시간대 이상 탐지</td>
+</tr>
+<tr>
+<td>어디에(DB·스키마·테이블·컬럼)</td>
+<td>영향 범위</td>
+</tr>
+<tr>
+<td>무엇을(SQL 원문·지문·바인드)</td>
+<td>재현·증명</td>
+</tr>
+<tr>
+<td>몇 건(결과 행 수·반출 건수)</td>
+<td>유출 규모</td>
+</tr>
+<tr>
+<td>결과(성공·실패·정책 위반)</td>
+<td>시도와 성공 구분</td>
+</tr>
+<tr>
+<td>승인(결재 번호·승인자)</td>
+<td>절차 준수</td>
+</tr>
+<tr>
+<td>변경 전후(DML·DDL)</td>
+<td>복구·비교</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="62-로그-자체를-보호한다">6.2 로그 자체를 보호한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>위험</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>로그에 개인정보가 그대로</td>
+<td>로그 저장 시 민감 컬럼 마스킹</td>
+</tr>
+<tr>
+<td>로그 변조</td>
+<td>해시 체인·WORM·별도 서버</td>
+</tr>
+<tr>
+<td>로그 삭제</td>
+<td>보관 기간·삭제 권한 분리</td>
+</tr>
+<tr>
+<td>로그 유실</td>
+<td>전송 실패 알람, 버퍼링</td>
+</tr>
+<tr>
+<td>보관 기간 미준수</td>
+<td>규정별 최장 요건에 맞춘다</td>
+</tr>
+</tbody>
+</table></div>
+<p>개인정보 안전성 확보조치 기준은 접속기록 보관 기간을 정하고 있고(일반 1년, 일정 규모·민감정보 처리 시 2년), 금융권은 전자금융감독규정상 더 긴 기간이 붙는다. <strong>가장 긴 요건에 맞추고, 그 근거를 문서에 적어 두는 것</strong>이 안전하다.</p>
+<h3 id="63-이상-탐지-규칙--처음에는-5개면-충분하다">6.3 이상 탐지 규칙 — 처음에는 5개면 충분하다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>신호</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>야간·휴일 실행</td>
+<td>업무 시간 외 성공 실행</td>
+<td>정상 업무가 아닐 확률</td>
+</tr>
+<tr>
+<td>신규 테이블 첫 접근</td>
+<td>사용자별 처음 보는 테이블</td>
+<td>권한 밖 탐색</td>
+</tr>
+<tr>
+<td>행 수 급증</td>
+<td>사용자·테이블별 행 수가 기준선 대비 급증</td>
+<td>대량 추출</td>
+</tr>
+<tr>
+<td>민감 컬럼 대량 조회</td>
+<td>PII 컬럼 + 큰 행 수</td>
+<td>유출 직전</td>
+</tr>
+<tr>
+<td>정책 위반 반복</td>
+<td>차단·거부가 같은 사용자에게 반복</td>
+<td>우회 시도</td>
+</tr>
+</tbody>
+</table></div>
+<p>여기에 두 개를 더 붙이면 실효가 커진다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>규칙</th>
+<th>신호</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>승인 없는 실행</td>
+<td>결재 번호가 없는 실행(있어서는 안 되는 상태)</td>
+</tr>
+<tr>
+<td>같은 SQL의 다계정 반복</td>
+<td>한 사람이 여러 계정으로 같은 조회</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="64-탐지는-기준선이-있어야-한다">6.4 탐지는 기준선이 있어야 한다</h3>
+<p>"야간에 실행하면 알람"은 오탐 지옥이다. 야간 배치·당직 업무가 있는 조직에서는 정상이다. 그래서 규칙마다 <strong>기준선</strong>을 붙인다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">사용자·테이블별 일일 행 수 → EWMA(지수가중이동평균)와 표준편차
+→ z 임계 초과 시 알람 (고정 임계값 대신)
+시간대는 사용자·업무별 정상 분포를 먼저 학습</code></pre></div>
+<p>정적 임계값은 업무가 바뀌면 바로 늙는다. 이동평균·분산 기반이 유지비가 낮다. (이 블로그의 통계 시리즈에서 같은 조건으로 비교한 적이 있다 — 고정 임계값이 오탐을 가장 많이 냈다.)</p>
+<h3 id="65-리뷰-리듬">6.5 리뷰 리듬</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>주기</th>
+<th>무엇을</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>일</td>
+<td>차단·거부 건수, 비정상 종료, 로그 전송 실패</td>
+</tr>
+<tr>
+<td>주</td>
+<td>승인 리드타임, 반려율, 야간 실행 목록, 신규 계정</td>
+</tr>
+<tr>
+<td>월</td>
+<td>사용자별 접근 프로파일 변화, 휴면 계정, 권한 과다</td>
+</tr>
+<tr>
+<td>분기</td>
+<td>임계값 재계산, 탐지 규칙 성능(오탐·미탐), 계정 정리</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="7-장애-대응과의-충돌--새벽-3시에-결재를-받을-수는-없다">7. 장애 대응과의 충돌 — 새벽 3시에 결재를 받을 수는 없다</h2>
+<p>접근 통제를 도입하면 반드시 나오는 반발이 "장애 때 못 쓴다"이다. 이건 실제 문제이므로 설계로 답한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>설계</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>야간 장애 1차 확인</td>
+<td><strong>온콜 사전 승인</strong>: 읽기 전용·진단 SQL 템플릿은 결재 없이 실행, 사후 기록</td>
+</tr>
+<tr>
+<td>긴급 변경</td>
+<td>긴급 결재: 실행 후 30분 내 사후 승인, 미승인 시 자동 통보</td>
+</tr>
+<tr>
+<td>포털 장애</td>
+<td>비상 계정(봉인) 사용 절차, 사용 후 회전</td>
+</tr>
+<tr>
+<td>장시간 작업</td>
+<td>예약 실행·백그라운드 실행, 세션 타임아웃 분리</td>
+</tr>
+<tr>
+<td>승인자 부재</td>
+<td>대결자·자동 승인 규칙(읽기 전용·비PII)</td>
+</tr>
+</tbody>
+</table></div>
+<p>핵심은 <strong>"빠른 길"을 없애는 것이 아니라, 빠른 길에도 기록이 남게</strong> 하는 것이다. 기록 없는 빠른 길을 허용하면 그 길이 일상이 된다.</p>
+<h3 id="71-리허설로-증명한다">7.1 리허설로 증명한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>리허설</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>포털 장애</td>
+<td>비상 계정으로 복구까지 걸린 시간</td>
+</tr>
+<tr>
+<td>긴급 결재</td>
+<td>사후 승인 누락 없이 종료되는가</td>
+</tr>
+<tr>
+<td>대량 추출 차단</td>
+<td>임계값 초과 시 결재로 유도되는가</td>
+</tr>
+<tr>
+<td>감사 로그 복원</td>
+<td>6개월 전 실행 1건을 찾을 수 있는가</td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 항목이 가장 중요하다. <strong>감사 로그는 "있다"가 아니라 "찾을 수 있다"가 기준</strong>이다.</p>
+<hr />
+<h2 id="8-정리--운영-파라미터가-아니라-운영-규칙">8. 정리 — 운영 파라미터가 아니라 운영 규칙</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>규칙 한 줄</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>경로</td>
+<td>DB로 가는 길은 하나, 예외는 봉인된 비상 계정뿐</td>
+</tr>
+<tr>
+<td>계정</td>
+<td>사람은 자기 계정으로 인증하고, DB에는 프록시 계정 + 세션 태그로 남는다</td>
+</tr>
+<tr>
+<td>결재</td>
+<td>승인된 문장(지문)과 실행 문장이 같아야 하고, 범위는 바인드로 확인한다</td>
+</tr>
+<tr>
+<td>조회</td>
+<td>임계값은 기준선에서 나오고, 분기마다 다시 계산한다</td>
+</tr>
+<tr>
+<td>증적</td>
+<td>로그는 마스킹해서 보관하고, 변조를 막고, 찾을 수 있어야 한다</td>
+</tr>
+<tr>
+<td>긴급</td>
+<td>빠른 길을 없애지 말고, 기록이 남는 빠른 길을 만든다</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="9-체크리스트">9. 체크리스트</h2>
+<p><strong>경로</strong>
+- [ ] DB 리스너가 포털 IP만 허용하는가
+- [ ] 사람이 쓰는 DB 계정의 비밀번호를 아무도 모르는가
+- [ ] DB 세션 목록에 포털 외 출처가 없는가(주기 점검)
+- [ ] 비상 계정이 봉인·이중 보관되고, 사용 후 회전되는가
+- [ ] 세션 태깅(모듈·액션·요청 ID)이 DB까지 전달되는가</p>
+<p><strong>결재</strong>
+- [ ] 요청 유형별 결재선과 SLA가 있는가
+- [ ] 결재 문서에 SQL 원문·범위·행 수·롤백이 들어가는가
+- [ ] 실행 시 SQL 지문과 바인드 범위를 대조하는가
+- [ ] 승인 유효기간·횟수 제한이 있는가
+- [ ] 반려 사유 코드가 표준화돼 있는가</p>
+<p><strong>조회·반출</strong>
+- [ ] <code>WHERE</code> 없는 조회·<code>SELECT *</code>가 차단되는가
+- [ ] 결과 행 수 임계값이 업무 기준선에서 나왔는가
+- [ ] 민감 컬럼이 결과 단계에서 마스킹되는가
+- [ ] 다운로드·클립보드·인쇄가 통제되는가
+- [ ] 임계값 재계산 주기가 정해져 있는가</p>
+<p><strong>감사</strong>
+- [ ] 8개 필수 항목이 모두 기록되는가
+- [ ] 로그에 개인정보가 마스킹되어 저장되는가
+- [ ] 로그 변조 방지(해시·WORM·분리 보관)가 있는가
+- [ ] 보관 기간이 가장 긴 규정 요건을 만족하는가
+- [ ] 탐지 규칙 5~7개와 기준선이 운영되는가
+- [ ] 6개월 전 실행 1건을 실제로 찾아본 적이 있는가</p>
+<hr />
+<p><em>미니데이터 — 접근 통제는 느리게 만드는 장치가 아니라, 무슨 일이 있었는지 끝까지 말할 수 있게 만드는 장치입니다. 이 글은 공개된 제품 자료와 일반 원칙에 기반했고, 사내 정책값·계정·시스템명은 쓰지 않았습니다.</em></p>
+<hr />
+<p><em>이 글의 3계층(경로·행위·증적)과 결재 문서 항목은 실무 치트시트 시리즈의 거버넌스 장에 체크리스트로 묶어 두었습니다.</em></p>
+<hr />
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pgvector-rag/"><span>이전 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a><a class="pn next" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>다음 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "운영 DB에 사람이 직접 붙지 않게 만든다 — RemoteSQL 접속 통제·SQL 결재·감사 로그 운영 기준", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "권한을 가진 사람의 정상 접속이 가장 큰 사각지대다. 망분리 환경에서 웹 기반 원격 DB 관리(RemoteSQL 계열)로 접속 경로를 한 곳으로 모으고, 프록시 계정에 세션을 태깅하고, SQL을 지문으로 결재해 승인된 문장만 실행하며, 대량 조회·반출을 임계값으로 막고, 감사 로그로 이상 행위를 탐지하는 운영 기준을 정리했다. 결재가 새벽 장애를 막지 않도록 긴급 경로를 설계하는 방법까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-remotesql-db-access-governance/", "keywords": "RemoteSQL, DB 접근제어, 감사, 개인정보, 거버넌스, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 34편">
+<meta name="description" content="PostgreSQL 태그의 글 35편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 34편">
+<meta property="og:description" content="PostgreSQL 태그의 글 35편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=dbc134e5">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -39,10 +39,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">34편의 글</p>
+  <p class="lede">35편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|CDC|무중단 전환|실측">
+  <div class="cards"><article class="card" data-tags="ZFS|Oracle|PostgreSQL|MySQL|스토리지|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-zfs-db-storage-tuning/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>23분</span>
+      <span class="series">운영 설계 노트 27 · ZFS × DB 스토리지</span>
+    </div>
+    <h2>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</h2>
+    <p class="card-desc">ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.</p>
+    <div class="card-tags"><span class="tag">#ZFS</span><span class="tag">#Oracle</span><span class="tag">#PostgreSQL</span><span class="tag">#MySQL</span><span class="tag">#스토리지</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|CDC|무중단 전환|실측">
   <a class="card-hit" href="/posts/2026-12-11-zero-downtime-cutover-761ms/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>

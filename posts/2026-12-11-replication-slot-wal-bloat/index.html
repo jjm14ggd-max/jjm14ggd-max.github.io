@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=dbc134e5">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -185,7 +185,7 @@
 <p><strong>"구독자가 죽었다"는 구독자 쪽 사건이 아니다.</strong> 게시자의 디스크 사건이고, 게시자는 그 사실을 TPS로도 오류로도 알려주지 않는다. 슬롯 잔량을 게시자 모니터링의 1급 지표로 올려야 한다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pgvector-rag/"><span>이전 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a><a class="pn next" href="/posts/2026-12-11-sequence-sync-cutover-trap/"><span>다음 글</span><strong>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-remotesql-db-access-governance/"><span>이전 글</span><strong>운영 DB에 사람이 직접 붙지 않게 만든다 — RemoteSQL 접속 통제·SQL 결재·감사 로그 운영 기준</strong></a><a class="pn next" href="/posts/2026-12-11-safedb-tdm-informatica-governance/"><span>다음 글</span><strong>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "구독자 적용을 멈추고 30초간 계속 썼더니 게시자는 100.4MB의 WAL을 보관했다(3.34MB/s). 게시자 TPS는 1,093, 쓰기 오류는 0건 — 게시자는 아무 문제 없이 계속 쓴다. 이게 왜 위험한지, 무엇을 지표로 봐야 하는지(pg_wal 크기가 아니라 restart_lsn과의 차이), 그리고 한계 안에서 돌아왔을 때 100MB를 4.7초에 소화한 기록.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/", "keywords": "PostgreSQL, CDC, 복제슬롯, 장애대응"}</script>
 </article></main>
 <footer class="site-foot">

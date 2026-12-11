@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=dbc134e5">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body>
@@ -175,7 +175,7 @@ DETAIL:  Key (id)=(1) already exists.</code></pre></div>
 <p>3번을 자동화하지 않으면, 컷오버는 "성공"으로 기록되고 장애는 그 뒤에 시작된다.</p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>이전 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a><a class="pn next" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>다음 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-safedb-tdm-informatica-governance/"><span>이전 글</span><strong>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층</strong></a><a class="pn next" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>다음 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/", "keywords": "PostgreSQL, CDC, 무중단 전환, 시퀀스"}</script>
 </article></main>
 <footer class="site-foot">

@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서 — 미니데이터</title>
+<meta name="description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서 — 미니데이터">
+<meta property="og:description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=69fae9cd">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">운영 설계 노트 27 · ZFS × DB 스토리지</p>
+    <h1>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>23분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/ZFS/">#ZFS</a><a class="chip" href="/tags/Oracle/">#Oracle</a><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/MySQL/">#MySQL</a><a class="chip" href="/tags/%EC%8A%A4%ED%86%A0%EB%A6%AC%EC%A7%80/">#스토리지</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-사건--db는-8k씩-고치는데-zfs는-128k씩-다시-쓴다">1. 사건 — DB는 8K씩 고치는데 ZFS는 128K씩 다시 쓴다</a></li><li class="lvl-2"><a href="#2-recordsize--db-페이지와-같은-단위로-쓰기">2. recordsize — DB 페이지와 같은 단위로 쓰기</a></li><li class="lvl-2"><a href="#3-ashift--vdev를-만드는-그-순간에-끝나는-결정">3. ashift — vdev를 만드는 그 순간에 끝나는 결정</a></li><li class="lvl-2"><a href="#4-arc-vs-db-버퍼-풀--같은-데이터를-두-번-들고-있지-않게">4. ARC vs DB 버퍼 풀 — 같은 데이터를 두 번 들고 있지 않게</a></li><li class="lvl-2"><a href="#5-zil과-slog--동기-쓰기가-어디서-기다리는가">5. ZIL과 SLOG — 동기 쓰기가 어디서 기다리는가</a></li><li class="lvl-2"><a href="#6-스냅샷과-클론--테스트-db를-뜨는-가장-싼-방법">6. 스냅샷과 클론 — 테스트 DB를 뜨는 가장 싼 방법</a></li><li class="lvl-2"><a href="#7-모니터링--무엇을-어떤-주기로-보나">7. 모니터링 — 무엇을 어떤 주기로 보나</a></li><li class="lvl-2"><a href="#8-체크리스트">8. 체크리스트</a></li><li class="lvl-2"><a href="#9-정리--이-노트에서-남는-다섯-문장">9. 정리 — 이 노트에서 남는 다섯 문장</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-근거-범위">0. 이 글의 근거 범위</a></li><li class="lvl-2"><a href="#1-사건--db는-8k씩-고치는데-zfs는-128k씩-다시-쓴다">1. 사건 — DB는 8K씩 고치는데 ZFS는 128K씩 다시 쓴다</a></li><li class="lvl-2"><a href="#2-recordsize--db-페이지와-같은-단위로-쓰기">2. recordsize — DB 페이지와 같은 단위로 쓰기</a></li><li class="lvl-2"><a href="#3-ashift--vdev를-만드는-그-순간에-끝나는-결정">3. ashift — vdev를 만드는 그 순간에 끝나는 결정</a></li><li class="lvl-2"><a href="#4-arc-vs-db-버퍼-풀--같은-데이터를-두-번-들고-있지-않게">4. ARC vs DB 버퍼 풀 — 같은 데이터를 두 번 들고 있지 않게</a></li><li class="lvl-2"><a href="#5-zil과-slog--동기-쓰기가-어디서-기다리는가">5. ZIL과 SLOG — 동기 쓰기가 어디서 기다리는가</a></li><li class="lvl-2"><a href="#6-스냅샷과-클론--테스트-db를-뜨는-가장-싼-방법">6. 스냅샷과 클론 — 테스트 DB를 뜨는 가장 싼 방법</a></li><li class="lvl-2"><a href="#7-모니터링--무엇을-어떤-주기로-보나">7. 모니터링 — 무엇을 어떤 주기로 보나</a></li><li class="lvl-2"><a href="#8-체크리스트">8. 체크리스트</a></li><li class="lvl-2"><a href="#9-정리--이-노트에서-남는-다섯-문장">9. 정리 — 이 노트에서 남는 다섯 문장</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>운영 설계 노트 · ZFS × DB 스토리지</strong><br />
+근거: OpenZFS 공식 문서(Workload Tuning · Module Parameters · Caching)와 Oracle·PostgreSQL·MySQL의 페이지 크기 기본값.<br />
+<strong>이 글에는 랩 실측값이 없다.</strong> 사내 구성·수치도 쓰지 않았다. 지어낸 숫자 대신 <strong>원리, 문서에 적힌 기본값, 그리고 내가 쓰는 판단 순서</strong>만 남겼다.<br />
+결론부터: ZFS에서 DB가 느려지는 첫 번째 이유는 디스크가 아니라 <strong>쓰기 단위의 불일치</strong>다. DB는 8K·16K 페이지를 랜덤으로 고치는데 ZFS는 레코드 전체를 읽어 새로 쓴다. <code>recordsize</code>를 DB 페이지에 맞추고, <code>ashift</code>를 vdev 만들 때 한 번만 제대로 정하고, ARC와 DB 버퍼 풀이 같은 데이터를 두 번 들고 있지 않게 한 다음에야 SLOG와 스냅샷 이야기가 의미를 가진다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-근거-범위">0. 이 글의 근거 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZFS의 쓰기 단위·ARC·ashift·SLOG 동작</td>
+<td><strong>OpenZFS 공식 문서 기준</strong>(Workload Tuning, Module Parameters, Caching)</td>
+</tr>
+<tr>
+<td>DB의 페이지·블록 크기 기본값</td>
+<td><strong>각 DB 문서 기준</strong> (Oracle <code>DB_BLOCK_SIZE</code> 8K, PostgreSQL <code>BLCKSZ</code> 8K, InnoDB <code>innodb_page_size</code> 16K)</td>
+</tr>
+<tr>
+<td>DB별 recordsize 권장 조합</td>
+<td><strong>OpenZFS 문서의 Database workloads 절 기준.</strong> 단, 문서는 버전에 따라 바뀐다(아래 2.4)</td>
+</tr>
+<tr>
+<td>쓰기 증폭 배수(8배·16배)</td>
+<td><strong>산술값.</strong> 128K ÷ 8K = 16, 128K ÷ 16K = 8. 측정값이 아니다</td>
+</tr>
+<tr>
+<td>실제 지연(ms·IOPS·처리량)</td>
+<td><strong>쓰지 않았다.</strong> 하드웨어·워크로드 의존이라 남의 숫자는 의미가 없다</td>
+</tr>
+<tr>
+<td>사내 스토리지 구성·용량·성능</td>
+<td><strong>쓰지 않는다.</strong> 아래 판단 순서와 체크리스트만 가져가면 된다</td>
+</tr>
+</tbody>
+</table></div>
+<p>숫자를 지어내면 면접 첫 질문에서 무너진다. "문서에 있는 것"과 "내가 정한 것"을 끝까지 구분해서 쓴다.</p>
+<hr />
+<h2 id="1-사건--db는-8k씩-고치는데-zfs는-128k씩-다시-쓴다">1. 사건 — DB는 8K씩 고치는데 ZFS는 128K씩 다시 쓴다</h2>
+<p>ZFS 위에 DB를 올리면 처음엔 잘 돈다. 문제는 <strong>데이터가 커진 뒤의 랜덤 갱신</strong>에서 나온다.</p>
+<ul>
+<li>DB는 8K(또는 16K) 페이지 하나를 골라 고친다. 그 페이지가 파일의 어디에 있든 상관없다.</li>
+<li>ZFS는 파일을 <code>recordsize</code>(기본 <strong>128K</strong>) 단위 레코드로 나눠 갖고, 레코드는 <strong>copy-on-write</strong>로 통째로 새로 쓴다.</li>
+<li>8K짜리 변경이 128K 레코드 안에 있으면, ZFS는 그 레코드를 <strong>어딘가에서 읽어와야</strong> 한다. OpenZFS 문서는 이때 읽는 곳이 ARC면 싸고 디스크면 비싸다고 적는다.</li>
+<li>그리고 새 레코드 128K를 쓴다. <strong>바꾼 것은 8K인데 쓴 것은 128K다.</strong></li>
+</ul>
+<p>OpenZFS 문서는 이 현상을 16KB 랜덤 쓰기(토렌트) 예로 설명하면서, 128KB 레코드에서 read-modify-write 오버헤드가 <strong>성능을 16배까지 떨어뜨릴 수 있다</strong>고 적는다. 8K 페이지 DB라면 같은 산수가 16배, 16K 페이지 DB라면 8배다. 이건 튜닝 파라미터 하나로 바꿀 수 있는 종류의 손실이 아니라 <strong>쓰기 단위를 맞추지 않은 설계의 비용</strong>이다.</p>
+<p>그래서 순서가 중요하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">① recordsize를 DB 페이지에 맞춘다        (쓰기 단위 일치)
+② ashift를 vdev 만들 때 정한다            (섹터 정렬, 나중에 못 바꿈)
+③ ARC와 DB 버퍼 풀의 몫을 나눈다           (이중 캐싱 제거)
+④ 그 다음에 ZIL/SLOG를 본다                (동기 쓰기 지연)
+⑤ 스냅샷·클론은 그 위에서 쓴다              (복제·백업)</code></pre></div>
+<p>이 글은 이 순서대로 간다.</p>
+<hr />
+<h2 id="2-recordsize--db-페이지와-같은-단위로-쓰기">2. recordsize — DB 페이지와 같은 단위로 쓰기</h2>
+<h3 id="21-레코드-크기가-정하는-것">2.1 레코드 크기가 정하는 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+<th>바꿀 수 있나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>범위</td>
+<td>512B ~ 1MB (2의 거듭제곱)</td>
+<td>데이터셋별로 즉시</td>
+</tr>
+<tr>
+<td>기본값</td>
+<td><strong>128K</strong></td>
+<td>—</td>
+</tr>
+<tr>
+<td>큰 레코드</td>
+<td><code>large_blocks</code> 풀 기능으로 최대 16M</td>
+<td>새 풀에서 기본 활성</td>
+</tr>
+<tr>
+<td>적용 범위</td>
+<td><strong>새로 쓰는 파일부터</strong></td>
+<td>기존 파일은 재작성 필요</td>
+</tr>
+<tr>
+<td>zvol(블록 장치)</td>
+<td><code>volblocksize</code>, 기본 <strong>16K</strong> (OpenZFS 2.2+)</td>
+<td>볼륨별</td>
+</tr>
+</tbody>
+</table></div>
+<p>가장 많이 밟는 함정이 마지막 줄이다. <code>zfs set recordsize=16K</code>를 걸어도 <strong>이미 있는 데이터 파일에는 적용되지 않는다.</strong> OpenZFS 문서는 파일을 다시 만들어야 한다고 적고, 방법으로 <code>cp</code> 후 <code>mv</code>(또는 send/recv 전체 수신)를 든다. DB를 세우고 설정만 바꾼 뒤 "왜 그대로지" 하는 상황이 여기서 나온다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 지금 값 확인 — 상속값까지 봐야 한다</span>
+zfs get -r recordsize,compression,logbias,primarycache,sync tank/db
+
+<span class="t-cm"># 바꾼 뒤에는 파일이 새로 만들어졌는지까지 확인</span>
+zfs get recordsize tank/db/oracle</code></pre></div>
+<h3 id="22-db-페이지-크기--엔진마다-다르다">2.2 DB 페이지 크기 — 엔진마다 다르다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>DB</th>
+<th>기본 페이지·블록</th>
+<th>바꿀 수 있나</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td><code>DB_BLOCK_SIZE</code> <strong>8K</strong> (2K~32K, 플랫폼 지원 범위)</td>
+<td>DB 생성 시 고정</td>
+<td>SGA가 자기 캐시를 가진다</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>BLCKSZ</code> <strong>8K</strong> (컴파일 타임)</td>
+<td>재컴파일 필요</td>
+<td>OS 파일 캐시에 크게 의존</td>
+</tr>
+<tr>
+<td>MySQL InnoDB</td>
+<td><code>innodb_page_size</code> <strong>16K</strong> (4K·8K·16K·32K·64K)</td>
+<td>인스턴스 생성 시 고정</td>
+<td>데이터와 리두를 따로 본다</td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td><strong>8K</strong></td>
+<td>고정</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SQLite</td>
+<td><code>page_size</code> <strong>4K</strong> (최대 64K)</td>
+<td>DB 파일별</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>recordsize는 이 값의 <strong>배수이거나 같은 값</strong>이어야 한다. 페이지보다 작으면 한 페이지 갱신이 여러 레코드에 걸쳐 여러 번의 COW가 되고, 페이지보다 크면 레코드 전체를 다시 쓰게 된다.</p>
+<h3 id="23-8k16k128k--어떤-조합이-어떤-일을-만드나">2.3 8K·16K·128K — 어떤 조합이 어떤 일을 만드나</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">DB 페이지</th>
+<th style="text-align: right;">recordsize</th>
+<th>랜덤 1페이지 갱신 시</th>
+<th>판정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;"><strong>8K</strong></td>
+<td>8K 읽기(ARC 또는 디스크) + 8K 쓰기</td>
+<td>정합. 쓰기 증폭 없음</td>
+</tr>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;">16K</td>
+<td>16K RMW, 쓰기 2배</td>
+<td>허용. 압축·메타데이터 이득과 맞바꿈</td>
+</tr>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;"><strong>128K</strong></td>
+<td>128K RMW, 쓰기 <strong>16배</strong></td>
+<td>OLTP에 부적합</td>
+</tr>
+<tr>
+<td style="text-align: right;">16K</td>
+<td style="text-align: right;"><strong>16K</strong></td>
+<td>16K RMW 없음</td>
+<td>InnoDB 기본 권장</td>
+</tr>
+<tr>
+<td style="text-align: right;">16K</td>
+<td style="text-align: right;">128K</td>
+<td>128K RMW, 쓰기 <strong>8배</strong></td>
+<td>배치·순차 적재면 검토 가능</td>
+</tr>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;">1M</td>
+<td>1M RMW, 쓰기 128배</td>
+<td>순차 전용. DB 데이터에 쓰면 안 된다</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 이렇다.</p>
+<ol>
+<li><strong>OLTP(랜덤 갱신)는 페이지 크기 = recordsize</strong>가 기본값이다. 이 조합에서만 "바꾼 만큼 쓴다".</li>
+<li><strong>배치·대량 적재(순차)</strong>는 레코드가 클수록 압축률과 메타데이터 효율이 좋아진다. 그래서 같은 DB 안에서도 <strong>데이터 파일과 로그 파일을 다른 데이터셋으로 나눈다.</strong></li>
+<li><strong>zvol 위에 DB를 올린다면 <code>volblocksize</code>도 같은 규칙</strong>이다. 게스트 파일시스템 블록보다 작게 잡는 것은 의미가 없다(문서).</li>
+</ol>
+<h3 id="24-엔진별-권장-조합--openzfs-문서가-실제로-적은-것">2.4 엔진별 권장 조합 — OpenZFS 문서가 실제로 적은 것</h3>
+<p>문서는 DB별로 조합을 콕 집어 준다. 그대로 옮기면 이렇다.</p>
+<p><strong>MySQL / InnoDB</strong> — 데이터와 로그를 <strong>분리</strong>한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>데이터셋</th>
+<th>recordsize</th>
+<th>그 밖에</th>
+<th>이유(문서)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>InnoDB 데이터 파일</td>
+<td><strong>16K</strong></td>
+<td><code>logbias=throughput</code>, <code>primarycache=metadata</code></td>
+<td>비싼 부분 레코드 쓰기를 피한다. ZIL에 두 번 쓰지 않는다. InnoDB 캐시를 우선한다</td>
+</tr>
+<tr>
+<td>InnoDB 로그 파일</td>
+<td><strong>128K</strong></td>
+<td><code>primarycache=metadata</code></td>
+<td>순차 append. 16K로 쪼갤 이유가 없다</td>
+</tr>
+</tbody>
+</table></div>
+<p>문서는 여기에 두 가지를 더 얹는다. ZFS의 COW는 부분 쓰기를 남기지 않으므로 <code>innodb_doublewrite=0</code>이 안전하고, Linux에서는 <code>innodb_use_native_aio=0</code>과 <code>innodb_use_atomic_writes=0</code>을 함께 꺼야 AIO 경로의 손실이 사라진다는 것이다. <strong>이 값들은 "ZFS라서" 켜고 끄는 것이지, 다른 파일시스템에 그대로 복사하면 안 된다.</strong></p>
+<p><strong>PostgreSQL</strong> — 데이터와 WAL을 분리한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>데이터셋</th>
+<th>recordsize</th>
+<th>그 밖에</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PG 데이터</td>
+<td><strong>32K</strong> (64K·128K도 무난)</td>
+<td><code>compression=lz4</code></td>
+</tr>
+<tr>
+<td>PG WAL</td>
+<td><strong>32K</strong></td>
+<td><code>compression=lz4</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 문서의 결론이 <strong>바뀌었다</strong>는 점이 중요하다. 예전 권장은 페이지 크기에 맞춘 <strong>8K</strong>였는데, 지금 문서는 "압축을 켜면 더 큰 레코드가 이득이 더 크다"며 32K를 권한다. 대신 <code>full_page_writes = off</code>는 <strong>recordsize가 8K 이상일 때만</strong> 안전하다고 못 박는다(부분 쓰기가 없기 때문). 이 조건을 빼고 "PG는 full_page_writes 꺼도 된다"만 옮기면 사고가 난다.</p>
+<p><strong>SQLite</strong> — 데이터셋 하나에 <code>recordsize=64K</code>, DB <code>page_size=65536</code>.</p>
+<p>이 표에서 가져갈 것은 개별 값이 아니라 <strong>패턴</strong>이다. ① 데이터와 로그를 나눈다 ② 데이터는 DB 페이지에 맞춘다 ③ 로그는 크게 둔다 ④ DB가 자기 캐시를 가지면 ARC는 메타데이터로 물러난다.</p>
+<h3 id="25-함정--recordsize를-바꿨는데-그대로다">2.5 함정 — "recordsize를 바꿨는데 그대로다"</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>증상</th>
+<th>실제 원인</th>
+<th>확인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>설정은 16K인데 쓰기 증폭이 그대로</td>
+<td>기존 파일이 128K 레코드로 남아 있음</td>
+<td>파일 재작성 전후 <code>zpool iostat -r</code>(요청 크기 분포)</td>
+</tr>
+<tr>
+<td>압축률이 설정 전보다 나빠짐</td>
+<td>레코드를 줄이면 압축할 덩어리도 줄어든다</td>
+<td><code>zfs get compressratio</code>, <code>zfs list -o space</code></td>
+</tr>
+<tr>
+<td>배치가 느려짐</td>
+<td>데이터셋에 8K를 걸어 두고 대량 적재</td>
+<td>데이터/로그 데이터셋 분리 여부</td>
+</tr>
+<tr>
+<td>zvol인데 효과 없음</td>
+<td><code>volblocksize</code>를 안 봤다</td>
+<td><code>zfs get volblocksize</code></td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="3-ashift--vdev를-만드는-그-순간에-끝나는-결정">3. ashift — vdev를 만드는 그 순간에 끝나는 결정</h2>
+<h3 id="31-정의">3.1 정의</h3>
+<p><code>ashift</code>는 vdev의 <strong>정렬 시프트</strong>다. <code>2^ashift</code>가 그 vdev에서 가능한 <strong>최소 I/O 크기</strong>가 된다. OpenZFS 문서는 세 가지를 강조한다.</p>
+<ol>
+<li><strong>vdev 생성 시 정해지고 바꿀 수 없다.</strong></li>
+<li>드라이브가 보고하는 물리 섹터 크기로 계산되지만, <strong>많은 장치가 잘못 보고한다.</strong></li>
+<li>잘못 잡으면 <strong>부분 섹터 쓰기</strong>가 생기고, 그때마다 섹터를 읽어 버퍼에 올린 뒤 써야 한다(read-modify-write).</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">ashift</th>
+<th style="text-align: right;">최소 I/O</th>
+<th>맞는 장치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">512B</td>
+<td>512B 섹터(구형). 4Kn 장치에 쓰면 최악</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">4K</td>
+<td>4Kn HDD·SSD, 대부분의 클라우드 블록 스토리지(문서: EC2 ephemeral은 12)</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">8K</td>
+<td>8K 페이지 낸드</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="32-db-페이지와-ashift의-관계">3.2 DB 페이지와 ashift의 관계</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">DB 페이지</th>
+<th style="text-align: right;">ashift</th>
+<th>결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;">12 (4K)</td>
+<td>8K = 4K×2. 정합</td>
+</tr>
+<tr>
+<td style="text-align: right;">8K</td>
+<td style="text-align: right;"><strong>13 (8K)</strong></td>
+<td>8K = 8K×1. 정합이지만 4K 단위 낭비는 없음</td>
+</tr>
+<tr>
+<td style="text-align: right;">4K(SQLite 기본)</td>
+<td style="text-align: right;"><strong>13 (8K)</strong></td>
+<td>페이지가 최소 I/O보다 작다 → 부분 섹터 쓰기 위험</td>
+</tr>
+<tr>
+<td style="text-align: right;">16K</td>
+<td style="text-align: right;">12</td>
+<td>16K = 4K×4. 정합</td>
+</tr>
+</tbody>
+</table></div>
+<p>정리하면 <strong><code>2^ashift</code>는 DB 페이지보다 크면 안 되고, 장치의 실제 물리 섹터보다 작으면 안 된다.</strong> 둘을 동시에 만족하는 값이 보통 12다. DB 페이지가 8K·16K라면 12로 두고 recordsize를 페이지에 맞추는 편이, ashift를 13으로 올려 페이지와 억지로 맞추는 것보다 안전하다.</p>
+<h3 id="33-이미-만든-풀에서-확인하는-방법">3.3 이미 만든 풀에서 확인하는 방법</h3>
+<p><code>ashift</code>는 <code>zpool get ashift</code>로 안 나온다(풀 속성은 상속값만 보인다). <code>zdb</code>로 봐야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># vdev별 ashift 확인</span>
+zdb -C tank | <span class="t-kw">grep</span> -i ashift
+
+<span class="t-cm"># 풀 생성 시 명시 (권장)</span>
+zpool create -o ashift=12 tank mirror /dev/sdb /dev/sdc
+
+<span class="t-cm"># 장치가 보고하는 섹터 크기</span>
+lsblk -o NAME,PHY-SEC,LOG-SEC /dev/sdb</code></pre></div>
+<p>이미 ashift=9로 만든 풀을 고치는 방법은 <strong>데이터를 옮기고 vdev를 다시 만드는 것</strong>뿐이다. <code>zpool replace</code>로 디스크를 바꿔도 ashift는 그대로다. 그래서 "나중에 하지"가 통하지 않는 유일한 항목이 ashift다.</p>
+<hr />
+<h2 id="4-arc-vs-db-버퍼-풀--같은-데이터를-두-번-들고-있지-않게">4. ARC vs DB 버퍼 풀 — 같은 데이터를 두 번 들고 있지 않게</h2>
+<h3 id="41-arc는-무엇을-캐시하나">4.1 ARC는 무엇을 캐시하나</h3>
+<p>ARC는 ZFS의 읽기 캐시다. OpenZFS 문서는 ARC가 LRU의 약점(캐시 플러시)을 피하려고 <strong>네 개의 리스트</strong>를 유지한다고 설명한다. 최근 캐시된 항목, 두 번 이상 접근된 항목, 그리고 각각에서 밀려난 항목이다. 데이터는 첫 번째 리스트에서 밀어내고 두 번째는 지키려 한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>장치·속성</th>
+<th>역할</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ARC</td>
+<td>메인 메모리 읽기 캐시</td>
+<td><code>zfs_arc_max</code></td>
+</tr>
+<tr>
+<td>L2ARC (<code>cache</code> vdev)</td>
+<td>ARC에서 밀려날 항목을 SSD로</td>
+<td><code>secondarycache</code></td>
+</tr>
+<tr>
+<td><code>primarycache</code></td>
+<td>데이터셋의 ARC 사용</td>
+<td><code>all</code>·<code>metadata</code>·<code>none</code></td>
+</tr>
+<tr>
+<td><code>secondarycache</code></td>
+<td>데이터셋의 L2ARC 사용</td>
+<td><code>all</code>·<code>metadata</code>·<code>none</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="42-arc-크기-기본값--플랫폼과-버전에-따라-다르다">4.2 ARC 크기 기본값 — 플랫폼과 버전에 따라 다르다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>기본값</th>
+<th>비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>zfs_arc_max</code></td>
+<td>0 → 설치 메모리로 계산</td>
+<td>Linux: <strong>1/2 RAM</strong> (2.3 이전) / 2.3+: <code>max(RAM−1GiB, 5/8×RAM)</code></td>
+</tr>
+<tr>
+<td>최소 설정값</td>
+<td>64MiB</td>
+<td>이보다 작게 못 준다</td>
+</tr>
+<tr>
+<td><code>zfs_arc_min</code></td>
+<td>0 → <code>max(32MiB, RAM/32)</code></td>
+<td>축소 시 여기서 멈춘다</td>
+</tr>
+<tr>
+<td><code>zfs_dirty_data_max_max_percent</code></td>
+<td>25%</td>
+<td>더티 데이터 상한(모듈 로드 시 적용)</td>
+</tr>
+</tbody>
+</table></div>
+<p>"리눅스는 절반"이라는 말이 버전에 따라 틀린 말이 된다. 2.3 이상이면 5/8이다. <strong>버전을 확인하고 <code>c_max</code>를 직접 읽는 습관</strong>이 필요하다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 실제 적용된 값 (문서 기준 확인 지점)</span>
+<span class="t-kw">grep</span> -E <span class="t-st">"^(c|c_max|c_min|size|hits|misses) "</span> /proc/spl/kstat/zfs/arcstats
+<span class="t-cm"># 또는</span>
+arcstat 1 5</code></pre></div>
+<h3 id="43-이중-캐싱--누가-같은-페이지를-두-번-들고-있나">4.3 이중 캐싱 — 누가 같은 페이지를 두 번 들고 있나</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>DB</th>
+<th>자체 캐시</th>
+<th>파일 캐시 의존</th>
+<th>ZFS에서 생기는 일</th>
+<th>내 판단</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td>SGA(버퍼 캐시) 큼</td>
+<td>direct I/O 설정에 따라 다름</td>
+<td>SGA와 ARC가 같은 블록을 두 번 보관</td>
+<td><code>primarycache=metadata</code> + <code>zfs_arc_max</code> 명시</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>shared_buffers</code></td>
+<td><strong>OS 파일 캐시에 크게 의존</strong>(문서)</td>
+<td>ARC가 페이지 캐시 역할을 대신한다</td>
+<td><code>primarycache=all</code> 유지, ARC를 캐시 예산에 포함</td>
+</tr>
+<tr>
+<td>MySQL InnoDB</td>
+<td>버퍼 풀 큼</td>
+<td>보통 O_DIRECT</td>
+<td>버퍼 풀과 ARC가 겹친다</td>
+<td>문서 권장대로 <code>primarycache=metadata</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>OpenZFS 문서는 이 판단의 근거를 직접 준다. <strong>"자기 캐시를 관리하는 DB(예: Oracle)"</strong>는 메타데이터만 캐시하는 편이 좋고, <strong>PostgreSQL은 OS 수준 파일 캐시에 의존</strong>한다는 것이다. 그래서 같은 "DB 서버"라도 Oracle과 PostgreSQL의 ARC 설정이 반대가 된다.</p>
+<p>숫자로 맞추는 순서는 이렇다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">1) DB 버퍼 풀·SGA를 워킹셋 기준으로 먼저 정한다     (DB 문서의 규칙)
+2) OS·에이전트·백업 프로세스 몫을 뺀다
+3) 남은 메모리 안에서 zfs_arc_max를 정한다           (기본값에 맡기지 않는다)
+4) 그 합이 물리 메모리를 넘지 않는지 확인한다
+5) 넘으면 DB 캐시를 줄이든, primarycache=metadata로 내리든 하나를 고른다</code></pre></div>
+<p>3번을 건너뛰면 ARC가 기본값(절반 또는 5/8)으로 먼저 자리를 잡고, DB 버퍼 풀이 밀려나는 순서가 된다. 반대로 ARC를 너무 줄이면 ZFS가 매번 디스크를 읽는다. <strong>둘 다 워킹셋을 담으려 하면 반드시 한쪽이 진다.</strong></p>
+<h3 id="44-풀-여유-공간도-캐시만큼-중요하다">4.4 풀 여유 공간도 캐시만큼 중요하다</h3>
+<p>OpenZFS 문서는 풀 여유를 <strong>10% 이상</strong> 유지하라고 권한다. 메타슬래브의 여유가 4% 아래로 떨어지면 할당자가 first-fit에서 best-fit으로 바뀌면서 CPU를 크게 쓰고 IOPS가 떨어지기 때문이다. DB 스토리지에서 "용량 95%까지 써도 되겠지"는 성능 계획이 아니라 장애 계획이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash">zpool list -v          <span class="t-cm"># CAP, free</span>
+zfs list -o space -r   <span class="t-cm"># usedbysnapshots, usedbydataset, usedbychildren</span></code></pre></div>
+<hr />
+<h2 id="5-zil과-slog--동기-쓰기가-어디서-기다리는가">5. ZIL과 SLOG — 동기 쓰기가 어디서 기다리는가</h2>
+<h3 id="51-zil은-동기-쓰기의-의도를-먼저-적는-곳">5.1 ZIL은 "동기 쓰기의 의도"를 먼저 적는 곳</h3>
+<p>DB가 커밋하면 디스크에 확실히 남았는지를 기다린다. ZFS에서 그 보장은 <strong>ZIL(ZFS Intent Log)</strong>이 맡는다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>동작</th>
+<th>쓰면 안 되는 곳</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sync=standard</code> (기본)</td>
+<td><code>fsync</code>·<code>O_SYNC</code> 요청만 ZIL을 거친다</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>sync=always</code></td>
+<td>모든 쓰기가 ZIL을 거친다</td>
+<td>성능 실험용. 운영 DB 데이터에 쓰지 않는다</td>
+</tr>
+<tr>
+<td><code>sync=disabled</code></td>
+<td>ZIL을 건너뛴다</td>
+<td><strong>데이터 유실을 감수하는 설정.</strong> 운영 DB에 쓰지 않는다</td>
+</tr>
+<tr>
+<td><code>logbias=latency</code> (기본)</td>
+<td>지연 우선. ZIL을 별도로 쓴다</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>logbias=throughput</code></td>
+<td>처리량 우선. 큰 쓰기는 ZIL을 두 번 거치지 않는다</td>
+<td>문서: 작은 갱신이 심하게 단편화될 수 있다</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>sync=disabled</code>는 "빠르게 해 달라"는 요청에 가장 자주 잘못 쓰이는 값이다. 전원이 나가면 커밋된 트랜잭션이 사라진다. 그 대가를 업무 담당자와 문서로 합의하지 않았다면 선택지가 아니다.</p>
+<h3 id="52-slog는-zil을-담는-별도-장치다">5.2 SLOG는 ZIL을 담는 별도 장치다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>사실</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SLOG가 하는 일</td>
+<td>ZIL 쓰기를 풀과 분리된 장치로 보낸다</td>
+</tr>
+<tr>
+<td>언제 필요한가</td>
+<td><code>fsync</code>·<code>O_SYNC</code>가 많은데 풀이 기계식 디스크일 때</td>
+</tr>
+<tr>
+<td>여러 개면</td>
+<td>ZIL 작업이 SLOG들에 분산된다(문서)</td>
+</tr>
+<tr>
+<td>용량</td>
+<td>문서: 약 4GB면 충분. <strong>ARC 최대 크기보다 크게 잡아도 이득이 없다</strong></td>
+</tr>
+<tr>
+<td>SLOG가 죽으면</td>
+<td>최근 동기 쓰기(ZIL)를 잃는다. 풀 전체 손상은 아니다 → <strong>미러 SLOG</strong></td>
+</tr>
+<tr>
+<td>최적 장치</td>
+<td>문서: Optane/3D XPoint. 단종되어 NAND SSD 대안을 함께 설명</td>
+</tr>
+</tbody>
+</table></div>
+<p>DB별로 동기 쓰기가 터지는 지점은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>DB</th>
+<th>지점</th>
+<th>관련 설정</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td><code>log file sync</code> 대기, 커밋</td>
+<td>redo 로그가 동기 쓰기</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>WAL <code>fsync</code>, 커밋</td>
+<td><code>synchronous_commit</code>, <code>full_page_writes</code></td>
+</tr>
+<tr>
+<td>MySQL InnoDB</td>
+<td>커밋마다 리두 flush</td>
+<td><code>innodb_flush_log_at_trx_commit=1</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="53-slog를-붙이기-전에-확인할-것">5.3 SLOG를 붙이기 전에 확인할 것</h3>
+<ol>
+<li><strong>정말 동기 쓰기 병목인가.</strong> <code>zpool iostat -v 5</code>에서 풀 전체가 아니라 로그 장치 대기만 튀는지, DB 쪽 대기 이벤트가 <code>log file sync</code>(Oracle)·<code>WALWrite</code>(PG)·리두 flush(MySQL)인지 본다.</li>
+<li><strong>DB 쪽 설정이 원인이 아닌가.</strong> <code>innodb_flush_log_at_trx_commit=1</code>, <code>synchronous_commit=on</code>은 안전을 위해 동기다. 이걸 2나 off로 내리는 것은 SLOG를 붙이는 것과 전혀 다른 결정이다(유실 범위가 다르다).</li>
+<li><strong>SLOG를 붙이면 ARC와 DB 캐시 몫이 줄지 않는가.</strong> 장치를 추가하는 것과 메모리를 나누는 것은 별개다.</li>
+<li><strong>로그 데이터셋의 recordsize가 16K로 쪼개져 있지 않은가.</strong> 리두·WAL은 순차 append라 128K가 맞다. 2.4의 표를 뒤집어 적용한 경우가 의외로 많다.</li>
+</ol>
+<hr />
+<h2 id="6-스냅샷과-클론--테스트-db를-뜨는-가장-싼-방법">6. 스냅샷과 클론 — 테스트 DB를 뜨는 가장 싼 방법</h2>
+<h3 id="61-무엇이-즉시이고-무엇이-즉시가-아닌가">6.1 무엇이 즉시이고 무엇이 즉시가 아닌가</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>명령</th>
+<th>하는 일</th>
+<th>즉시성</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>zfs snapshot</code></td>
+<td>그 시점의 데이터셋을 고정</td>
+<td>즉시(메타데이터)</td>
+<td>공간은 바뀐 블록만큼 나중에 늘어난다</td>
+</tr>
+<tr>
+<td><code>zfs clone</code></td>
+<td>스냅샷에서 <strong>쓰기 가능한</strong> 사본</td>
+<td>즉시</td>
+<td>원본 스냅샷에 의존한다</td>
+</tr>
+<tr>
+<td><code>zfs send -i</code></td>
+<td>증분 스트림</td>
+<td>데이터량에 비례</td>
+<td><code>-L</code> 없으면 128K 초과 블록이 잘린다</td>
+</tr>
+<tr>
+<td><code>zfs diff</code></td>
+<td>두 스냅샷 사이 변경 목록</td>
+<td>빠름</td>
+<td>변경 <strong>목록</strong>이지 데이터가 아니다</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 1) 스냅샷</span>
+zfs snapshot tank/oracle@2026-12-11-pre-migration
+
+<span class="t-cm"># 2) 쓰기 가능한 테스트 사본 (공간은 바뀐 만큼만)</span>
+zfs clone tank/oracle@2026-12-11-pre-migration tank/oracle-test
+
+<span class="t-cm"># 3) 다른 서버로 증분 전송 (큰 블록 포함)</span>
+zfs send -L -i @2026-12-10 tank/oracle@2026-12-11-pre-migration | \
+  ssh dr-host <span class="t-st">"zfs recv tank/oracle"</span>
+
+<span class="t-cm"># 4) 스냅샷이 잡아먹은 공간</span>
+zfs list -o name,used,usedbysnapshots,refer tank/oracle
+
+<span class="t-cm"># 5) 의존 관계 확인 — 클론이 있으면 destroy가 거부된다</span>
+zfs get -r origin tank/oracle-test
+zfs destroy tank/oracle@2026-12-11-pre-migration
+<span class="t-cm"># cannot destroy snapshot ...: dataset is busy</span></code></pre></div>
+<h3 id="62-파일시스템-스냅샷은-크래시-일관성이다">6.2 파일시스템 스냅샷은 "크래시 일관성"이다</h3>
+<p>여기가 가장 많이 오해되는 지점이다. ZFS 스냅샷은 파일시스템 수준에서 <strong>원자적</strong>이지만, DB 입장에서는 <strong>전원이 나간 시점의 상태</strong>와 같다. 열린 트랜잭션, 메모리에만 있던 더티 페이지, 진행 중이던 체크포인트는 스냅샷에 없다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>목적</th>
+<th>필요한 일관성</th>
+<th>순서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>개발·테스트용 복제</td>
+<td>크래시 일관성으로 충분한 경우가 많다</td>
+<td>스냅샷 → 클론 → DB 기동 시 복구 대기 → 정합성 검증</td>
+</tr>
+<tr>
+<td>백업(복구 보장)</td>
+<td>크래시 일관성 + 복구 리허설</td>
+<td>DB 백업 모드 진입 → 스냅샷 → 해제 → <strong>복구 리허설로 검증</strong></td>
+</tr>
+<tr>
+<td>마이그레이션 원본</td>
+<td>애플리케이션 일관성</td>
+<td>쓰기 동결(또는 CDC) + 스냅샷 + 검증</td>
+</tr>
+</tbody>
+</table></div>
+<p>DB별로 "백업 모드"에 해당하는 것은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>DB</th>
+<th>일관성 확보 수단</th>
+<th>주의</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oracle</td>
+<td><code>ALTER DATABASE BEGIN BACKUP</code> / RMAN과 스냅샷 조합</td>
+<td>백업 모드에서 성능이 달라진다. 종료를 반드시 확인</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td><code>pg_backup_start</code>/<code>pg_backup_stop</code> (또는 <code>pg_basebackup</code>)</td>
+<td>WAL까지 함께 보관해야 복구된다</td>
+</tr>
+<tr>
+<td>MySQL InnoDB</td>
+<td><code>FLUSH TABLES WITH READ LOCK</code>(짧게) 또는 <code>--single-transaction</code></td>
+<td>락 시간을 최소화</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="63-스냅샷-운영에서-밟는-것">6.3 스냅샷 운영에서 밟는 것</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>함정</th>
+<th>결과</th>
+<th>대응</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>스냅샷을 지우지 않는다</td>
+<td><code>usedbysnapshots</code>가 계속 증가, 풀 여유 10% 붕괴</td>
+<td>보관 정책·자동 삭제, <code>zfs list -o space</code> 주기 확인</td>
+</tr>
+<tr>
+<td>클론을 지우지 않는다</td>
+<td>원본 스냅샷 destroy 거부("dataset is busy")</td>
+<td><code>origin</code> 역추적, 테스트 환경 수명 관리</td>
+</tr>
+<tr>
+<td>zvol 클론에 <code>refreservation</code></td>
+<td>공간이 예약되어 실제보다 많이 잡힌다</td>
+<td><code>zfs get refreservation</code>, <code>-s</code> 옵션 검토</td>
+</tr>
+<tr>
+<td><code>send</code>에 <code>-L</code> 누락</td>
+<td>128K 초과 블록이 잘려 복제본이 손상</td>
+<td>2.1의 large_blocks 조건 확인</td>
+</tr>
+<tr>
+<td>스냅샷을 백업으로 착각</td>
+<td>복구 리허설 없음</td>
+<td>분기 1회 복구 리허설, RTO 기록</td>
+</tr>
+</tbody>
+</table></div>
+<p>스냅샷·클론은 2번 글에서 다루는 <strong>TDM(테스트 데이터 관리)</strong>의 물리적 토대다. 다만 스냅샷은 <strong>데이터를 그대로 복제</strong>하므로, 운영 데이터를 테스트로 내릴 때는 그 위에 반드시 비식별화 단계가 붙는다. 스냅샷이 빠르다는 이유로 마스킹을 건너뛰면, 그 클론은 그냥 두 번째 개인정보 사본이다.</p>
+<hr />
+<h2 id="7-모니터링--무엇을-어떤-주기로-보나">7. 모니터링 — 무엇을 어떤 주기로 보나</h2>
+<h3 id="71-상태-확인-명령">7.1 상태 확인 명령</h3>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 풀·vdev 상태와 에러</span>
+zpool status -v
+
+<span class="t-cm"># 용량·단편화</span>
+zpool list -v
+
+<span class="t-cm"># 데이터셋 속성이 의도대로인지 (상속 포함)</span>
+zfs get -r recordsize,ashift,compression,logbias,primarycache,sync,atime tank
+
+<span class="t-cm"># ashift 실값</span>
+zdb -C tank | <span class="t-kw">grep</span> -i ashift
+
+<span class="t-cm"># ARC 상태</span>
+<span class="t-kw">grep</span> -E <span class="t-st">"^(c|c_max|size|hits|misses|demand_data_hits|demand_metadata_hits) "</span> \
+  /proc/spl/kstat/zfs/arcstats
+
+<span class="t-cm"># I/O — 요청 크기 분포까지 (버전에 따라 옵션 확인)</span>
+zpool iostat -v 5
+zpool iostat -r 5</code></pre></div>
+<h3 id="72-지표를-두-층으로-나눈다">7.2 지표를 두 층으로 나눈다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>층</th>
+<th>지표</th>
+<th>왜</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>원인</td>
+<td><code>zpool iostat</code>의 vdev별 대기, ARC <code>hits/misses</code>, <code>c</code> vs <code>c_max</code>, 여유 공간 %, <code>usedbysnapshots</code></td>
+<td>어디가 막혔는지</td>
+</tr>
+<tr>
+<td>결과</td>
+<td>DB의 커밋 지연·조회 p95, 배치 소요, checkpoint·flush 대기</td>
+<td>사용자가 느꼈는지</td>
+</tr>
+</tbody>
+</table></div>
+<p>원인만 보면 "ZFS가 바쁘다"까지, 결과만 보면 "느리다"까지밖에 모른다. 둘을 같은 시간축에 놓아야 "recordsize 불일치로 쓰기 증폭이 생겨 커밋이 느려졌다"가 증명된다.</p>
+<h3 id="73-증상별로-어디를-먼저-보나">7.3 증상별로 어디를 먼저 보나</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>증상</th>
+<th>먼저 볼 것</th>
+<th>흔한 원인</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>커밋이 느리다</td>
+<td>DB 동기 쓰기 대기 + 로그 장치 지연</td>
+<td>SLOG 없음, <code>logbias</code> 불일치, 로그 recordsize 16K</td>
+</tr>
+<tr>
+<td>랜덤 갱신이 느리다</td>
+<td><code>zpool iostat -r</code> 요청 크기, 데이터셋 recordsize</td>
+<td>recordsize가 페이지보다 큼(RMW)</td>
+</tr>
+<tr>
+<td>배치 적재가 느리다</td>
+<td>데이터/로그 데이터셋 분리 여부</td>
+<td>8K recordsize로 대량 적재</td>
+</tr>
+<tr>
+<td>조회가 느린데 디스크는 한가하다</td>
+<td>ARC <code>c</code> vs <code>c_max</code>, <code>primarycache</code></td>
+<td>ARC가 너무 작거나 DB 캐시와 겹침</td>
+</tr>
+<tr>
+<td>시간이 갈수록 느려진다</td>
+<td>여유 공간, <code>usedbysnapshots</code>, 단편화</td>
+<td>스냅샷 누적, 10% 여유 붕괴</td>
+</tr>
+<tr>
+<td>특정 시각에만 느리다</td>
+<td>스냅샷·백업·스크럽 스케줄</td>
+<td>유지보수 작업과 업무 시간 겹침</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="8-체크리스트">8. 체크리스트</h2>
+<h3 id="풀을-만들기-전-되돌릴-수-없는-결정">풀을 만들기 전 (되돌릴 수 없는 결정)</h3>
+<ul>
+<li>[ ] 장치의 <strong>실제</strong> 물리 섹터 크기를 확인했다(<code>lsblk -o NAME,PHY-SEC,LOG-SEC</code>)</li>
+<li>[ ] <code>ashift</code>를 명시했다(플래시 12 또는 13, 클라우드 블록 12)</li>
+<li>[ ] 랜덤 IOPS가 중요하면 <strong>미러</strong>, 순차 처리량이 중요하면 <strong>raidz</strong>를 골랐다</li>
+<li>[ ] raidz 한 그룹에 디스크를 16개 이상 넣지 않았다</li>
+<li>[ ] 풀 전체를 whole disk로 넘겼다(파티션 정렬 문제 회피)</li>
+<li>[ ] <code>atime=off</code> 또는 <code>relatime</code>을 걸었다</li>
+</ul>
+<h3 id="데이터셋-db별">데이터셋 (DB별)</h3>
+<ul>
+<li>[ ] <strong>데이터와 로그(리두·WAL)를 다른 데이터셋</strong>으로 나눴다</li>
+<li>[ ] 데이터 recordsize = DB 페이지(8K/16K), 로그 recordsize = 128K</li>
+<li>[ ] InnoDB: <code>logbias=throughput</code>, <code>primarycache=metadata</code>, <code>innodb_doublewrite=0</code>, AIO 관련 값 확인</li>
+<li>[ ] PostgreSQL: <code>compression=lz4</code>, recordsize 32K 이상, <code>full_page_writes</code> 판단 근거 기록</li>
+<li>[ ] Oracle: <code>primarycache=metadata</code> 검토, SGA와 ARC 합이 물리 메모리 안에 들어옴</li>
+<li>[ ] zvol이면 <code>volblocksize</code>도 게스트 블록에 맞췄다</li>
+<li>[ ] 바꾼 recordsize가 <strong>기존 파일에 적용되지 않는다</strong>는 것을 알고, 재작성 계획을 세웠다</li>
+</ul>
+<h3 id="메모리">메모리</h3>
+<ul>
+<li>[ ] <code>zfs_arc_max</code>를 기본값에 맡기지 않고 명시했다(버전별 기본값 확인)</li>
+<li>[ ] DB 버퍼 풀 + ARC + OS 몫의 합이 물리 메모리 안에 있다</li>
+<li>[ ] <code>c</code>와 <code>c_max</code>를 대시보드에 넣었다</li>
+</ul>
+<h3 id="동기-쓰기">동기 쓰기</h3>
+<ul>
+<li>[ ] <code>sync=disabled</code>를 쓰지 않았다(쓴다면 유실 범위를 문서로 합의)</li>
+<li>[ ] SLOG가 필요하면 <strong>미러</strong>로 구성하고, 4GB 안팎으로 잡았다</li>
+<li>[ ] SLOG 장애 시나리오(최근 동기 쓰기 유실)를 런북에 적었다</li>
+</ul>
+<h3 id="스냅샷복제">스냅샷·복제</h3>
+<ul>
+<li>[ ] 스냅샷 보관 정책과 자동 삭제가 있다</li>
+<li>[ ] 복제 전에 DB 백업 모드·체크포인트 순서를 정했다</li>
+<li>[ ] 복제본 기동 후 <strong>복구 완료와 정합성 검증</strong>을 확인하는 절차가 있다</li>
+<li>[ ] 클론 수명(누가 언제 지우나)이 정해져 있다</li>
+<li>[ ] <code>send -L</code>과 <code>large_blocks</code> 조건을 확인했다</li>
+<li>[ ] 풀 여유 10% 하한 알람이 있다</li>
+</ul>
+<hr />
+<h2 id="9-정리--이-노트에서-남는-다섯-문장">9. 정리 — 이 노트에서 남는 다섯 문장</h2>
+<ol>
+<li><strong>ZFS에서 DB 성능 문제의 첫 원인은 쓰기 단위 불일치</strong>다. 8K 페이지를 128K 레코드에 얹으면 바꾼 것의 16배를 쓰고, 그 전에 레코드 전체를 읽어야 한다.</li>
+<li><strong>recordsize는 DB 페이지에 맞추고, 데이터와 로그를 다른 데이터셋으로 나눈다.</strong> InnoDB는 16K 데이터·128K 로그, PostgreSQL은 32K+압축, SQLite는 64K가 문서의 현재 답이다. 문서는 버전에 따라 바뀌므로 링크를 달아 두고 다시 읽는다.</li>
+<li><strong>ashift는 vdev를 만드는 순간 끝난다.</strong> <code>2^ashift</code>가 DB 페이지보다 크면 안 되고 물리 섹터보다 작으면 안 된다. 나중에 고치는 방법은 데이터를 옮기고 다시 만드는 것뿐이다.</li>
+<li><strong>ARC와 DB 버퍼 풀은 같은 데이터를 두 번 들고 있다.</strong> Oracle·InnoDB처럼 자체 캐시가 큰 DB는 메타데이터만, PostgreSQL처럼 파일 캐시에 의존하는 DB는 ARC를 캐시 예산에 넣고 계산한다.</li>
+<li><strong>스냅샷·클론은 복제를 즉시로 만들 뿐 비식별화를 대신하지 않는다.</strong> 스냅샷은 크래시 일관성이고, 운영 데이터를 테스트로 내리는 순간 TDM·마스킹이 필요해진다.</li>
+</ol>
+<hr />
+<p><em>미니데이터 — ZFS 튜닝은 파라미터를 외우는 일이 아니라 "DB는 무엇을 단위로 쓰고, 파일시스템은 무엇을 단위로 쓰는가"를 맞추는 일입니다. 이 글의 근거는 OpenZFS 공식 문서와 각 DB의 기본값이며, 사내 구성과 수치는 쓰지 않았습니다.</em></p>
+<hr />
+<p><em>이 글의 판단 순서(쓰기 단위 → 정렬 → 캐시 → 동기 쓰기 → 복제)는 실무 치트시트 시리즈 Vol.3(MySQL·PostgreSQL 심화)의 스토리지 장에 같은 순서로 묶어 두었습니다.</em></p>
+<hr />
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>이전 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/", "keywords": "ZFS, Oracle, PostgreSQL, MySQL, 스토리지, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

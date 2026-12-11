@@ -1051,6 +1051,43 @@ PF_STACK = [
         "시계열 이상 탐지 — 임계값·Z·MAD·EWMA·KS 를 같은 조건에서 비교",
         "알람 예산 — 오탐을 '사람의 시간'으로 환산해 층을 나누기",
     ]),
+    ("엔터프라이즈 스택", [
+        "ZFS 스토리지 — recordsize·ashift·ARC·ZIL/SLOG·스냅샷·클론",
+        "SafeDB 컬럼 암호화 — 방식별 검색 가능 범위와 인덱스·성능 트레이드오프",
+        "TDM — 참조 무결성을 지키는 서브세팅과 재현되는 마스킹",
+        "Informatica — 푸시다운·파티셔닝·커밋 간격으로 배치 병목 분리",
+        "RemoteSQL — 접속 경로 일원화, SQL 결재, 대량 조회 통제, 감사 로그",
+    ]),
+]
+
+# 거버넌스·스토리지 운영 트랙 — 실측 대신 구조·제약·체크리스트를 남긴 설계 노트 묶음
+PF_TRACKS = [
+    {
+        "id": "governance",
+        "name": "엔터프라이즈 거버넌스 · 스토리지 운영 트랙",
+        "desc": (
+            "운영 DB를 지키는 세 겹 — 스토리지(ZFS), 데이터(SafeDB · TDM), 접근(RemoteSQL). "
+            "이 묶음은 랩 실측 대신 구조와 제약, 운영 체크리스트를 정리한 설계 노트입니다. "
+            "숫자 대신 \"무엇을 포기하는지\"를 적었습니다."
+        ),
+        "items": [
+            (
+                "2026-12-11-zfs-db-storage-tuning",
+                "ZFS 기반 DB 스토리지 운영과 튜닝",
+                "recordsize 8K · 16K · 128K 정합 / ashift / ARC 이중 캐싱 / ZIL · SLOG / 스냅샷 · 클론",
+            ),
+            (
+                "2026-12-11-safedb-tdm-informatica-governance",
+                "SafeDB 암호화 · TDM 마스킹 · Informatica ETL 거버넌스",
+                "암호 방식별 검색 가능 범위 / LIKE 우회 설계 / 서브셋 · 마스킹 6검증 / 배치 병목 5지점",
+            ),
+            (
+                "2026-12-11-remotesql-db-access-governance",
+                "RemoteSQL 접근제어 · SQL 결재 · 감사 운영",
+                "경로 일원화 / SQL 지문 결재 / 대량 조회 임계값 / 감사 로그 이상 탐지",
+            ),
+        ],
+    },
 ]
 
 PF_RESULTS = [
@@ -1110,6 +1147,25 @@ def render_portfolio(posts):
         for name, items in PF_STACK
     )
 
+    slug_map = {p["slug"]: p for p in posts}
+    track_sections = []
+    for tr in PF_TRACKS:
+        entries = []
+        for slug, name, line in tr["items"]:
+            post = slug_map.get(slug)
+            if post:
+                title = f'<a href="/posts/{url_path(post["slug"])}/">{esc(name)}</a>'
+            else:
+                title = esc(name)
+            entries.append(
+                f'<li><h4>{title}</h4><p>{esc(line)}</p></li>'
+            )
+        track_sections.append(
+            f'<div class="pf-track" id="{tr["id"]}">'
+            f'<h3>{esc(tr["name"])}</h3><p class="pf-sub">{esc(tr["desc"])}</p>'
+            f'<ul class="pf-track-list">{"".join(entries)}</ul></div>'
+        )
+
     rows = "".join(
         f"<tr><td>{esc(a)}</td><td class=\"pf-num-cell\">{esc(b)}</td>"
         f"<td>{esc(c)}</td><td class=\"pf-how\">{esc(d)}</td></tr>"
@@ -1125,6 +1181,8 @@ def render_portfolio(posts):
             num = m.group(1)
             if "통계 시리즈" in (p.get("series") or ""):
                 num = "통계 " + num
+            elif "설계 노트" in (p.get("series") or ""):
+                num = "설계 " + num
         else:
             project_no += 1
             num = f"P{project_no}"
@@ -1148,6 +1206,7 @@ def render_portfolio(posts):
                 "knowsAbout": [
                     "Oracle", "PostgreSQL", "MySQL", "InnoDB", "AWS RDS", "Aurora",
                     "Kubernetes", "CloudNativePG", "pgvector", "Text-to-SQL", "Database Reliability",
+                    "ZFS", "Test Data Management", "Data Masking", "Database Encryption", "Database Access Control",
                 ],
             },
         },
@@ -1162,6 +1221,7 @@ def render_portfolio(posts):
     <p class="lede">
       Oracle·PostgreSQL·MySQL 을 운영하며 겪은 문제를 그대로 두지 않고, 다시 만들어 재고 기록합니다.
       문서에 적힌 RTO 대신 내 환경의 RTO 를 재고, AI 가 제안한 인덱스를 계획과 실측으로 검증합니다.
+      그 위에서 ZFS 스토리지, 컬럼 암호화, 테스트 데이터, DB 접근 통제를 함께 운영합니다.
       아래 {len(PF_PROJECTS)}개 프로젝트는 코드·원자료·재현 절차가 모두 공개 저장소에 있습니다.
     </p>
     <ul class="pf-metrics">{metrics}</ul>
@@ -1177,6 +1237,13 @@ def render_portfolio(posts):
   <h2>오픈소스·인프라 프로젝트</h2>
   <p class="pf-sub">모두 “설치해 봤다”에서 끝내지 않고, 측정값과 런북을 남기는 것을 목표로 했습니다.</p>
   {''.join(projects)}
+</section>
+
+<section class="wrap pf-section" id="tracks">
+  <h2>거버넌스 · 스토리지 운영 트랙</h2>
+  <p class="pf-sub">실측 글과 별도로, 사내에서 운영하는 엔터프라이즈 스택의 구조와 제약을 정리한 설계 노트입니다.
+  수치 대신 판단 순서와 체크리스트를 남겼습니다.</p>
+  {''.join(track_sections)}
 </section>
 
 <section class="wrap pf-section" id="stack">
@@ -1198,7 +1265,8 @@ def render_portfolio(posts):
 
 <section class="wrap pf-section" id="notes">
   <h2>연구노트 · {len(ordered)}편</h2>
-  <p class="pf-sub">가설 → 실험 → 실측 → 체크리스트 순서로 쓴 기록입니다. 숫자가 없는 글은 올리지 않았습니다.
+  <p class="pf-sub">가설 → 실험 → 실측 → 체크리스트 순서로 쓴 기록입니다. 연구노트(숫자)는 실측값이 없는 글을 올리지 않았고,
+  설계 노트(설계 NN)는 실측 대신 구조·제약·체크리스트를 정리한 글입니다.
   번호는 글에 적힌 연구노트 번호이고, P 는 프로젝트 글입니다.</p>
   <ol class="pf-notes">{''.join(notes)}</ol>
 </section>
@@ -1212,7 +1280,8 @@ def render_portfolio(posts):
 <script type="application/ld+json">{jsonld}</script>"""
     desc = (
         "Oracle·PostgreSQL·MySQL 운영과 장애 대응을 재현·측정으로 정리한 DBA 포트폴리오. "
-        "db-doctor, ha-failover-lab, k8s-db-monitoring-lab 과 실측 성과."
+        "db-doctor, ha-failover-lab, k8s-db-monitoring-lab 과 실측 성과, "
+        "ZFS·SafeDB·TDM·RemoteSQL 엔터프라이즈 거버넌스 설계 노트."
     )
     return page("포트폴리오 — 미니데이터", desc, f"{SITE_URL}/portfolio/", content)
 
