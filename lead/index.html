@@ -71,7 +71,7 @@
 
   /* ── hero ─────────────────────────────────────────────── */
   .hero{padding:26px 0 30px}
-  .hero-wrap{max-width:680px}
+  .hero-wrap{max-width:660px; margin:0 auto}
   .badge{
     display:inline-flex; align-items:center; gap:8px; margin:0 0 16px;
     font-size:12px; font-weight:800; letter-spacing:.04em; color:#ffe98a;
@@ -174,12 +174,13 @@
     transition:border-color .25s, box-shadow .25s, transform .25s;
   }
   .card::before{
-    content:"추천"; position:absolute; top:14px; right:-34px; transform:rotate(38deg);
+    content:"추천"; position:absolute; top:12px; right:12px; z-index:3;
     background:var(--yellow); color:var(--ink); font-size:10.5px; font-weight:900;
-    letter-spacing:.08em; padding:5px 40px; opacity:0; transition:opacity .25s;
+    letter-spacing:.06em; padding:5px 10px; border-radius:99px;
+    opacity:0; transform:translateY(-3px); transition:opacity .25s, transform .25s;
   }
   .card.is-picked{border-color:rgba(255,210,30,.75); box-shadow:0 0 0 1px rgba(255,210,30,.5), 0 24px 60px rgba(255,210,30,.12)}
-  .card.is-picked::before{opacity:1}
+  .card.is-picked::before{opacity:1; transform:none}
   .thumbs{display:flex; align-items:flex-start; gap:0; margin:0 0 18px; position:relative}
   .thumb{
     padding:0; border:0; background:none; border-radius:8px; overflow:hidden;
@@ -195,7 +196,7 @@
     font-size:9.5px; font-weight:800; letter-spacing:.02em; color:#f0f2f5;
     background:rgba(0,0,0,.62); padding:3px 7px; border-radius:5px; opacity:.9;
   }
-  .thumb.t2::after{content:"안쪽"}
+  .thumb.t2::after{content:"안쪽"; left:auto; right:6px; bottom:auto; top:8px}
   .pages-tag{
     margin-left:auto; align-self:flex-end; flex:none;
     font-size:11px; font-weight:800; color:#dfe3e9;
@@ -345,7 +346,7 @@
     overflow:auto;
   }
   .lb.show{display:flex; flex-direction:column; align-items:center; gap:12px}
-  .lb img{width:100%; max-width:560px; border-radius:10px; box-shadow:0 30px 70px rgba(0,0,0,.7)}
+  .lb img{width:auto; height:auto; max-width:min(560px,100%); max-height:calc(100dvh - 190px); border-radius:10px; box-shadow:0 30px 70px rgba(0,0,0,.7)}
   .lb .lb-cap{font-size:12.5px; color:#cfd4db; text-align:center}
   .lb .lb-close{
     align-self:flex-end; background:none; border:1px solid var(--line-2); border-radius:99px;
@@ -372,8 +373,8 @@
     .guide-in{display:grid; grid-template-columns:.95fr 1.05fr; gap:48px; align-items:start}
     .dm-grid{display:grid; grid-template-columns:1fr 1fr; gap:36px; align-items:start}
     .linkrow{grid-template-columns:1fr}
-    .bar{padding-bottom:14px}
-    footer{padding-bottom:104px}
+    .bar{display:none}
+    footer{padding-bottom:56px}
   }
   @media (prefers-reduced-motion:reduce){
     *{animation:none!important; transition:none!important; scroll-behavior:auto!important}
