@@ -719,18 +719,20 @@
 
   /* ── 하단 고정 CTA ───────────────────────────────── */
   var bar = document.getElementById("ctaBar");
-  var sentinel = document.getElementById("pick");
-  if ("IntersectionObserver" in window && sentinel) {
-    new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        bar.classList.toggle("show", !e.isIntersecting && e.boundingClientRect.top < 0);
-      });
-    }, { threshold: 0 }).observe(sentinel);
-  } else {
-    window.addEventListener("scroll", function () {
-      bar.classList.toggle("show", window.pageYOffset > 420);
-    }, { passive: true });
+  var pick = document.getElementById("pick");
+  var barTick = false;
+
+  function updateBar() {
+    barTick = false;
+    if (!pick) return;
+    bar.classList.toggle("show", pick.getBoundingClientRect().bottom < 0);
   }
+  function onScroll() {
+    if (!barTick) { barTick = true; window.requestAnimationFrame(updateBar); }
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
+  updateBar();
 
   /* ── 미리보기 라이트박스 ─────────────────────────── */
   var lb = document.getElementById("lb");
