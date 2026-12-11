@@ -9,10 +9,11 @@ summary: "DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유�
 # 지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다
 
 > **연구노트 14 · PostgreSQL 16.2 · MVCC dead tuple / autovacuum / XID wraparound / bloat 실측**
-> 환경: PostgreSQL 16.2 (로컬 initdb, 클라이언트는 `psql`만) · 테이블 20만 행 · 2,000행 트랜잭션 × 100 = 1패스 · autovacuum_naptime 3초
-> 읽은 것: PostgreSQL 16 문서의 Routine Vacuuming, `VACUUM`/`VACUUM FULL` 잠금 수준, `autovacuum_freeze_max_age` 동작, `pg_stat_user_tables`·`pg_stat_progress_vacuum` 컬럼
-> 코드·원자료: [github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab](https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab) — 스크립트 4개, 원자료 CSV/JSON, 서버 로그 (MIT)
-> 결론부터: **bloat는 VACUUM으로 안 줄어든다. autovacuum 튜닝은 파일이 아니라 최고점을 낮추고, 그 값은 부하 시간 +6.3%다. XID는 dead tuple 수와 무관하게 오고, 커밋 안 한 트랜잭션 하나가 그 시계를 멈춘다.**
+>
+> - **환경**: PostgreSQL 16.2 (로컬 initdb, 클라이언트는 `psql`만) · 테이블 20만 행 · 2,000행 트랜잭션 × 100 = 1패스 · `autovacuum_naptime` 3초
+> - **읽은 것**: PostgreSQL 16 문서의 Routine Vacuuming, `VACUUM`/`VACUUM FULL` 잠금 수준, `autovacuum_freeze_max_age` 동작, `pg_stat_user_tables` 컬럼
+> - **코드·원자료**: [github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab](https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab) — 스크립트 4개, 원자료 CSV/JSON, 서버 로그 (MIT)
+> - **결론부터**: bloat는 VACUUM으로 안 줄어든다. autovacuum 튜닝은 파일이 아니라 최고점을 낮추고, 그 값은 부하 시간 +6.3%다. XID는 dead tuple 수와 무관하게 오고, 커밋 안 한 트랜잭션 하나가 그 시계를 멈춘다.
 
 ---
 

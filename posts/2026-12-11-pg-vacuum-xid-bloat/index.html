@@ -55,11 +55,13 @@
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-오토바큠-켜져-있는데요">1. "오토바큠 켜져 있는데요"</a></li><li class="lvl-2"><a href="#2-실험대">2. 실험대</a></li><li class="lvl-2"><a href="#3-실험-a--기본과-튜닝은-무엇을-바꾸는가">3. 실험 A — 기본과 튜닝은 무엇을 바꾸는가</a></li><li class="lvl-2"><a href="#4-실험-b--커밋-안-한-트랜잭션-하나가-청소를-멈춘다">4. 실험 B — 커밋 안 한 트랜잭션 하나가 청소를 멈춘다</a></li><li class="lvl-2"><a href="#5-실험-c--vacuum과-vacuum-full은-무엇을-걸고-무엇을-얻는가">5. 실험 C — VACUUM과 VACUUM FULL은 무엇을 걸고 무엇을 얻는가</a></li><li class="lvl-2"><a href="#6-실험-d--xid-시계는-dead-tuple과-따로-간다">6. 실험 D — XID 시계는 dead tuple과 따로 간다</a></li><li class="lvl-2"><a href="#7-운영-체크리스트-이-랩에서-확인한-것만">7. 운영 체크리스트 (이 랩에서 확인한 것만)</a></li><li class="lvl-2"><a href="#8-원자료와-재현">8. 원자료와 재현</a></li></ol></nav></aside>
     <div class="post-body">
       <blockquote>
-<p><strong>연구노트 14 · PostgreSQL 16.2 · MVCC dead tuple / autovacuum / XID wraparound / bloat 실측</strong><br />
-환경: PostgreSQL 16.2 (로컬 initdb, 클라이언트는 <code>psql</code>만) · 테이블 20만 행 · 2,000행 트랜잭션 × 100 = 1패스 · autovacuum_naptime 3초<br />
-읽은 것: PostgreSQL 16 문서의 Routine Vacuuming, <code>VACUUM</code>/<code>VACUUM FULL</code> 잠금 수준, <code>autovacuum_freeze_max_age</code> 동작, <code>pg_stat_user_tables</code>·<code>pg_stat_progress_vacuum</code> 컬럼<br />
-코드·원자료: <a href="https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab">github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab</a> — 스크립트 4개, 원자료 CSV/JSON, 서버 로그 (MIT)<br />
-결론부터: <strong>bloat는 VACUUM으로 안 줄어든다. autovacuum 튜닝은 파일이 아니라 최고점을 낮추고, 그 값은 부하 시간 +6.3%다. XID는 dead tuple 수와 무관하게 오고, 커밋 안 한 트랜잭션 하나가 그 시계를 멈춘다.</strong></p>
+<p><strong>연구노트 14 · PostgreSQL 16.2 · MVCC dead tuple / autovacuum / XID wraparound / bloat 실측</strong>  </p>
+<ul>
+<li><strong>환경</strong>: PostgreSQL 16.2 (로컬 initdb, 클라이언트는 <code>psql</code>만) · 테이블 20만 행 · 2,000행 트랜잭션 × 100 = 1패스 · <code>autovacuum_naptime</code> 3초  </li>
+<li><strong>읽은 것</strong>: PostgreSQL 16 문서의 Routine Vacuuming, <code>VACUUM</code>/<code>VACUUM FULL</code> 잠금 수준, <code>autovacuum_freeze_max_age</code> 동작, <code>pg_stat_user_tables</code> 컬럼  </li>
+<li><strong>코드·원자료</strong>: <a href="https://github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab">github.com/jjm14ggd-max/pg-vacuum-xid-bloat-lab</a> — 스크립트 4개, 원자료 CSV/JSON, 서버 로그 (MIT)  </li>
+<li><strong>결론부터</strong>: bloat는 VACUUM으로 안 줄어든다. autovacuum 튜닝은 파일이 아니라 최고점을 낮추고, 그 값은 부하 시간 +6.3%다. XID는 dead tuple 수와 무관하게 오고, 커밋 안 한 트랜잭션 하나가 그 시계를 멈춘다.</li>
+</ul>
 </blockquote>
 <hr />
 <h2 id="1-오토바큠-켜져-있는데요">1. "오토바큠 켜져 있는데요"</h2>
