@@ -23,7 +23,7 @@ METRICS = [
     ("0.077% / 0건", "Failover 유실", "async / sync — 커밋 ack 기준"),
     ("×170 → ×1.02", "카디널리티 추정 오차", "CREATE STATISTICS 전후, 같은 데이터"),
     ("439 → 5.3", "알람 오탐/일", "고정 임계값 → EWMA, 43,200분 데이터"),
-    ("141", "자동화 테스트", "db-doctor · 런타임 의존성 0"),
+    ("266", "자동화 테스트", "db-doctor · 단위 233 + 통합 33"),
 ]
 
 STACK = [
@@ -31,14 +31,14 @@ STACK = [
     ("PostgreSQL", "VACUUM/XID/bloat · 스트리밍 복제 failover · pgvector · 확장 통계"),
     ("MySQL·InnoDB", "Gap/Next-Key Lock · 데드락 로그 · Online DDL · 청크 삭제"),
     ("AWS·K8s", "RDS/Aurora 운영 패턴 · Terraform 재현 · CloudNativePG 3노드 HA"),
-    ("AI×DB", "LLM SQL 3겹 가드레일 · 하이브리드 검색 · MCP 진단 서버(진행 중)"),
+    ("AI×DB", "LLM SQL 3겹 가드레일 · 하이브리드 검색 · MCP 진단 서버"),
     ("통계×운영", "q-error · 조인 비용 모델 · 임계값/Z/MAD/EWMA/KS 비교"),
 ]
 
 PRINCIPLES = [
     ("재현", "결론 전에 랩에서 같은 장애를 만든다. 70만 건 편향 데이터, 60만 dead tuple, 23회 failover."),
     ("측정", "전→후 숫자와 측정 창을 함께 적는다. 측정 방법을 말할 수 없는 숫자는 쓰지 않는다."),
-    ("남김", "절차·알람·런북·테스트로 바꿔 남긴다. db-doctor 141 테스트, 알람 10종 + 런북, CI 계약 검증."),
+    ("남김", "절차·알람·런북·테스트로 바꿔 남긴다. db-doctor 266 테스트, 알람 10종 + 런북, CI 계약 검증."),
 ]
 
 
@@ -95,8 +95,8 @@ def render_summary(posts, page, url_path, projects):
       <li><b>결론 전에 직접 재현합니다.</b> 70만 건 편향 데이터로 실행계획 변동을, PG 16.2 에서 failover RTO 를 23회,
       dead tuple·XID wraparound 를 실서버에서 쟀습니다. 이 블로그의 모든 숫자는 실험 조건과 원자료가 함께 있습니다.</li>
       <li><b>AI를 운영에 안전하게 붙입니다.</b> LLM 이 만든 SQL 을 AST·읽기 전용 세션·EXPLAIN 세 겹으로 거르고,
-      읽기 전용 진단 CLI(db-doctor)로 장애 첫 5분을 자동화합니다. 같은 진단을 AI 에이전트가 호출하는
-      MCP 서버로 넓히는 작업을 진행 중입니다.</li>
+      읽기 전용 진단 CLI(db-doctor)로 장애 첫 5분을 자동화하고, 같은 진단을 AI 에이전트가 호출하는
+      MCP 서버로도 열어 두었습니다.</li>
     </ol>
   </section>
 

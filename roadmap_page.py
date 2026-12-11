@@ -158,10 +158,11 @@ LINES = [
             {
                 "t": 0.727,
                 "name": "db-doctor",
-                "full": "운영 DB 30초 헬스체크 CLI (+ MCP 진단 서버 진행 중)",
-                "metric": "검사 6종 · SQL 12문장 · 테스트 141건 · 런타임 의존성 0",
+                "full": "운영 DB 30초 헬스체크 CLI와 MCP 진단 서버",
+                "metric": "검사 6종 · SQL 12문장 · 테스트 266건 · MCP 툴 4개",
                 "post": "2026-12-11-db-doctor-cli",
                 "repo": "https://github.com/jjm14ggd-max/db-doctor",
+                "extra": [("2026-12-11-db-doctor-mcp", "MCP 서버 글")],
             },
             {
                 "t": 0.879,
