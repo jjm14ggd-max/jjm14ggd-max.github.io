@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#MySQL — 미니데이터</title>
-<meta name="description" content="MySQL 태그의 글 4편">
+<meta name="description" content="MySQL 태그의 글 5편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#MySQL — 미니데이터">
-<meta property="og:description" content="MySQL 태그의 글 4편">
+<meta property="og:description" content="MySQL 태그의 글 5편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/MySQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,7 +39,7 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#MySQL</h1>
-  <p class="lede">4편의 글</p>
+  <p class="lede">5편의 글</p>
 </section>
 <section class="wrap listing">
   <div class="cards"><article class="card" data-tags="MySQL|PostgreSQL|InnoDB|파티셔닝|무중단 배포|DDL">
@@ -66,6 +66,19 @@
     <h2>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</h2>
     <p class="card-desc">행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 '조회 0건 데드락'을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.</p>
     <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#InnoDB</span><span class="tag">#락</span><span class="tag">#데드락</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="MySQL|InnoDB|buffer pool|redo log|DBA">
+  <a class="card-hit" href="/posts/2026-12-11-innodb-buffer-pool-redo-sizing/">
+    <div class="card-top">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>26분</span>
+      <span class="series">연구노트 26 · MySQL InnoDB 메모리·리두 실측</span>
+    </div>
+    <h2>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현</h2>
+    <p class="card-desc">버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.</p>
+    <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#InnoDB</span><span class="tag">#buffer pool</span><span class="tag">#redo log</span><span class="tag">#DBA</span></div>
   </a>
 </article>
 <article class="card" data-tags="SQL 튜닝|PostgreSQL|MySQL|데이터 모델링|실습·강의">

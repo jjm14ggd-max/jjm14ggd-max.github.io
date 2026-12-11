@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터</title>
+<meta name="description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터">
+<meta property="og:description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/">
+<meta property="og:site_name" content="미니데이터">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-redo-sizing/01.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=dbc134e5">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">연구노트 26 · MySQL InnoDB 메모리·리두 실측</p>
+    <h1>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-11">2026.12.11</time>
+      <span class="dot"></span>
+      <span>26분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/MySQL/">#MySQL</a><a class="chip" href="/tags/InnoDB/">#InnoDB</a><a class="chip" href="/tags/buffer%20pool/">#buffer pool</a><a class="chip" href="/tags/redo%20log/">#redo log</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"><div class="gallery" aria-label="카드뉴스"><div class="gallery-head"><span class="gallery-label">카드뉴스</span><span class="gallery-hint">5장 · 눌러서 크게 보기</span></div><div class="shots"><button class="shot" type="button" data-full="/assets/2026-12-11-innodb-redo-sizing/01.png" aria-label="카드뉴스 1 크게 보기"><img src="/assets/2026-12-11-innodb-redo-sizing/01.png" alt="카드뉴스 1" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-innodb-redo-sizing/02.png" aria-label="카드뉴스 2 크게 보기"><img src="/assets/2026-12-11-innodb-redo-sizing/02.png" alt="카드뉴스 2" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-innodb-redo-sizing/03.png" aria-label="카드뉴스 3 크게 보기"><img src="/assets/2026-12-11-innodb-redo-sizing/03.png" alt="카드뉴스 3" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-innodb-redo-sizing/04.png" aria-label="카드뉴스 4 크게 보기"><img src="/assets/2026-12-11-innodb-redo-sizing/04.png" alt="카드뉴스 4" loading="lazy" width="1080" height="1350"></button><button class="shot" type="button" data-full="/assets/2026-12-11-innodb-redo-sizing/05.png" aria-label="카드뉴스 5 크게 보기"><img src="/assets/2026-12-11-innodb-redo-sizing/05.png" alt="카드뉴스 5" loading="lazy" width="1080" height="1350"></button></div></div></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-실측-범위">0. 이 글의 실측 범위</a></li><li class="lvl-2"><a href="#1-사건--배치가-끝난-뒤-조회가-8초">1. 사건 — 배치가 끝난 뒤 조회가 8초</a></li><li class="lvl-2"><a href="#2-버퍼-풀-내부-동작--페이지-하나를-얻는-경로">2. 버퍼 풀 내부 동작 — 페이지 하나를 얻는 경로</a></li><li class="lvl-2"><a href="#3-실측-a--풀이-작으면-조회가-몇-배-느려지는가">3. 실측 A — 풀이 작으면 조회가 몇 배 느려지는가</a></li><li class="lvl-2"><a href="#4-실측-b--wait_free가-오르는-조건">4. 실측 B — wait_free가 오르는 조건</a></li><li class="lvl-2"><a href="#5-wait_free를-읽는-정확한-규칙-실측으로-다듬은-것">5. wait_free를 읽는 정확한 규칙 (실측으로 다듬은 것)</a></li><li class="lvl-2"><a href="#6-redo-log-내부-동작--8030-이후">6. Redo Log 내부 동작 — 8.0.30 이후</a></li><li class="lvl-2"><a href="#7-실측-c--8mib-리두-vs-512mib-리두">7. 실측 C — 8MiB 리두 vs 512MiB 리두</a></li><li class="lvl-2"><a href="#8-모니터링-쿼리--이-랩에서-실제로-실행한-것">8. 모니터링 쿼리 — 이 랩에서 실제로 실행한 것</a></li><li class="lvl-2"><a href="#9-사이징--실측값으로-계산하기">9. 사이징 — 실측값으로 계산하기</a></li><li class="lvl-2"><a href="#10-체크리스트">10. 체크리스트</a></li><li class="lvl-2"><a href="#11-정리--이-노트에서-남는-다섯-문장">11. 정리 — 이 노트에서 남는 다섯 문장</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-이-글의-실측-범위">0. 이 글의 실측 범위</a></li><li class="lvl-2"><a href="#1-사건--배치가-끝난-뒤-조회가-8초">1. 사건 — 배치가 끝난 뒤 조회가 8초</a></li><li class="lvl-2"><a href="#2-버퍼-풀-내부-동작--페이지-하나를-얻는-경로">2. 버퍼 풀 내부 동작 — 페이지 하나를 얻는 경로</a></li><li class="lvl-2"><a href="#3-실측-a--풀이-작으면-조회가-몇-배-느려지는가">3. 실측 A — 풀이 작으면 조회가 몇 배 느려지는가</a></li><li class="lvl-2"><a href="#4-실측-b--wait_free가-오르는-조건">4. 실측 B — wait_free가 오르는 조건</a></li><li class="lvl-2"><a href="#5-wait_free를-읽는-정확한-규칙-실측으로-다듬은-것">5. wait_free를 읽는 정확한 규칙 (실측으로 다듬은 것)</a></li><li class="lvl-2"><a href="#6-redo-log-내부-동작--8030-이후">6. Redo Log 내부 동작 — 8.0.30 이후</a></li><li class="lvl-2"><a href="#7-실측-c--8mib-리두-vs-512mib-리두">7. 실측 C — 8MiB 리두 vs 512MiB 리두</a></li><li class="lvl-2"><a href="#8-모니터링-쿼리--이-랩에서-실제로-실행한-것">8. 모니터링 쿼리 — 이 랩에서 실제로 실행한 것</a></li><li class="lvl-2"><a href="#9-사이징--실측값으로-계산하기">9. 사이징 — 실측값으로 계산하기</a></li><li class="lvl-2"><a href="#10-체크리스트">10. 체크리스트</a></li><li class="lvl-2"><a href="#11-정리--이-노트에서-남는-다섯-문장">11. 정리 — 이 노트에서 남는 다섯 문장</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>연구노트 · MySQL 8.0 InnoDB 메모리와 리두</strong><br />
+환경: MySQL <strong>8.0.43</strong> Community (minimal tarball), vCPU 4 · RAM 4GB 컨테이너, 단일 인스턴스<br />
+<code>innodb_page_size=16384</code>, <code>innodb_buffer_pool_size=128MiB</code> (instances 1, chunk 128MiB), <code>innodb_redo_log_capacity</code> 설정 100,197,376 → <strong>실효 99,614,720 (95.0MiB)</strong>, <code>innodb_flush_method=fsync</code>, <code>innodb_flush_log_at_trx_commit=1</code>, <code>log_bin=ON</code>(ROW), doublewrite ON<br />
+실측: 테이블 <code>big_data</code> 1,400,000행(데이터 380.8MiB + 인덱스 24.5MiB), <code>wlog</code> 246,897행(49.6MiB). 모든 수치는 이 랩에서 <code>performance_schema</code>·<code>SHOW GLOBAL STATUS</code>·<code>INNODB_METRICS</code>를 세어 나온 값이다.<br />
+결론부터: 버퍼 풀이 워킹셋보다 작으면 <strong>빈 페이지가 0이 되고 <code>Innodb_buffer_pool_wait_free</code>가 오르며 조회 p95가 10배 이상 벌어진다</strong>(실측 8.00s vs 0.375s). 리두가 작으면 <strong>체크포인트 age가 용량의 73.7%에 붙어</strong> 배치 처리량이 3.4분의 1로 떨어진다(34,248 → 10,156 rows/s). 두 값은 같은 디스크를 쓰기 때문에 한쪽이 막히면 다른 쪽 지연으로 번진다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-실측-범위">0. 이 글의 실측 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8.0.43의 버퍼 풀 카운터·리두 동작·리사이즈</td>
+<td><strong>직접 측정.</strong> 405MiB 테이블 / 128MiB·512MiB 풀 / 8MiB·512MiB 리두</td>
+</tr>
+<tr>
+<td>조회·적재 지연(초, ms)</td>
+<td><strong>직접 측정.</strong> 단, 디스크 fsync 지연이 큰 컨테이너라 절대값은 환경 의존</td>
+</tr>
+<tr>
+<td><code>wait_free</code> 카운터의 절대 크기</td>
+<td><strong>반복 실행에서 240 ~ 11,796으로 크게 달라졌다.</strong> 절대값보다 "0인가 아닌가"와 동반 신호로 읽어야 한다 (5절)</td>
+</tr>
+<tr>
+<td>크래시 복구 시간, 리두 용량과 복구 시간의 관계</td>
+<td><strong>문서 기준</strong>으로만 서술. 이 랩에서 크래시를 만들지 않았다</td>
+</tr>
+<tr>
+<td>5.7 이하의 리두 파일 관리(<code>ib_logfile0/1</code>)</td>
+<td><strong>문서 기준</strong>. 8.0.30 이후 구조만 실측했다</td>
+</tr>
+<tr>
+<td>운영 규모(수백 GB 풀, TB 테이블)</td>
+<td>측정하지 않았다. 비율과 방향만 가져간다</td>
+</tr>
+</tbody>
+</table></div>
+<p>측정값을 지어내면 면접 첫 질문에서 무너진다. "내가 잰 것"과 "문서에 있는 것"을 끝까지 구분해서 쓴다.</p>
+<hr />
+<h2 id="1-사건--배치가-끝난-뒤-조회가-8초">1. 사건 — 배치가 끝난 뒤 조회가 8초</h2>
+<p>저녁 배치가 재고·정산 테이블을 훑고 지나간 직후, 대시보드 조회가 8초씩 걸렸다. 배치 자체도 평소의 3분의 1 속도였다. 세 가지 신호가 같이 왔다.</p>
+<ol>
+<li><code>Innodb_buffer_pool_pages_free</code>가 <strong>0</strong>에서 움직이지 않았다 (풀 8,192페이지 중 빈 페이지 없음)</li>
+<li><code>Innodb_buffer_pool_wait_free</code>가 배치 시간에만 <strong>수백~수천씩</strong> 증가했다</li>
+<li>에러 로그에 처음 보는 경고가 찍혔다</li>
+</ol>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">[Warning] [MY-014084] [InnoDB] Threads are unable to reserve space in redo log
+which can't be reclaimed due to the 'log_checkpointer' consumer still lagging
+behind at LSN = 1011760761. Consider increasing innodb_redo_log_capacity.</code></pre></div>
+<p>세 신호는 <strong>서로 다른 두 병목</strong>의 증상이다.</p>
+<ul>
+<li>1·2번은 <strong>버퍼 풀</strong> 문제다. 워킹셋이 풀보다 크면 페이지 미스마다 누군가를 내보내야 하고, 내보낼 페이지가 더러우면 flush가 끝날 때까지 기다린다.</li>
+<li>3번은 <strong>리두 로그</strong> 문제다. 리두가 작으면 체크포인트가 계속 밀려 더 이상 리두 공간을 예약할 수 없고, InnoDB는 "리두를 늘려라"고 로그에 남긴다.</li>
+</ul>
+<p>둘은 같은 디스크를 쓴다. 리두가 작아 체크포인트가 강제되면 그 체크포인트가 버퍼 풀의 더러운 페이지를 밀어내고, 그 flush가 느리면 조회가 빈 페이지를 기다린다. 그래서 <strong>한쪽만 튜닝하면 다른 쪽에서 다시 막힌다.</strong></p>
+<p>이 글은 두 병목을 같은 랩에서 각각 재현하고, 어느 카운터를 어떤 순서로 읽어야 하는지 정리한다.</p>
+<hr />
+<h2 id="2-버퍼-풀-내부-동작--페이지-하나를-얻는-경로">2. 버퍼 풀 내부 동작 — 페이지 하나를 얻는 경로</h2>
+<h3 id="21-풀은-페이지-16kb짜리-상자-8192개다">2.1 풀은 "페이지 16KB짜리 상자 8,192개"다</h3>
+<p><code>innodb_buffer_pool_size=128MiB</code>, <code>innodb_page_size=16384</code>이면 페이지 수는 정확히 8,192개다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> @@innodb_buffer_pool_size/<span class="t-num">1048576</span> <span class="t-kw">AS</span> pool_mib,
+       @@innodb_page_size,
+       @@innodb_buffer_pool_size/@@innodb_page_size <span class="t-kw">AS</span> pages;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>pool_mib</th>
+<th>page_size</th>
+<th>pages</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128.0000</td>
+<td>16384</td>
+<td>8192</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 8,192개의 상자는 네 곳에 나뉘어 산다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>목록</th>
+<th>무엇이 들어 있나</th>
+<th>관련 카운터</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>free list</strong></td>
+<td>아직 아무 데이터도 없는 빈 상자</td>
+<td><code>Innodb_buffer_pool_pages_free</code></td>
+</tr>
+<tr>
+<td><strong>LRU list (young)</strong></td>
+<td>자주 쓰는 페이지</td>
+<td><code>Innodb_buffer_pool_pages_data</code>에 포함</td>
+</tr>
+<tr>
+<td><strong>LRU list (old)</strong></td>
+<td>최근에 처음 읽힌 페이지, 내보낼 후보</td>
+<td><code>innodb_old_blocks_pct</code> 기본 <strong>37%</strong></td>
+</tr>
+<tr>
+<td><strong>flush list</strong></td>
+<td>수정됐지만 아직 디스크에 안 써진 페이지</td>
+<td><code>Innodb_buffer_pool_pages_dirty</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="22-페이지-미스가-나면-무슨-일이-일어나는가">2.2 페이지 미스가 나면 무슨 일이 일어나는가</h3>
+<p>InnoDB가 페이지를 필요로 하는데 풀에 없으면, 다음 순서로 빈 상자를 찾는다.</p>
+<ol>
+<li><strong>free list에서 꺼낸다</strong> — 가장 싸다. 아무것도 안 기다린다.</li>
+<li>free list가 비었으면 <strong>LRU의 old 꼬리에서 하나를 골라 내보낸다</strong>.
+   - 그 페이지가 <strong>clean</strong>이면 즉시 재사용한다. 기다림이 없다.
+   - 그 페이지가 <strong>dirty</strong>면 디스크에 써야 재사용할 수 있다. 여기서 기다린다 → <strong><code>Innodb_buffer_pool_wait_free</code> 증가</strong>.</li>
+<li>flush가 밀려 있으면 <strong>백그라운드 flusher</strong>가 flush list를 미리 줄여 준다(<code>innodb_io_capacity</code>, adaptive flushing).</li>
+</ol>
+<p>즉 <code>wait_free</code>는 "풀이 꽉 찼다"는 신호가 아니라 <strong>"꽉 찬 풀에서 더러운 페이지를 내보내려고 기다렸다"</strong>는 신호다. 이 차이가 진단을 가른다.</p>
+<p>실측으로 확인했다. 풀이 꽉 차서 <code>pages_free=0</code>이 계속되는 구간에서도, 더러운 페이지가 모두 씻긴 뒤에는 카운터가 <strong>멈췄다</strong>.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시각</th>
+<th>pages_free</th>
+<th>pages_dirty</th>
+<th>wait_free 누적</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>t=2s</td>
+<td>24</td>
+<td>1,762</td>
+<td>148</td>
+</tr>
+<tr>
+<td>t=4s</td>
+<td>0</td>
+<td>1,152</td>
+<td>240</td>
+</tr>
+<tr>
+<td>t=6s</td>
+<td>0</td>
+<td>904</td>
+<td>240</td>
+</tr>
+<tr>
+<td>t=10s</td>
+<td>0</td>
+<td><strong>0</strong></td>
+<td>240</td>
+</tr>
+<tr>
+<td>t=20s</td>
+<td>0</td>
+<td><strong>0</strong></td>
+<td>240</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>pages_free</code>는 끝까지 0인데 카운터는 240에서 멈춰 있다. <strong>내보낼 페이지가 clean이면 기다리지 않는다</strong>는 것이 데이터로 보인다.</p>
+<h3 id="23-read-ahead는-읽은-페이지로-세지-않는다--hit-rate가-거짓말을-하는-이유">2.3 read-ahead는 "읽은 페이지"로 세지 않는다 — hit rate가 거짓말을 하는 이유</h3>
+<p>풀 128MiB에서 405MiB 테이블을 전부 훑는 스캔을 돌리고, MySQL이 보여 주는 히트율을 그대로 믿으면 이렇게 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Innodb_buffer_pool_reads          = 2,123
+Innodb_buffer_pool_read_requests  = 62,183</code></pre></div>
+<p><code>2,123 / 62,183</code> → 히트율 <strong>96.4%</strong>. "거의 다 메모리에서 읽었다"는 뜻처럼 보인다. 하지만 같은 구간에서 디스크에서 실제로 끌어온 페이지는 <strong>23,051개</strong>다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Innodb_buffer_pool_read_ahead      = 20,928   ← 선행 읽기(prefetch)는 따로 센다
+Innodb_buffer_pool_reads (random)  =  2,123
+                                   ---------
+                            합계      23,051</code></pre></div>
+<p>테이블 405MiB는 25,920페이지다. 매 스캔마다 23,051페이지를 디스크에서 다시 읽는다. 남은 2,869페이지가 풀에 남아 있는 몫이다. <strong>히트율 96%가 아니라 실제 캐시 적중률은 73%</strong>다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 히트율을 볼 때는 read-ahead를 반드시 더한다</span>
+<span class="t-kw">SELECT</span>
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+    <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_reads'</span>)                        <span class="t-kw">AS</span> random_reads,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+    <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_read_ahead'</span>)                   <span class="t-kw">AS</span> read_ahead,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+    <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_read_requests'</span>)                <span class="t-kw">AS</span> logical_reads;</code></pre></div>
+<blockquote>
+<p>여담. <code>SHOW ENGINE INNODB STATUS</code>의 "Buffer pool hit rate"도 같은 방식(랜덤 읽기 기준)으로 계산된다. 풀 전체 스캔이 많은 시스템에서 이 숫자가 99%로 보이는 건 캐시가 좋아서가 아니라 <strong>선행 읽기를 분모에서 빼기 때문</strong>이다.</p>
+</blockquote>
+<h3 id="24-innodb_buffer_pool_size는-128mib-배수로-반올림된다">2.4 <code>innodb_buffer_pool_size</code>는 128MiB 배수로 반올림된다</h3>
+<p><code>innodb_buffer_pool_chunk_size</code>(기본 128MiB) × <code>innodb_buffer_pool_instances</code>의 배수로 맞춰진다. 이 랩에서 직접 바꿔 본 결과다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요청</th>
+<th>실제 적용</th>
+<th>리사이즈 상태 메시지</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>192MiB</td>
+<td><strong>256MiB</strong> (16,384p)</td>
+<td>Size did not change (old size = new size = 268435456)</td>
+</tr>
+<tr>
+<td>96MiB</td>
+<td><strong>128MiB</strong> (8,192p)</td>
+<td>Size did not change (old size = new size = 134217728)</td>
+</tr>
+<tr>
+<td>448MiB</td>
+<td><strong>512MiB</strong> (32,768p)</td>
+<td>Completed resizing buffer pool</td>
+</tr>
+<tr>
+<td>512MiB</td>
+<td>512MiB</td>
+<td>Completed resizing buffer pool</td>
+</tr>
+</tbody>
+</table></div>
+<p>"풀을 192MiB로 늘렸다"고 생각했는데 실제로는 256MiB가 되고, "96MiB로 줄였다"고 생각했는데 128MiB 그대로다. <strong>설정 파일에 적은 값이 아니라 <code>SELECT @@innodb_buffer_pool_size</code>와 <code>Innodb_buffer_pool_pages_total</code>로 확인해야 한다.</strong></p>
+<hr />
+<h2 id="3-실측-a--풀이-작으면-조회가-몇-배-느려지는가">3. 실측 A — 풀이 작으면 조회가 몇 배 느려지는가</h2>
+<p><code>big_data</code>(데이터 380.8MiB + 인덱스 24.5MiB ≈ 405MiB)를 두 가지 풀 크기에서 읽었다.</p>
+<ul>
+<li>스캔: <code>SELECT SUM(LENGTH(pad)), COUNT(*) FROM big_data</code> (전 행·전 페이지)</li>
+<li>룩업: PK 랜덤 4,000건 <code>SELECT LENGTH(pad) FROM big_data WHERE id=?</code></li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>스캔 1회</th>
+<th>스캔 2회</th>
+<th>스캔 3회</th>
+<th>물리 페이지(2회)</th>
+<th>룩업 p95</th>
+<th>룩업 물리 읽기</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>풀 128MiB</strong></td>
+<td>5.63s</td>
+<td>5.80s</td>
+<td>5.74s</td>
+<td>23,051</td>
+<td><strong>1.04ms</strong></td>
+<td>3,301</td>
+</tr>
+<tr>
+<td><strong>풀 512MiB</strong> (테이블이 들어감)</td>
+<td>5.75s</td>
+<td><strong>0.26s</strong></td>
+<td><strong>0.23s</strong></td>
+<td><strong>0</strong></td>
+<td><strong>0.09ms</strong></td>
+<td><strong>0</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 이렇다.</p>
+<ol>
+<li>첫 스캔은 두 설정 모두 5.6~5.8초. <strong>첫 스캔은 어차피 디스크에서 읽는다.</strong> 풀 크기는 첫 스캔을 빠르게 하지 않는다.</li>
+<li>두 번째부터가 갈린다. 512MiB 풀은 테이블이 다 들어가 <strong>0.23~0.26초</strong>(약 24배). 128MiB 풀은 매번 5.8초로 돌아온다.</li>
+<li>랜덤 룩업은 <strong>p95 1.04ms vs 0.09ms</strong>(약 11배). 대시보드·API 응답이 이 차이를 그대로 맞는다.</li>
+</ol>
+<h3 id="31-풀을-키웠는데-첫-조회는-그대로가-정상이다">3.1 "풀을 키웠는데 첫 조회는 그대로"가 정상이다</h3>
+<p>풀 크기는 <strong>두 번째 조회부터</strong> 값을 한다. 그래서 배포·재시작 직후에는 풀이 비어 있어 첫 요청이 느리다. 이때 쓰는 것이 buffer pool dump/load다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW GLOBAL VARIABLES <span class="t-kw">LIKE</span> <span class="t-st">'innodb_buffer_pool_dump_at_shutdown'</span>;  <span class="t-cm">-- 기본 ON</span>
+SHOW GLOBAL VARIABLES <span class="t-kw">LIKE</span> <span class="t-st">'innodb_buffer_pool_load_at_startup'</span>;   <span class="t-cm">-- 기본 ON</span>
+SHOW GLOBAL STATUS  <span class="t-kw">LIKE</span> <span class="t-st">'Innodb_buffer_pool_load_status'</span>;</code></pre></div>
+<p>이 랩에서도 재시작할 때마다 <code>ib_buffer_pool</code>에 기록된 페이지 목록을 읽어 왔다(재시작·풀 리사이즈 직후 <code>Innodb_buffer_pool_pages_data</code>가 0이 아니라 1,379~2,770페이지). <strong>dump/load가 꺼져 있는 인스턴스</strong>라면 재시작 후 첫 10분이 항상 느리다.</p>
+<hr />
+<h2 id="4-실측-b--wait_free가-오르는-조건">4. 실측 B — <code>wait_free</code>가 오르는 조건</h2>
+<p>풀 128MiB에 8스레드로 배치성 랜덤 UPDATE를 15초 돌려 더러운 페이지를 쌓고, 곧바로 4스레드로 같은 테이블 전체 스캔을 돌렸다. flush 설정만 바꿔 세 번 측정했다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>설정</th>
+<th>측정 시간</th>
+<th>pages_free</th>
+<th><code>wait_free</code> 증가</th>
+<th>스캔 평균</th>
+<th>스캔 p95</th>
+<th>스캔 수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128MiB · <code>io_capacity=100</code> · adaptive flushing <strong>OFF</strong> · dirty 99.99%</td>
+<td>25s</td>
+<td><strong>0 유지</strong></td>
+<td><strong>+607</strong></td>
+<td>8.00s</td>
+<td>11.93s</td>
+<td>16회</td>
+</tr>
+<tr>
+<td>128MiB · <code>io_capacity=2000</code> · adaptive <strong>ON</strong> · dirty 90%</td>
+<td>20s / 10s</td>
+<td><strong>0 유지</strong></td>
+<td>+11,796 / +92</td>
+<td>6.43s</td>
+<td>— (최소 6.10s)</td>
+<td>16회</td>
+</tr>
+<tr>
+<td>512MiB · <code>io_capacity=2000</code> · adaptive <strong>ON</strong></td>
+<td>15s</td>
+<td>5,318</td>
+<td><strong>+0</strong></td>
+<td><strong>0.375s</strong></td>
+<td><strong>0.32s</strong></td>
+<td><strong>174회</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>여기서 읽어야 할 것은 세 가지다.</p>
+<ol>
+<li><strong>풀이 차면 <code>pages_free</code>가 0에서 붙어 있는다.</strong> 이 상태에서 스캔은 한 번에 6~8초. 512MiB 풀에서는 0.375초로, <strong>같은 데이터·같은 쿼리</strong>다.</li>
+<li><strong><code>wait_free</code>는 flush 설정·타이밍에 따라 크기가 요동친다.</strong> 같은 128MiB·같은 flush 설정으로 두 번 돌렸는데 각각 +11,796과 +92가 나왔다(둘 다 스캔은 6~7초대, <code>pages_free=0</code>). 절대값을 임계치로 쓰면 안 된다. <strong>0인가 아닌가</strong>, 그리고 같은 시간대 <code>pages_free=0</code>·<code>pages_dirty</code> 추이가 함께 있어야 의미가 생긴다.</li>
+<li><strong>flush를 빠르게 해도 풀 부족은 안 없어진다.</strong> <code>io_capacity</code>를 100 → 2000으로 올려도 스캔은 6.43초. flush를 빨리 해서 얻는 것은 "기다리는 시간"이지 "데이터가 풀에 들어오는 것"이 아니다. 워킹셋이 풀보다 크면 <strong>매번 디스크에서 읽는다</strong>는 사실은 그대로다.</li>
+</ol>
+<blockquote>
+<p><code>innodb_io_capacity</code>에는 함정이 하나 있다. <code>innodb_io_capacity_max</code>보다 큰 값을 넣으면 <strong>조용히 max 값으로 깎인다.</strong> 실측: <code>innodb_io_capacity=4000</code>을 넣었더니 <code>@@innodb_io_capacity</code>가 2000(= max)으로 돌아왔다. 4000을 쓰려면 <code>innodb_io_capacity_max</code>를 먼저 올려야 한다.</p>
+</blockquote>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> GLOBAL innodb_io_capacity     = <span class="t-num">2000</span>;
+<span class="t-kw">SET</span> GLOBAL innodb_io_capacity_max = <span class="t-num">4000</span>;   <span class="t-cm">-- 순서 주의: max를 먼저 올린다</span>
+<span class="t-kw">SELECT</span> @@innodb_io_capacity, @@innodb_io_capacity_max;</code></pre></div>
+<hr />
+<h2 id="5-wait_free를-읽는-정확한-규칙-실측으로-다듬은-것">5. <code>wait_free</code>를 읽는 정확한 규칙 (실측으로 다듬은 것)</h2>
+<p>문서의 한 줄 설명("빈 페이지를 기다린 횟수")만으로는 오판하기 쉽다. 이 랩에서 관측한 규칙은 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>관측</th>
+<th>의미</th>
+<th>오판하기 쉬운 지점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pages_free=0</code> + <code>wait_free</code> 증가 + <code>pages_dirty</code> 큼</td>
+<td>풀이 차고, 내보낼 페이지가 더러워 flush를 기다림</td>
+<td>"풀만 늘리면 된다" — flush 설정도 같이 봐야 한다</td>
+</tr>
+<tr>
+<td><code>pages_free=0</code> + <code>wait_free</code> 정지 + <code>pages_dirty=0</code></td>
+<td>풀이 꽉 찼지만 clean eviction이라 기다림 없음</td>
+<td>"wait_free=0이니 풀은 충분하다" — 아니다. 스캔은 여전히 6초대</td>
+</tr>
+<tr>
+<td><code>wait_free</code> 증가폭이 실행마다 크게 다름</td>
+<td>타이밍 의존. 절대값 임계치 부적합</td>
+<td>대시보드에 절대치 알람을 걸면 오탐/미탐</td>
+</tr>
+<tr>
+<td><code>wait_free</code> 증가 + 조회 p95 상승</td>
+<td>사용자 영향이 실제로 발생</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>그래서 모니터링은 두 층으로 만든다.</p>
+<ol>
+<li><strong>원인 층</strong>: <code>pages_free</code>, <code>pages_dirty</code>, <code>wait_free</code> <strong>증가율</strong>(분당), <code>Innodb_buffer_pool_pages_flushed</code></li>
+<li><strong>결과 층</strong>: 대표 조회의 p95, <code>Innodb_buffer_pool_reads + read_ahead</code> 증가율</li>
+</ol>
+<p>원인 층만 보면 "풀이 찼다"까지, 결과 층만 보면 "느리다"까지밖에 모른다. 둘을 같은 시간축에 놓아야 "풀이 차서 느리다"가 증명된다.</p>
+<hr />
+<h2 id="6-redo-log-내부-동작--8030-이후">6. Redo Log 내부 동작 — 8.0.30 이후</h2>
+<h3 id="61-리두가-하는-일과-checkpoint-age">6.1 리두가 하는 일과 checkpoint age</h3>
+<p>InnoDB는 페이지를 바꾸기 전에 <strong>"무엇을 바꿀 것인지"를 리두 로그에 먼저 적는다</strong>(WAL). 페이지는 나중에 써도 되지만, 리두는 트랜잭션 커밋 시점에 디스크로 내려간다(<code>innodb_flush_log_at_trx_commit=1</code>).</p>
+<p>리두 공간은 순환 사용한다. <strong>checkpoint</strong>는 "여기까지의 변경은 데이터 파일에 반영됐다"는 경계다. checkpoint가 전진하지 않으면 리두의 오래된 부분을 재사용할 수 없다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">checkpoint age = 현재 LSN - 마지막 checkpoint LSN</code></pre></div>
+<p>이 값이 리두 용량에 가까워지면 InnoDB는 <strong>쓰기를 세우고 체크포인트를 강제</strong>한다. 이때 나오는 것이 1절의 <code>MY-014084</code> 경고다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- checkpoint age를 용량 대비 %로 본다 (항상 조회 가능한 상태 변수)</span>
+<span class="t-kw">SELECT</span>
+  VARIABLE_VALUE <span class="t-kw">AS</span> capacity_bytes,
+  ROUND(VARIABLE_VALUE/<span class="t-num">1048576</span>, <span class="t-num">1</span>) <span class="t-kw">AS</span> capacity_mib
+<span class="t-kw">FROM</span> performance_schema.global_status
+<span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_capacity_resized'</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_current_lsn'</span>)     <span class="t-kw">AS</span> current_lsn,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_checkpoint_lsn'</span>)  <span class="t-kw">AS</span> checkpoint_lsn,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_capacity_resized'</span>) <span class="t-kw">AS</span> capacity;
+<span class="t-cm">-- age = current_lsn - checkpoint_lsn, 비율 = age / capacity</span></code></pre></div>
+<h3 id="62-리두는-이제-파일-2개가-아니라-디렉터리--용량이다">6.2 리두는 이제 "파일 2개"가 아니라 "디렉터리 + 용량"이다</h3>
+<p>8.0.30 이후 리두는 <code>#innodb_redo</code> 디렉터리에 <strong>32개 슬롯</strong>으로 나뉘고, <code>innodb_redo_log_capacity</code> 하나로 관리한다. 이 랩에서 95MiB일 때 실제로 32개 파일이 있었고 각 파일은 3,112,960바이트(2.97MiB)였다. 용량을 바꾸면 파일 개수·크기가 따라 바뀐다(리사이즈 중에는 4개만 보이기도 했다 — 필요한 만큼 지연 생성된다).</p>
+<p>5.7 시절의 두 변수는 <strong>읽기 전용 표시용</strong>이 됐다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> @@innodb_redo_log_capacity, @@innodb_log_file_size, @@innodb_log_files_in_group;
+<span class="t-cm">-- 99,614,720 | 50,331,648 | 2</span>
+
+<span class="t-kw">SET</span> GLOBAL innodb_log_file_size = <span class="t-num">134217728</span>;
+<span class="t-cm">-- ERROR 1238 (HY000): Variable 'innodb_log_file_size' is a read only variable</span></code></pre></div>
+<p>즉 5.7식으로 <code>innodb_log_file_size</code>와 <code>innodb_log_files_in_group</code>을 계산해서 넣는 문서·스크립트는 <strong>8.0.30+에서 동작하지 않는다.</strong> 볼 곳은 <code>innodb_redo_log_capacity</code> 하나다.</p>
+<h3 id="63-설정값과-실효값이-다르다">6.3 설정값과 실효값이 다르다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>요청</th>
+<th><code>@@innodb_redo_log_capacity</code></th>
+<th><code>Innodb_redo_log_capacity_resized</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100,197,376 (95.56MiB)</td>
+<td><strong>99,614,720</strong></td>
+<td>99,614,720 (95.00MiB)</td>
+</tr>
+<tr>
+<td>8,388,608 (8MiB)</td>
+<td>8,388,608</td>
+<td>8,388,608</td>
+</tr>
+<tr>
+<td>16,777,216 (16MiB)</td>
+<td>16,777,216</td>
+<td>16,777,216</td>
+</tr>
+<tr>
+<td>536,870,912 (512MiB)</td>
+<td>536,870,912</td>
+<td>536,870,912</td>
+</tr>
+</tbody>
+</table></div>
+<p>8·16·64·512MiB처럼 딱 떨어지는 값은 그대로, 어중간한 값은 내부 단위로 맞춰지며 <strong>내려간다</strong>. 사이징 계산서에 적은 값과 실제 리두가 다를 수 있으니 <strong>적용 후 <code>Innodb_redo_log_capacity_resized</code>로 확인</strong>한다.</p>
+<h3 id="64-리사이즈는-온라인이다">6.4 리사이즈는 온라인이다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>동작</th>
+<th>관측된 리사이즈 상태</th>
+<th>소요 시간(측정)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>512MiB → 8MiB</td>
+<td><code>Resizing down</code> → <code>OK</code></td>
+<td>0.28s / 1.83s / <strong>19.10s</strong> (실행마다 다름)</td>
+</tr>
+<tr>
+<td>8MiB → 512MiB</td>
+<td><code>OK</code> (파일 생성은 지연)</td>
+<td>0.26s ~ 0.62s</td>
+</tr>
+</tbody>
+</table></div>
+<p>내릴 때 시간이 들쭉날쭉한 이유는 <strong>체크포인트가 그만큼 밀려 있었기 때문</strong>이다. 리두를 줄이려면 오래된 부분을 데이터 파일에 반영해야 하고, 그게 flush 작업이라 바쁜 시간대에는 오래 걸린다. <strong>리두 축소는 한가한 시간에 한다.</strong></p>
+<hr />
+<h2 id="7-실측-c--8mib-리두-vs-512mib-리두">7. 실측 C — 8MiB 리두 vs 512MiB 리두</h2>
+<p><code>wlog</code>(49.6MiB, 풀 128MiB에 전부 들어감)에 2스레드로 2,000행짜리 INSERT 배치를 20초 반복했다. 버퍼 풀은 병목이 아니고 <strong>리두만 변수</strong>인 조건이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>리두 용량</th>
+<th>처리량</th>
+<th>트랜잭션 p95</th>
+<th>checkpoint age 최대</th>
+<th>용량 대비</th>
+<th>새 <code>MY-014084</code></th>
+<th>20초간 리두 기록량</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>8MiB</strong></td>
+<td><strong>10,156 rows/s</strong></td>
+<td>839ms</td>
+<td>6,179,252</td>
+<td><strong>73.7%</strong></td>
+<td><strong>+2</strong></td>
+<td>64.8MiB</td>
+</tr>
+<tr>
+<td><strong>512MiB</strong></td>
+<td><strong>34,248 rows/s</strong></td>
+<td>368ms</td>
+<td>180,703,974</td>
+<td>33.7%</td>
+<td>0</td>
+<td>221.3MiB</td>
+</tr>
+<tr>
+<td>8MiB (4스레드)</td>
+<td>10,842 rows/s</td>
+<td><strong>1,375ms</strong></td>
+<td>6,179,486</td>
+<td><strong>73.7%</strong></td>
+<td>+2</td>
+<td>57.7MiB</td>
+</tr>
+</tbody>
+</table></div>
+<p>읽는 법은 이렇다.</p>
+<ol>
+<li><strong>8MiB에서는 age가 73.7%에서 붙어 있다.</strong> 6,179,252 / 8,388,608 = 73.66%. 즉 InnoDB가 "더 못 밀어낸다"는 선에 걸려 체크포인트를 계속 강제하고 있다. 512MiB에서는 33.7%까지만 올라갔다 내려온다.</li>
+<li><strong>처리량 3.4배 차이.</strong> 같은 하드웨어, 같은 데이터, 리두 용량만 다르다. 리두가 작으면 커밋이 리두 공간을 예약하려다 멈춘다.</li>
+<li><strong>에러 로그에 경고가 찍힌다.</strong> 8MiB 구간에서만 <code>MY-014084</code>가 새로 2건. 경고는 "장애"가 아니라 <strong>"지금 사이징이 부족하다"는 사실 통보</strong>다.</li>
+<li><strong>512MiB가 리두를 더 많이 쓴다</strong>(221MiB vs 65MiB). 같은 일을 했는데 왜? 리두가 작으면 체크포인트가 자주 일어나 <strong>변경 내용이 더 자주 다시 기록</strong>되기 때문이다. 리두를 늘리면 전체 리두 기록량이 줄어드는 경우가 있다.</li>
+</ol>
+<h3 id="71-기본값-95mib로-380mib를-적재했을-때">7.1 기본값 95MiB로 380MiB를 적재했을 때</h3>
+<p><code>big_data</code> 1,400,000행(380.8MiB)을 2,000행 배치로 적재하는 <strong>75.7초 동안 <code>MY-014084</code>가 8번</strong> 찍혔다. 이때 리두는 95MiB(기본에 가까운 값)였다. <strong>"기본값이니 괜찮다"가 성립하지 않는 규모</strong>가 생각보다 작다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">2026-12-11T11:12:59 [Warning] [MY-014084] ... at LSN = 810587780. Consider increasing innodb_redo_log_capacity.
+2026-12-11T11:13:20 [Warning] [MY-014084] ... at LSN = 883788969. ...
+2026-12-11T11:13:31 [Warning] [MY-014084] ... at LSN = 959982309. ...
+2026-12-11T11:13:43 [Warning] [MY-014084] ... at LSN = 1011760761. ...
+2026-12-11T11:13:54 [Warning] [MY-014084] ... at LSN = 1071814520. ...</code></pre></div>
+<p>이 경고가 보이면 사이징은 이미 끝난 문제다. <strong>로그를 봤는지가 관건</strong>이다. 기본 설정에서는 이 경고를 아무도 안 본다.</p>
+<hr />
+<h2 id="8-모니터링-쿼리--이-랩에서-실제로-실행한-것">8. 모니터링 쿼리 — 이 랩에서 실제로 실행한 것</h2>
+<h3 id="81-버퍼-풀-상태-한-줄">8.1 버퍼 풀 상태 한 줄</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
+  @@innodb_buffer_pool_size/<span class="t-num">1048576</span> <span class="t-kw">AS</span> pool_mib,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_pages_total'</span>)  <span class="t-kw">AS</span> pages_total,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_pages_free'</span>)   <span class="t-kw">AS</span> pages_free,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_pages_dirty'</span>)  <span class="t-kw">AS</span> pages_dirty,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_wait_free'</span>)    <span class="t-kw">AS</span> wait_free,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_reads'</span>)        <span class="t-kw">AS</span> phys_reads,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_buffer_pool_read_ahead'</span>)   <span class="t-kw">AS</span> read_ahead;</code></pre></div>
+<p>실행 결과(풀 128MiB, 4스레드 스캔이 끝난 직후):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>pool_mib</th>
+<th>pages_total</th>
+<th>pages_free</th>
+<th>pages_dirty</th>
+<th>wait_free</th>
+<th>phys_reads</th>
+<th>read_ahead</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>128.0000</td>
+<td>8,192</td>
+<td>0</td>
+<td>0</td>
+<td>75</td>
+<td>11,947</td>
+<td>38,896</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>pages_free=0</code>이면 이 인스턴스는 <strong>매 페이지 미스마다 누군가를 내보내고 있다</strong>. 이 줄 하나로 "풀이 충분한가"의 1차 판정이 끝난다.</p>
+<h3 id="82-wait_free-증가율원인-층">8.2 <code>wait_free</code> 증가율(원인 층)</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1분 간격으로 두 번 읽어 차이를 본다 (모니터링 에이전트가 하는 일을 손으로)</span>
+<span class="t-kw">SELECT</span> VARIABLE_NAME, VARIABLE_VALUE
+<span class="t-kw">FROM</span> performance_schema.global_status
+<span class="t-kw">WHERE</span> VARIABLE_NAME <span class="t-kw">IN</span> (
+  <span class="t-st">'Innodb_buffer_pool_wait_free'</span>,
+  <span class="t-st">'Innodb_buffer_pool_pages_flushed'</span>,
+  <span class="t-st">'Innodb_buffer_pool_reads'</span>,
+  <span class="t-st">'Innodb_buffer_pool_read_ahead'</span>,
+  <span class="t-st">'Innodb_buffer_pool_pages_free'</span>,
+  <span class="t-st">'Innodb_buffer_pool_pages_dirty'</span>
+);</code></pre></div>
+<p>실측 예(스캔 부하 중 5초 구간): <code>wait_free +0</code>, <code>reads +0</code>, <code>read_ahead +0</code>, <code>flushed +1</code>, <code>pages_free 1,024</code> — 부하가 끝난 뒤에는 이 여섯 값이 조용해진다. <strong>부하 구간과 아닌 구간의 차이</strong>를 보는 것이 핵심이다.</p>
+<h3 id="83-리두-상태원인-층">8.3 리두 상태(원인 층)</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
+  ROUND((<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+           <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_capacity_resized'</span>)/<span class="t-num">1048576</span>, <span class="t-num">1</span>)      <span class="t-kw">AS</span> capacity_mib,
+  (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_current_lsn'</span>)
+  - (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+       <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_checkpoint_lsn'</span>)                          <span class="t-kw">AS</span> checkpoint_age_bytes,
+  ROUND(<span class="t-num">100.0</span> * (
+      (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+         <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_current_lsn'</span>)
+    - (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+         <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_checkpoint_lsn'</span>))
+    / (<span class="t-kw">SELECT</span> <span class="t-kw">CAST</span>(VARIABLE_VALUE <span class="t-kw">AS</span> UNSIGNED) <span class="t-kw">FROM</span> performance_schema.global_status
+         <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_capacity_resized'</span>), <span class="t-num">1</span>)                 <span class="t-kw">AS</span> pct_of_capacity,
+  (<span class="t-kw">SELECT</span> VARIABLE_VALUE <span class="t-kw">FROM</span> performance_schema.global_status
+     <span class="t-kw">WHERE</span> VARIABLE_NAME=<span class="t-st">'Innodb_redo_log_resize_status'</span>)                            <span class="t-kw">AS</span> resize_status;</code></pre></div>
+<p>판정 기준은 <strong>70% 이상이 오래 유지되는가</strong>다. 실측에서 8MiB 리두는 73.7%에 붙어 있었고, 그 시간대 처리량이 3.4분의 1로 떨어졌다.</p>
+<h3 id="84-innodb_metrics-카운터는-기본이-꺼져-있다-실측-함정">8.4 <code>INNODB_METRICS</code> 카운터는 기본이 꺼져 있다 (실측 함정)</h3>
+<p><code>INNODB_METRICS</code>의 <code>log_lsn_checkpoint_age</code>를 그냥 읽으면 <strong>0</strong>이 나온다. 값이 0인 게 아니라 <strong>수집이 꺼져 있는 것</strong>이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 꺼진 상태</span>
+<span class="t-kw">SELECT</span> NAME, <span class="t-kw">COUNT</span>, STATUS <span class="t-kw">FROM</span> information_schema.INNODB_METRICS
+<span class="t-kw">WHERE</span> NAME=<span class="t-st">'log_lsn_checkpoint_age'</span>;
+<span class="t-cm">-- log_lsn_checkpoint_age | 0 | disabled</span>
+
+<span class="t-cm">-- 켠다</span>
+<span class="t-kw">SET</span> GLOBAL innodb_monitor_enable=<span class="t-st">'log_lsn_checkpoint_age'</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th><code>log_lsn_checkpoint_age</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>enable 전</td>
+<td><strong>0</strong> (disabled)</td>
+</tr>
+<tr>
+<td><code>innodb_monitor_enable</code> 후</td>
+<td><strong>44,839</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 이유로 <code>log_waits</code>, <code>log_write_requests</code>, <code>log_max_modified_age_async</code> 등 리두 계열 카운터는 대부분 기본 disabled다. <strong>"리두 관련 메트릭이 모두 0"이라면 먼저 <code>STATUS</code> 열을 본다.</strong> 상태 변수(<code>Innodb_redo_log_*</code>)는 항상 켜져 있으므로, 급할 때는 상태 변수로 계산하는 8.3 방식이 안전하다.</p>
+<h3 id="85-어떤-테이블이-풀을-먹고-있는가">8.5 어떤 테이블이 풀을 먹고 있는가</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> object_schema, object_name, pages, allocated, data, rows_cached
+<span class="t-kw">FROM</span> sys.innodb_buffer_stats_by_table
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> pages <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">6</span>;</code></pre></div>
+<p>실행 결과(풀 128MiB):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>object_schema</th>
+<th>object_name</th>
+<th>pages</th>
+<th>allocated</th>
+<th>data</th>
+<th>rows_cached</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lab</td>
+<td>big_data</td>
+<td>7,252</td>
+<td>113.31 MiB</td>
+<td>103.35 MiB</td>
+<td>409,003</td>
+</tr>
+<tr>
+<td>mysql</td>
+<td>columns</td>
+<td>33</td>
+<td>528.00 KiB</td>
+<td>397.99 KiB</td>
+<td>2,087</td>
+</tr>
+<tr>
+<td>mysql</td>
+<td>tables</td>
+<td>22</td>
+<td>352.00 KiB</td>
+<td>222.63 KiB</td>
+<td>319</td>
+</tr>
+<tr>
+<td>mysql</td>
+<td>index_column_usage</td>
+<td>8</td>
+<td>128.00 KiB</td>
+<td>74.36 KiB</td>
+<td>799</td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 내용을 <code>information_schema.INNODB_BUFFER_PAGE</code>로 직접 세도 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> IFNULL(TABLE_NAME,<span class="t-st">'(other)'</span>) <span class="t-kw">AS</span> obj, <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> pages, <span class="t-kw">SUM</span>(IF(IS_OLD,<span class="t-num">1</span>,<span class="t-num">0</span>)) <span class="t-kw">AS</span> old_pages
+<span class="t-kw">FROM</span> information_schema.INNODB_BUFFER_PAGE
+<span class="t-kw">GROUP</span> <span class="t-kw">BY</span> obj <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> pages <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">6</span>;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>obj</th>
+<th>pages</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lab</code>.<code>big_data</code></td>
+<td>7,153</td>
+</tr>
+<tr>
+<td><code>(other)</code></td>
+<td>916</td>
+</tr>
+<tr>
+<td><code>mysql</code>.<code>columns</code></td>
+<td>33</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>상위 1개 테이블이 풀의 88%</strong>(7,252 / 8,192)를 차지하면, 그 테이블 하나가 워킹셋이다. 풀 크기는 그 테이블의 hot 구간을 기준으로 잡는다.</p>
+<h3 id="86-리두-쪽-신호는-에러-로그와-show-engine-innodb-status에도-있다">8.6 리두 쪽 신호는 에러 로그와 <code>SHOW ENGINE INNODB STATUS</code>에도 있다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">SHOW ENGINE INNODB STATUS;   <span class="t-cm">-- LOG 섹션</span></code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Log sequence number          1199011284
+Log buffer assigned up to    1199011284
+Log flushed up to            1199011284
+Added dirty pages up to      1199011284
+Pages flushed up to          1199010530
+Last checkpoint at           1199010530</code></pre></div>
+<p>여기서 <code>Log sequence number - Last checkpoint at</code>가 곧 checkpoint age다. 8.3 쿼리와 같은 값을 다른 경로로 보는 셈이니, 한쪽으로 대시보드를 만들고 다른 쪽으로 교차 검증한다.</p>
+<p>에러 로그에서는 세 문자열을 grep한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-kw">grep</span> -c <span class="t-st">"MY-014084"</span> /var/log/<span class="t-kw">mysql</span>/error.log          <span class="t-cm"># 리두 부족 경고</span>
+<span class="t-kw">grep</span> -c <span class="t-st">"MY-012144\|MY-012639"</span> /var/log/<span class="t-kw">mysql</span>/error.log  <span class="t-cm"># 디스크/파일 쓰기 실패</span>
+<span class="t-kw">grep</span> -i <span class="t-st">"buffer pool"</span> /var/log/<span class="t-kw">mysql</span>/error.log | tail</code></pre></div>
+<p>실측에서 1.4M행 적재 76초에 <code>MY-014084</code>가 8건, 8MiB 리두 실험에서 2건 추가로 찍혔다.</p>
+<hr />
+<h2 id="9-사이징--실측값으로-계산하기">9. 사이징 — 실측값으로 계산하기</h2>
+<h3 id="91-버퍼-풀">9.1 버퍼 풀</h3>
+<p>측정으로 확인한 사실만으로 규칙을 만들면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>판단</th>
+<th>근거(실측)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>워킹셋 = 상위 테이블의 <code>data + allocated</code></td>
+<td><code>sys.innodb_buffer_stats_by_table</code>에서 big_data 113MiB</td>
+</tr>
+<tr>
+<td>워킹셋이 풀의 100% 안에 들어오면 스캔 0.23초</td>
+<td>512MiB 풀, 405MiB 테이블</td>
+</tr>
+<tr>
+<td>워킹셋이 풀의 3.2배면 매 스캔 23,051페이지를 디스크에서</td>
+<td>128MiB 풀, 405MiB 테이블</td>
+</tr>
+<tr>
+<td>90% 정도로 잡고 남은 10%는 오버헤드·임시 작업 몫</td>
+<td>페이지·해시·언두 등 <code>pages_misc</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>실무 규칙으로 옮기면:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">pool_size ≈ (핫 테이블 data + 인덱스 합계) × 1.1
+            단, 한 인스턴스에 여러 DB가 있으면 상위 3~5개 테이블 합계</code></pre></div>
+<p>그리고 <strong>반드시 <code>innodb_buffer_pool_chunk_size × instances</code> 배수로 올림</strong>해서 넣는다(2.4절 실측: 192MiB → 256MiB).</p>
+<h3 id="92-리두">9.2 리두</h3>
+<p>측정값으로 계산해 본다. 이 랩의 리두 발생 속도는 512MiB 구간에서 최대 <strong>24.3MiB/s</strong>였다(2초 샘플 기준). 체크포인트가 1분에 한 번 돌아도 여유가 있으려면:</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">필요 용량 ≈ 리두 발생 속도 × 체크포인트 허용 간격 × 안전계수
+         ≈ 24MiB/s × 60s × 1.5 ≈ 2.2GiB</code></pre></div>
+<p>8MiB로 두면 0.35초치밖에 안 된다. 실제로 age가 73.7%에 붙어 처리량이 3.4분의 1이 됐다. 95MiB도 4초치다 — 76초짜리 적재에서 경고가 8번 났다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>리두 용량</th>
+<th>이론상 커버 시간(24MiB/s)</th>
+<th>실측 결과</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>8MiB</td>
+<td>0.35s</td>
+<td>처리량 10,156 rows/s, age 73.7% 고정, 경고 2건</td>
+</tr>
+<tr>
+<td>95MiB</td>
+<td>4.0s</td>
+<td>380MiB 적재 중 경고 8건</td>
+</tr>
+<tr>
+<td>512MiB</td>
+<td>21s</td>
+<td>처리량 34,248 rows/s, age 최대 33.7%, 경고 0</td>
+</tr>
+<tr>
+<td>2.2GiB (계산값)</td>
+<td>92s</td>
+<td>측정하지 않음 (이 랩 메모리·디스크 한계)</td>
+</tr>
+</tbody>
+</table></div>
+<p>주의: 리두를 키우면 <strong>크래시 복구 시간이 길어진다</strong>(문서 기준). 복구는 마지막 체크포인트 이후 리두를 다시 재생하기 때문이다. 그래서 "무조건 크게"가 아니라 <strong>피크 쓰기량 × 체크포인트 간격</strong>으로 정하고, 복구 목표 시간(RTO)과 함께 검토한다.</p>
+<h3 id="93-두-병목이-만나는-지점">9.3 두 병목이 만나는 지점</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>먼저 볼 것</th>
+<th>조치</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배치 시간대만 느리고 <code>pages_free=0</code>, <code>wait_free</code> 증가</td>
+<td>버퍼 풀</td>
+<td>핫 테이블 기준으로 풀 확대, 배치 시간 분산</td>
+</tr>
+<tr>
+<td>배치 시간대 <code>MY-014084</code>, checkpoint age 70%↑</td>
+<td>리두</td>
+<td><code>innodb_redo_log_capacity</code> 확대(온라인 가능)</td>
+</tr>
+<tr>
+<td>둘 다</td>
+<td>리두 먼저</td>
+<td>리두가 작으면 체크포인트가 강제되어 flush가 몰리고, 그 flush가 버퍼 풀 대기를 만든다</td>
+</tr>
+<tr>
+<td>조회 p95만 오르고 카운터는 조용함</td>
+<td>인덱스·SQL</td>
+<td>튜닝 영역. 이 글 범위 밖</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>리두를 먼저 보는 이유</strong>는 실측에서 나왔다. 리두 8MiB 구간에서 <code>pages_flushed</code>가 4,399페이지(20초)로 512MiB 구간(4,603페이지)과 비슷했는데 처리량은 3.4분의 1이었다. 강제 체크포인트가 flush를 <strong>더 자주, 더 급하게</strong> 만들고 있다는 뜻이다.</p>
+<hr />
+<h2 id="10-체크리스트">10. 체크리스트</h2>
+<h3 id="설정">설정</h3>
+<ul>
+<li>[ ] <code>innodb_buffer_pool_size</code>를 <code>chunk_size × instances</code> 배수로 넣었는가 (192MiB→256MiB 실측)</li>
+<li>[ ] 핫 테이블의 <code>data + allocated</code>가 풀의 80~90% 안에 들어오는가</li>
+<li>[ ] <code>innodb_redo_log_capacity</code>를 피크 리두 발생량 × 체크포인트 간격으로 계산했는가</li>
+<li>[ ] 8.0.30+에서 <code>innodb_log_file_size</code>에 의존하는 스크립트를 걷어냈는가 (read only, ERROR 1238)</li>
+<li>[ ] <code>innodb_io_capacity</code>가 <code>innodb_io_capacity_max</code>에 조용히 깎이지 않는가</li>
+<li>[ ] <code>innodb_buffer_pool_dump_at_shutdown</code>/<code>load_at_startup</code>이 켜져 있는가 (재시작 후 첫 조회)</li>
+</ul>
+<h3 id="모니터링">모니터링</h3>
+<ul>
+<li>[ ] <code>Innodb_buffer_pool_pages_free</code>가 <strong>0에 붙는 시간</strong>을 지표로 삼았는가</li>
+<li>[ ] <code>Innodb_buffer_pool_wait_free</code>는 <strong>분당 증가율</strong>로 보고, 절대값 알람은 걸지 않았는가</li>
+<li>[ ] 히트율 계산에 <code>Innodb_buffer_pool_read_ahead</code>를 포함했는가</li>
+<li>[ ] checkpoint age를 <code>capacity_resized</code> 대비 %로 계산했는가</li>
+<li>[ ] <code>INNODB_METRICS</code>를 쓰는 대시보드는 <code>STATUS='enabled'</code>를 먼저 확인하는가</li>
+<li>[ ] 에러 로그에서 <code>MY-014084</code>를 수집하는가</li>
+<li>[ ] <code>sys.innodb_buffer_stats_by_table</code>로 풀 상위 소비 테이블을 주기적으로 남기는가</li>
+</ul>
+<h3 id="장애-대응-순서">장애 대응 순서</h3>
+<ol>
+<li><code>pages_free</code>가 0인가 → 예: 풀 부족 확정</li>
+<li><code>wait_free</code>가 같은 구간에 증가했는가 → 예: 사용자 영향 있음</li>
+<li>checkpoint age가 70% 위에 붙어 있는가 → 예: 리두 부족. <strong>리두를 먼저 늘린다</strong>(온라인, 수 초)</li>
+<li>리두를 늘린 뒤에도 스캔이 느린가 → 워킹셋 &gt; 풀. 풀 확대 또는 쿼리·인덱스 조정</li>
+<li>축소가 필요하면 <strong>한가한 시간</strong>에. 바쁜 시간대 축소는 체크포인트 대기로 오래 걸린다(실측 0.28s ~ 19.10s)</li>
+</ol>
+<hr />
+<h2 id="11-정리--이-노트에서-남는-다섯-문장">11. 정리 — 이 노트에서 남는 다섯 문장</h2>
+<ol>
+<li><strong><code>wait_free</code>는 "풀이 꽉 찼다"가 아니라 "더러운 페이지를 내보내려고 기다렸다"</strong>는 신호다. clean eviction에서는 늘지 않는다(실측: dirty=0 구간에서 카운터 정지).</li>
+<li>히트율은 <strong>read-ahead를 더해야</strong> 진짜다. 96%로 보이던 캐시가 실제로는 73%였고, 매 스캔 23,051페이지를 디스크에서 읽고 있었다.</li>
+<li>풀 크기는 <strong>두 번째 조회부터</strong> 값을 한다. 512MiB 풀에서 스캔은 5.75s → 0.23s(24배), 랜덤 룩업 p95는 1.04ms → 0.09ms(11배).</li>
+<li>리두가 작으면 <strong>처리량이 3.4분의 1</strong>이 된다(34,248 → 10,156 rows/s). checkpoint age가 용량의 73.7%에 붙고 <code>MY-014084</code>가 찍힌다. 리두는 온라인으로 늘릴 수 있으니 망설이지 않는다.</li>
+<li>두 병목은 같은 디스크를 쓴다. <strong>리두 부족 → 강제 체크포인트 → flush 폭주 → 버퍼 풀 대기</strong>로 번지므로, 배치가 느릴 때는 리두부터, 조회가 느릴 때는 버퍼 풀부터 본다.</li>
+</ol>
+<hr />
+<p><em>미니데이터 — 버퍼 풀과 리두는 따로 튜닝하는 두 개의 값이 아니라, 같은 디스크를 나눠 쓰는 한 쌍입니다. 이 글의 모든 수치는 8.0.43 랩에서 <code>performance_schema</code>·<code>SHOW GLOBAL STATUS</code>·<code>INNODB_METRICS</code>를 직접 세어 나온 값입니다.</em></p>
+<hr />
+<p><em>이 글에서 정리한 버퍼 풀·리두 진단 쿼리와 사이징 계산 순서는 실무 치트시트 시리즈(Vol.3 MySQL·PostgreSQL 심화, Vol.1 SQL 튜닝·장애 대응)에 케이스로 묶어 두었습니다.</em></p>
+<hr />
+    </div>
+  </div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-dummy-db-tuning-lab/"><span>이전 글</span><strong>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</strong></a><a class="pn next" href="/posts/2026-12-11-innodb-gap-lock-deadlock/"><span>다음 글</span><strong>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/", "keywords": "MySQL, InnoDB, buffer pool, redo log, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
