@@ -945,7 +945,7 @@ zpool iostat -r 5</code></pre></div>
 <hr />
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>이전 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>이전 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a><a class="pn next" href="/posts/2026-12-12-oracle-spm-plan-baseline/"><span>다음 글</span><strong>통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/", "keywords": "ZFS, Oracle, PostgreSQL, MySQL, 스토리지, DBA"}</script>
 </article></main>
 <footer class="site-foot">

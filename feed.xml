@@ -6,7 +6,635 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Fri, 11 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Sat, 12 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <item>
+    <title>통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</guid>
+    <pubDate>Sat, 12 Dec 2026 09:00:00 +0900</pubDate>
+    <description>계획 회귀는 옵티마이저가 나빠진 게 아니라 판단 근거가 바뀐 것이다. SPM이 계획을 캡처하는 조건과 hard parse 시점의 계획 선택 규칙, DBMS_SPM으로 좋은 계획을 올리고 Evolve로 검증해 승격하는 순서, 열려 있던 child cursor·리터럴 SQL·캡처 기본값 같은 함정까지 운영 순서로 정리했다. 수치는 예시다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>운영 설계 노트 · Oracle SPM(SQL Plan Management)</strong><br />
+근거: Oracle Database 19c 문서 — SQL Tuning Guide의 <em>SQL Plan Management</em> 장(개요·Plan Capture·Plan Selection·Plan Evolution·SQL Plan History), <code>DBMS_SPM</code> 패키지 레퍼런스, <code>DBA_SQL_PLAN_BASELINES</code>·<code>DBA_SQL_MANAGEMENT_CONFIG</code> 뷰 레퍼런스, 초기화 파라미터 레퍼런스.<br />
+<strong>이 글의 수치는 전부 예시다.</strong> 랩에서 잰 값도, 특정 시스템의 값도 아니다. 지어낸 밀리초를 근거처럼 쓰지 않으려고 표에 "예시"라고 매번 적었다. 대신 문서에 적힌 조건과 <strong>내가 확인하는 순서</strong>를 남겼다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-근거-범위">0. 이 글의 근거 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>캡처 조건·계획 선택·Evolve 동작</td>
+<td>19c SQL Tuning Guide의 SQL Plan Management 장 기준</td>
+</tr>
+<tr>
+<td>패키지 시그니처·파라미터 의미</td>
+<td><code>DBMS_SPM</code> 패키지 레퍼런스(19c) 기준</td>
+</tr>
+<tr>
+<td>뷰 컬럼의 의미·빈 값 규칙</td>
+<td><code>DBA_SQL_PLAN_BASELINES</code> 레퍼런스 기준</td>
+</tr>
+<tr>
+<td>초기화 파라미터 기본값</td>
+<td>파라미터 레퍼런스 기준 (버전에 따라 다를 수 있음, 2.2에 따로 적음)</td>
+</tr>
+<tr>
+<td>계획 변경 전후의 수치</td>
+<td><strong>예시.</strong> 실제 측정값이 아니다</td>
+</tr>
+<tr>
+<td>소요 시간·버퍼 GET 절대값</td>
+<td>쓰지 않았다. 워크로드·버전·하드웨어에 따라 달라진다</td>
+</tr>
+</tbody>
+</table></div>
+<p>문서 기반 서술과 내 판단을 섞지 않으려고, "문서에 이렇게 적혀 있다"와 "나는 이렇게 운용한다"를 문단 단위로 갈라 두었다.</p>
+<hr />
+<h2 id="1-문제-상황-계획이-나빠진-게-아니라-판단-근거가-바뀌었다">1. 문제 상황: 계획이 나빠진 게 아니라, 판단 근거가 바뀌었다</h2>
+<h3 id="11-흔한-모양-아래-숫자는-예시">1.1 흔한 모양 (아래 숫자는 예시)</h3>
+<p>야간 통계 수집이 끝난 다음 날 오전, 같은 SQL_ID의 실행계획이 바뀌어 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>변경 전</th>
+<th>변경 후</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plan_hash_value</code></td>
+<td>2319045</td>
+<td>887412306</td>
+</tr>
+<tr>
+<td>건당 elapsed</td>
+<td>18 ms</td>
+<td>240 ms</td>
+</tr>
+<tr>
+<td>건당 buffer gets</td>
+<td>1,180</td>
+<td>96,400</td>
+</tr>
+<tr>
+<td>건당 처리 행수</td>
+<td>12</td>
+<td>12</td>
+</tr>
+<tr>
+<td>SQL 텍스트</td>
+<td>동일</td>
+<td>동일</td>
+</tr>
+</tbody>
+</table></div>
+<p>처리 행수는 그대로인데 읽은 블록만 80배가 됐다. 이런 모양이면 원인은 거의 항상 <strong>같은 문장을 옵티마이저가 다르게 판단한 것</strong>이다. 판단을 바꾼 입력은 보통 넷 중 하나다.</p>
+<ol>
+<li><strong>통계</strong>: 히스토그램·NDV·컬럼 상관이 바뀌어 카디널리티 추정이 달라졌다.</li>
+<li><strong>환경</strong>: 패치·업그레이드로 옵티마이저 버전이 바뀌었거나 <code>_fix_control</code>, <code>OPTIMIZER_FEATURES_ENABLE</code>이 움직였다.</li>
+<li><strong>구조</strong>: 인덱스 추가·삭제, 파티션 변경, 컬럼 타입 변경.</li>
+<li><strong>바인드</strong>: 같은 문장이라도 바인드 값 조합이 달라져 다른 child cursor가 열렸다(적응형 커서 공유·바인드 피킹).</li>
+</ol>
+<p>계획을 되돌리는 수단은 대개 네 가지인데, 각각 조건이 다르다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>수단</th>
+<th>되는 경우</th>
+<th>안 되는 경우</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>통계 복원(<code>DBMS_STATS.RESTORE_TABLE_STATS</code>)</td>
+<td>통계 이력 보존 기간 안이고, 그 통계만 원인일 때</td>
+<td>보존 기간을 넘겼거나, 다시 수집하면 또 뒤집힌다</td>
+</tr>
+<tr>
+<td>힌트로 SQL 수정</td>
+<td>우리가 SQL을 고칠 수 있을 때</td>
+<td>패키지·솔루션 SQL, 라이브러리에 박힌 SQL</td>
+</tr>
+<tr>
+<td>SQL Profile / SQL Patch</td>
+<td>문장 수정 없이 계획만 바꿔야 할 때</td>
+<td>무엇이 좋은 계획인지 시스템이 검증해 주지 않는다</td>
+</tr>
+<tr>
+<td><strong>SPM(SQL Plan Management)</strong></td>
+<td>문장을 안 고치고, <strong>계획을 후보 목록으로 관리</strong>하려 할 때</td>
+<td>리터럴이 매번 달라지는 SQL(2.5)</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 글은 네 번째다. SPM을 "계획을 못 박는 기능"으로 이해하면 두 번째 사고가 난다. 실제 동작은 <strong>문장마다 합격한 계획 목록을 유지하고, 목록 밖의 계획은 실행 전에 심사대에 세우는 것</strong>에 가깝다. 그래서 심사(evolve)를 자동화하지 않으면 고정이 아니라 정체가 된다.</p>
+<h3 id="12-이-글의-가설">1.2 이 글의 가설</h3>
+<blockquote>
+<p>계획 회귀를 막는 능력은 "고정" 자체가 아니라 <strong>어느 계획을 합격시킬지 판단하는 절차</strong>에서 나온다. SPM은 그 판단을 사람 손에서 한 번 떼어내 실행계획 이력으로 남기고, 이후의 판단을 검증(evolve)으로 넘긴다.</p>
+</blockquote>
+<p>이 가설을 확인하려면 세 가지를 봐야 한다. 무엇이 캡처되는가(2.2), 어떻게 선택되는가(2.3), 어떻게 승격되는가(2.4).</p>
+<hr />
+<h2 id="2-내부-동작-원리">2. 내부 동작 원리</h2>
+<h3 id="21-저장-위치-sql-management-base">2.1 저장 위치: SQL Management Base</h3>
+<p>SQL plan baseline은 데이터 딕셔너리가 아니라 <strong>SMB(SQL Management Base)</strong> 에 저장되고, SMB는 <code>SYSAUX</code> 테이블스페이스에 있다. 그래서 운영에서 지켜야 할 예산도 <code>SYSAUX</code> 기준이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>기본값</th>
+<th>어디서 보나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SMB 공간 예산</td>
+<td><code>SYSAUX</code>의 10% (최대 50%까지 설정)</td>
+<td><code>DBA_SQL_MANAGEMENT_CONFIG</code>의 <code>SPACE_BUDGET_PERCENT</code></td>
+</tr>
+<tr>
+<td>미사용 계획 보존</td>
+<td>53주 (최대 523주)</td>
+<td>같은 뷰의 <code>PLAN_RETENTION_WEEKS</code></td>
+</tr>
+<tr>
+<td>예산 초과 시</td>
+<td>주간 단위 경보</td>
+<td><code>DBA_SQL_MANAGEMENT_CONFIG</code> + 알림 로그</td>
+</tr>
+<tr>
+<td>계획 본문 저장</td>
+<td>12c부터 SMB에 저장</td>
+<td><code>DBMS_XPLAN.DISPLAY_SQL_PLAN_BASELINE</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>마지막 줄이 실무에서 크게 다르다. 12c 이전 계획은 화면에 띄우려면 문장을 다시 컴파일해서 계획을 만들어야 했고, 그래서 "지금 저장된 계획"과 "지금 보이는 계획"이 어긋날 수 있었다. 12c 이후에는 SMB에 저장된 계획을 그대로 보여준다. 즉 <strong>baseline을 조회하는 일 자체가 운영 DB를 파싱시키는 일이 아니다.</strong></p>
+<p><code>PLAN_RETENTION_WEEKS</code>의 53주는 "1년에 한 번 도는 연말 결산 쿼리"를 염두에 둔 값이다. 반대로, 일주일만 안 쓰면 지워져도 되는 계획은 <code>AUTOPURGE</code>를 <code>NO</code>로 바꿔 남길 수 있다 — 다만 그러면 예산을 갉아먹는다.</p>
+<h3 id="22-캡처-조건-repeatable--필터">2.2 캡처 조건: repeatable + 필터</h3>
+<p>자동 캡처는 아무 문장이나 잡지 않는다. 문서에 적힌 조건은 세 겹이다.</p>
+<ol>
+<li><strong>반복 실행</strong>: 두 번째 파싱부터 대상이다. 한 번만 실행된 문장은 "repeatable"이 아니므로 캡처되지 않는다. 덕분에 ad-hoc 조회가 SMB를 채우지 않는다.</li>
+<li><strong>제외 문장</strong>: <code>AS SELECT</code>가 없는 <code>CREATE TABLE</code>, <code>DROP TABLE</code>, <code>INSERT INTO ... VALUES</code>는 기본적으로 제외된다.</li>
+<li><strong>필터</strong>: <code>DBMS_SPM.CONFIGURE</code>로 지정한 SQL 텍스트·파싱 스키마·모듈·액션 필터에 걸리면 제외된다.</li>
+</ol>
+<p>한 가지 더. <strong><code>EXPLAIN PLAN</code>만 하고 실행하지 않은 문장은 보호 대상이 아니다.</strong> 문서에 명시돼 있다. 튜닝 회의에서 "계획 확인했으니 괜찮다"고 말하기 전에, 그 계획이 실제로 실행된 적 있는지부터 봐야 하는 이유다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 지금 이 인스턴스에서 자동 캡처가 켜져 있는지 (세션 값까지 같이 본다)</span>
+<span class="t-kw">SELECT</span> name, value, isdefault, isses_modifiable, issys_modifiable
+<span class="t-kw">FROM</span>   v$parameter
+<span class="t-kw">WHERE</span>  name <span class="t-kw">IN</span> (<span class="t-st">'optimizer_capture_sql_plan_baselines'</span>,
+                <span class="t-st">'optimizer_use_sql_plan_baselines'</span>);</code></pre></div>
+<p><strong>여기에 함정이 하나 있다.</strong> 19c 파라미터 레퍼런스의 <code>OPTIMIZER_CAPTURE_SQL_PLAN_BASELINES</code> 기본값은 <code>false</code>다. "SPM은 기본으로 켜져 있다"는 11g 시절 기억으로 넘기면, 실제로는 아무것도 캡처되지 않는 DB를 운영하게 된다. 위 쿼리의 <code>ISDEFAULT</code>를 꼭 같이 본다. 그리고 <code>OPTIMIZER_USE_SQL_PLAN_BASELINES</code>는 별개다 — 캡처가 켜져 있어도 사용이 꺼져 있으면 baseline은 쌓이기만 하고 계획 선택에 쓰이지 않는다.</p>
+<p>캡처 범위는 계정·모듈 단위로 좁히는 편이 낫다. SMB 예산은 <code>SYSAUX</code>의 10%로 정해져 있고, 전 업무 시스템을 다 잡으면 그 예산이 먼저 바닥난다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 예: 배치 모듈과 특정 스키마만 잡고, 리포트 도구의 ad-hoc 텍스트는 뺀다</span>
+<span class="t-kw">BEGIN</span>
+  DBMS_SPM.CONFIGURE(<span class="t-st">'AUTO_CAPTURE_MODULE'</span>, <span class="t-st">'BATCH%'</span>, TRUE);
+  DBMS_SPM.CONFIGURE(<span class="t-st">'AUTO_CAPTURE_PARSING_SCHEMA_NAME'</span>, <span class="t-st">'APP_OWNER'</span>, TRUE);
+  DBMS_SPM.CONFIGURE(<span class="t-st">'AUTO_CAPTURE_SQL_TEXT'</span>, <span class="t-st">'%/* adhoc */%'</span>, FALSE);
+<span class="t-kw">END</span>;
+/
+
+<span class="t-cm">-- 현재 걸린 필터</span>
+<span class="t-kw">SELECT</span> parameter_name, parameter_value, last_modified
+<span class="t-kw">FROM</span>   dba_sql_management_config
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> parameter_name;</code></pre></div>
+<p>필터는 <code>allow =&gt; TRUE</code>면 "포함", <code>FALSE</code>면 "제외"다. SQL 텍스트 필터만 <code>LIKE</code>/<code>NOT LIKE</code>로 동작하고 나머지는 등호·부등호로 동작한다. 값을 <code>NULL</code>로 주면 그 필터가 통째로 지워진다.</p>
+<h3 id="23-계획-선택-hard-parse에서-벌어지는-일">2.3 계획 선택: hard parse에서 벌어지는 일</h3>
+<p>옵티마이저가 SQL을 hard parse할 때의 순서는 문서에 이렇게 적혀 있다.</p>
+<ol>
+<li>best-cost 계획을 만든다.</li>
+<li>그 SQL에 baseline이 <strong>없으면</strong> 그 계획으로 실행한다.</li>
+<li>baseline이 <strong>있으면</strong> 새 계획이 baseline 안의 계획과 일치하는지 본다.
+   - 일치하면 그 계획으로 실행한다.
+   - 일치하지 않으면 새 계획을 <strong>unaccepted로 plan history에 추가</strong>하고, 실행은 다음 중에서 고른다.<ul>
+<li>fixed 계획이 있으면 → fixed 계획 중 최저 cost</li>
+<li>fixed가 없으면 → <strong>accepted 계획 중 최저 cost</strong></li>
+<li>실행 가능한(reproducible) 계획이 하나도 없으면 → 방금 만든 새 계획</li>
+</ul>
+</li>
+</ol>
+<p>세 번째가 SPM의 성격을 다 말해준다. <strong>새 계획이 더 싸다는 이유만으로는 절대 채택되지 않는다.</strong> 옵티마이저가 "더 싸다"고 판단한 계획도 accepted 목록 밖이면 심사대에 오를 뿐이다. 회귀를 막는 힘은 여기서 나오고, 최적화 기회를 스스로 닫는 부작용도 여기서 나온다. 그래서 evolve가 필요하다.</p>
+<p><code>reproducible</code>이라는 조건도 기억해 둘 만하다. baseline에 적힌 계획이 참조하던 인덱스가 삭제되면 그 계획은 재현 불가가 되고, 그때는 SPM이 새 계획을 허용한다. baseline은 "인덱스를 지워도 되는 이유"가 아니다.</p>
+<h3 id="24-evolve-검증한-뒤-승격">2.4 Evolve: 검증한 뒤 승격</h3>
+<p>plan history에 쌓인 unaccepted 계획은 두 가지 경로로 승격된다.</p>
+<p><strong>수동</strong>: <code>DBMS_SPM.EVOLVE_SQL_PLAN_BASELINE</code>
+- <code>verify =&gt; 'YES'</code>면 unaccepted 계획을 <strong>실제로 실행해서</strong> baseline의 계획과 성능을 비교하고, 개선됐을 때만 accepted로 바꾼다.
+- <code>verify =&gt; 'NO'</code>면 실행 없이 승격한다. 테스트 환경에서 이미 검증한 계획을 옮길 때 쓴다.
+- <code>commit =&gt; 'NO'</code>면 리포트만 만들고 상태는 바꾸지 않는다. <strong>리허설</strong>이다.
+- <code>time_limit</code>은 분 단위이고 <strong>전역 예산</strong>이다. 첫 계획 검증에 쓴 시간이 다음 계획의 예산에서 차감된다. <code>AUTO_LIMIT</code>이면 시스템이 검증 건수를 보고 정하고, <code>NO_LIMIT</code>은 제한 없음.</p>
+<p><strong>자동</strong>: 유지보수 윈도우의 자동 evolve 작업. 19c에는 고빈도 evolve 옵션도 있다 — <code>DBMS_SPM.CONFIGURE('AUTO_SPM_EVOLVE_TASK', 'ON')</code>이면 매시간 최대 30분까지 돌고, 기본값은 <code>OFF</code>다. 변경이 잦은 시스템에서 "고정해 두고 방치"와 "매일 개선" 사이를 자동으로 메우고 싶을 때 이 스위치를 쓴다.</p>
+<p>한 가지 더, <strong>적응형 계획(adaptive plan)과의 접점</strong>을 <code>ADAPTIVE</code> 컬럼이 보여준다. 기존 baseline이 있는 문장에 적응형 계획이 새로 발견되면 그 계획은 unaccepted로 들어오면서 <code>ADAPTIVE = YES</code>로 표시된다. 이후 evolve에서 검증하면 <strong>실행 시점에 확정된 최종 계획</strong>이 승격 대상이 되고, 승격되면 <code>ADAPTIVE</code>는 <code>NO</code>로 바뀐다. 적응형 계획을 쓰는 시스템에서 "왜 baseline에 이상한 계획이 들어왔나"를 볼 때 이 컬럼을 먼저 보면 된다.</p>
+<h3 id="25-spm이-못-하는-것-경계">2.5 SPM이 못 하는 것 (경계)</h3>
+<p>기대를 잘못 잡으면 여기서 사고가 난다.</p>
+<ul>
+<li><strong>리터럴이 다른 SQL은 다른 문장이다.</strong> SPM은 정규화된 SQL 텍스트 단위로 매칭된다. <code>WHERE id = 1</code>과 <code>WHERE id = 2</code>는 별개다(force matching이 없다). 바인드 변수를 쓰라는 이야기가 취향 문제가 아니라 <strong>보호 범위</strong> 문제인 이유다.</li>
+<li><strong>이미 열려 있는 커서는 바뀌지 않는다.</strong> baseline은 hard parse 시점에만 개입한다. shared pool에 남은 child cursor는 그대로 계속 돈다. baseline을 고친 뒤에도 증상이 안 사라지면 이걸 먼저 의심한다(3.6).</li>
+<li><strong>틀린 통계를 고치지 않는다.</strong> 계획만 유지한다. 통계가 틀린 채로 계획만 고정하면, 다른 문장들은 계속 틀린 추정으로 돌아간다.</li>
+<li><strong>나쁜 계획을 좋게 만들지 않는다.</strong> baseline에 들어 있는 계획이 나쁘면, SPM은 그 나쁜 계획을 열심히 지켜 준다.</li>
+</ul>
+<hr />
+<h2 id="3-실제-sql과-실행-순서">3. 실제 SQL과 실행 순서</h2>
+<p>아래 3.1~3.7은 한 사건을 순서대로 따라가는 형태로 썼다. SQL_ID·핸들·스냅샷 번호는 전부 예시다.</p>
+<h3 id="31-먼저-언제-뒤집혔는지-확정한다">3.1 먼저: 언제 뒤집혔는지 확정한다</h3>
+<p>"느려졌다"와 "계획이 바뀌었다"는 다른 말이다. AWR에서 계획별로 갈라 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> plan_hash_value
+     , <span class="t-kw">MIN</span>(snap_id)                                                              <span class="t-kw">AS</span> first_snap
+     , <span class="t-kw">MAX</span>(snap_id)                                                              <span class="t-kw">AS</span> last_snap
+     , <span class="t-kw">SUM</span>(executions_delta)                                                     <span class="t-kw">AS</span> execs
+     , ROUND(<span class="t-kw">SUM</span>(elapsed_time_delta)   / NULLIF(<span class="t-kw">SUM</span>(executions_delta),<span class="t-num">0</span>)/<span class="t-num">1000</span>, <span class="t-num">1</span>) <span class="t-kw">AS</span> ms_per_exec
+     , ROUND(<span class="t-kw">SUM</span>(buffer_gets_delta)    / NULLIF(<span class="t-kw">SUM</span>(executions_delta),<span class="t-num">0</span>))         <span class="t-kw">AS</span> gets_per_exec
+     , ROUND(<span class="t-kw">SUM</span>(rows_processed_delta) / NULLIF(<span class="t-kw">SUM</span>(executions_delta),<span class="t-num">0</span>))         <span class="t-kw">AS</span> rows_per_exec
+<span class="t-kw">FROM</span>   dba_hist_sqlstat
+<span class="t-kw">WHERE</span>  sql_id = <span class="t-st">'8k7yvz3xq1m2t'</span>
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> plan_hash_value
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> first_snap;</code></pre></div>
+<p><code>elapsed_time_delta</code>는 마이크로초라 1,000으로 나눠 밀리초로 맞췄다. 이 표에서 봐야 하는 건 절대값이 아니라 <strong>건당 값의 변화율과 처리 행수의 동일 여부</strong>다. 행수는 그대로인데 gets가 폭증했다면 읽는 방식이 바뀐 것이고, 그건 대개 계획 변경이다.</p>
+<p>계획 두 개의 모양은 AWR에서 바로 꺼내 비교한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> <span class="t-kw">TABLE</span>(DBMS_XPLAN.DISPLAY_AWR(<span class="t-st">'8k7yvz3xq1m2t'</span>, <span class="t-num">2319045</span>, <span class="t-kw">NULL</span>, <span class="t-st">'TYPICAL'</span>));
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> <span class="t-kw">TABLE</span>(DBMS_XPLAN.DISPLAY_AWR(<span class="t-st">'8k7yvz3xq1m2t'</span>, <span class="t-num">887412306</span>, <span class="t-kw">NULL</span>, <span class="t-st">'TYPICAL'</span>));</code></pre></div>
+<p>여기서 "무엇이 달라졌나"를 한 줄로 말할 수 있어야 한다. 예를 들어 "NESTED LOOPS로 인덱스를 타던 것이 HASH JOIN + FULL SCAN으로 바뀌었고, 추정 행수가 12에서 480,000으로 뛰었다"처럼. 이 문장을 못 쓰면 아직 원인을 모르는 것이다. 그 상태로 baseline을 걸면 나쁜 판단을 자동화할 뿐이다.</p>
+<h3 id="32-좋은-계획을-baseline으로-올린다-경로-3가지">3.2 좋은 계획을 baseline으로 올린다 (경로 3가지)</h3>
+<p>올릴 계획이 정해졌으면 출처에 따라 함수가 다르다.</p>
+<p><strong>(a) 지금 shared pool에 그 계획이 살아 있을 때</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> SERVEROUTPUT <span class="t-kw">ON</span>
+DECLARE
+  n PLS_INTEGER;
+<span class="t-kw">BEGIN</span>
+  n := DBMS_SPM.LOAD_PLANS_FROM_CURSOR_CACHE(
+         sql_id          =&gt; <span class="t-st">'8k7yvz3xq1m2t'</span>,
+         plan_hash_value =&gt; <span class="t-num">2319045</span>,   <span class="t-cm">-- 좋았던 계획</span>
+         fixed           =&gt; <span class="t-st">'NO'</span>,
+         enabled         =&gt; <span class="t-st">'YES'</span>);
+  DBMS_OUTPUT.PUT_LINE(<span class="t-st">'loaded from cursor cache: '</span> || n);
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p><code>plan_hash_value</code>를 비우면 그 SQL_ID의 <strong>모든</strong> 계획을 올린다. 회귀 중에 이걸 쓰면 나쁜 계획까지 같이 합격시키는 셈이니, 값은 항상 지정한다.</p>
+<p><strong>(b) 계획이 이미 shared pool에서 밀려났을 때 — AWR에서</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">DECLARE
+  n PLS_INTEGER;
+<span class="t-kw">BEGIN</span>
+  n := DBMS_SPM.LOAD_PLANS_FROM_AWR(
+         begin_snap   =&gt; <span class="t-num">41230</span>,          <span class="t-cm">-- 좋았던 계획이 있던 스냅샷 구간</span>
+         end_snap     =&gt; <span class="t-num">41231</span>,
+         basic_filter =&gt; <span class="t-st">'sql_id = ''8k7yvz3xq1m2t'''</span>,
+         fixed        =&gt; <span class="t-st">'NO'</span>,
+         enabled      =&gt; <span class="t-st">'YES'</span>);
+  DBMS_OUTPUT.PUT_LINE(<span class="t-st">'loaded from AWR: '</span> || n);
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p>AWR 보존 기간(기본 8일)을 넘긴 사건이면 이 경로가 막힌다. 그래서 <strong>회귀를 발견한 당일 안에</strong> 계획을 채집해 두는 것이 중요하다. 사후 복구는 보존 기간과의 싸움이다.</p>
+<p><strong>(c) 테스트 환경이나 STS에서</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- STS에 담아 둔 계획을 올린다 (테스트 환경에서 검증한 계획을 운영으로)</span>
+<span class="t-kw">SELECT</span> DBMS_SPM.LOAD_PLANS_FROM_SQLSET(
+         sqlset_name  =&gt; <span class="t-st">'STS_REGRESSION_1212'</span>,
+         basic_filter =&gt; <span class="t-st">'sql_id = ''8k7yvz3xq1m2t'''</span>,
+         fixed        =&gt; <span class="t-st">'NO'</span>,
+         enabled      =&gt; <span class="t-st">'YES'</span>)
+<span class="t-kw">FROM</span>   dual;</code></pre></div>
+<p>세 경로 모두 공통된 성질이 하나 있다. <strong>수동으로 올린 계획은 성능 검증 없이 accepted가 된다.</strong> 문서에 그렇게 적혀 있다 — 관리자가 직접 올린 계획은 성능이 괜찮다고 가정한다는 것. 즉 3.1에서 "이 계획이 좋다"를 확정하지 못했다면, 그 판단이 그대로 운영 계획이 된다. SPM이 검증해 주는 건 <em>앞으로 새로 발견되는 계획</em>이지, <em>내가 방금 올린 계획</em>이 아니다.</p>
+<h3 id="33-잘-올라갔는지-확인한다">3.3 잘 올라갔는지 확인한다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> sql_handle, plan_name, origin, enabled, accepted, fixed
+     , optimizer_cost, executions, last_executed, last_verified, created
+<span class="t-kw">FROM</span>   dba_sql_plan_baselines
+<span class="t-kw">WHERE</span>  sql_handle = <span class="t-st">'SQL_1x9f2acbd7z3q'</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> plan_name;</code></pre></div>
+<p>읽는 순서는 이렇다.</p>
+<ul>
+<li><code>origin</code>이 <code>MANUAL-LOAD-FROM-AWR</code> / <code>-CURSOR-CACHE</code> / <code>-STS</code>면 3.2에서 올린 것, <code>AUTO-CAPTURE</code>면 자동 캡처, <code>AUTO-SQLTUNE</code>이면 SQL 튜닝 결과가 만든 것.</li>
+<li><code>accepted = YES</code>는 후보, <code>fixed = YES</code>는 강제.</li>
+<li><strong><code>executions</code>·<code>elapsed_time</code> 같은 실행 통계는 <code>origin = AUTO-CAPTURE</code>인 행에서 비어 있다.</strong> 뷰 레퍼런스에 각주로 적혀 있다. "자동 캡처된 계획의 실행 통계로 성능 비교"를 하려다 빈 칸을 보고 헤매는 일이 흔한데, 그 비교는 <code>V$SQL</code>·AWR에서 해야 한다.</li>
+</ul>
+<p>계획 본문을 눈으로 확인한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> <span class="t-kw">TABLE</span>(
+  DBMS_XPLAN.DISPLAY_SQL_PLAN_BASELINE(
+    sql_handle =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>,
+    plan_name  =&gt; <span class="t-st">'SQL_PLAN_1x9f2acbd7z3q4b7e2c11'</span>,
+    format     =&gt; <span class="t-st">'TYPICAL'</span>));</code></pre></div>
+<p><code>format =&gt; 'ADAPTIVE'</code>를 주면 적응형 계획의 하위 계획까지 보인다. 적응형이 의심되는 문장은 이 옵션으로 확인한다.</p>
+<p>그리고 <strong>실제로 그 baseline이 쓰였는지</strong>는 커서 쪽에서 본다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> sql_id, child_number, plan_hash_value, sql_plan_baseline, last_active_time
+<span class="t-kw">FROM</span>   v$sql
+<span class="t-kw">WHERE</span>  sql_id = <span class="t-st">'8k7yvz3xq1m2t'</span>;
+
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> <span class="t-kw">TABLE</span>(DBMS_XPLAN.DISPLAY_CURSOR(<span class="t-st">'8k7yvz3xq1m2t'</span>, <span class="t-kw">NULL</span>, <span class="t-st">'BASIC +NOTE'</span>));</code></pre></div>
+<p><code>V$SQL.SQL_PLAN_BASELINE</code>에 계획 이름이 찍혀 있고, <code>DISPLAY_CURSOR</code>의 Note 절에 "SQL plan baseline SQL_PLAN_... used for this statement"가 나오면 적용된 것이다. 여기서 조용한 경우가 대부분 3.6의 커서 문제다.</p>
+<h3 id="34-accepted와-fixed-무엇을-언제-쓰나">3.4 accepted와 fixed, 무엇을 언제 쓰나</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상태</th>
+<th>의미</th>
+<th>옵티마이저</th>
+<th>evolve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accepted = NO</code></td>
+<td>history에만 있는 후보</td>
+<td>쓰지 않음</td>
+<td>검증 대상</td>
+</tr>
+<tr>
+<td><code>accepted = YES</code>, <code>fixed = NO</code></td>
+<td>합격 목록</td>
+<td>accepted 중 최저 cost 사용</td>
+<td>계속 대상</td>
+</tr>
+<tr>
+<td><code>fixed = YES</code></td>
+<td>강제</td>
+<td>fixed 중 최저 cost가 항상 우선</td>
+<td>제외</td>
+</tr>
+<tr>
+<td><code>enabled = NO</code></td>
+<td>꺼짐</td>
+<td>후보에서 제외</td>
+<td>대상 아님</td>
+</tr>
+</tbody>
+</table></div>
+<p>fixed는 "이 문장은 계획이 흔들리면 안 된다"는 뜻이고, 동시에 "이 문장은 더 좋아질 기회를 포기한다"는 뜻이다. 나는 다음 세 경우에만 건다.</p>
+<ol>
+<li>벤더 솔루션·패키지 SQL이라 문장을 고칠 수 없고, 계획 변동이 곧 장애인 경우</li>
+<li>감사·규제상 실행계획 변경에 대한 입증 책임이 있는 경우</li>
+<li>회귀 시 피해(마감 지연, 배치 실패)가 개선 이득보다 확실히 큰 소수 문장</li>
+</ol>
+<p>그 외에는 <code>accepted</code>만 유지하고 evolve에 맡긴다. fixed를 습관처럼 걸면, 몇 달 뒤 그 문장들이 "왜 느린지 모르는 채로 고정된" 상태가 된다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>
+  DBMS_OUTPUT.PUT_LINE(
+    DBMS_SPM.ALTER_SQL_PLAN_BASELINE(
+      sql_handle      =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>,
+      plan_name       =&gt; <span class="t-st">'SQL_PLAN_1x9f2acbd7z3q4b7e2c11'</span>,
+      attribute_name  =&gt; <span class="t-st">'FIXED'</span>,
+      attribute_value =&gt; <span class="t-st">'YES'</span>));
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p><code>ALTER_SQL_PLAN_BASELINE</code>은 <code>sql_handle</code>만 주고 <code>plan_name</code>을 비우면 그 문장의 <strong>모든</strong> 계획에 같은 속성을 적용한다. 회귀 대응 중에 이걸 쓰면 문제의 계획까지 같이 다뤄지므로, <code>plan_name</code>은 생략하지 않는다.</p>
+<h3 id="35-evolve-검증하고-승격한다">3.5 Evolve: 검증하고 승격한다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SET</span> SERVEROUTPUT <span class="t-kw">ON</span> SIZE UNLIMITED
+<span class="t-kw">SET</span> LONG <span class="t-num">100000</span>
+VAR rep CLOB
+
+<span class="t-kw">BEGIN</span>
+  :rep := DBMS_SPM.EVOLVE_SQL_PLAN_BASELINE(
+            sql_handle =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>,
+            time_limit =&gt; <span class="t-num">30</span>,        <span class="t-cm">-- 분. 전체 예산이다</span>
+            verify     =&gt; <span class="t-st">'YES'</span>,     <span class="t-cm">-- 실제로 실행해서 비교</span>
+            <span class="t-kw">commit</span>     =&gt; <span class="t-st">'NO'</span>);     <span class="t-cm">-- 먼저 리허설</span>
+<span class="t-kw">END</span>;
+/
+
+PRINT rep</code></pre></div>
+<p>리허설 리포트에서 봐야 할 문장은 세 종류다.</p>
+<ul>
+<li><strong>"Plan was verified"</strong> — 검증이 끝났다. 그 뒤에 오는 비교 결과(개선/동등/악화)가 판단 근거다. 문서 기준으로는 unaccepted 계획이 baseline보다 <strong>더 나을 때</strong> accepted로 바뀐다.</li>
+<li><strong>"Plan was not reproduced"</strong> — 계획을 재현하지 못했다. 인덱스·통계가 바뀌어 그 계획 자체가 더 이상 만들어지지 않는 경우다. 이 계획은 승격해도 의미가 없다.</li>
+<li><strong>"Failed performance criterion"</strong> — 실행해 봤더니 더 나빴다. 승격하지 않는다. 이 문장이 남았다는 것 자체가 "옵티마이저의 cost 판단과 실제가 어긋났다"는 증거이므로, 통계·인덱스 문제로 따로 넘긴다.</li>
+</ul>
+<p>리허설이 기대대로면 <code>commit =&gt; 'YES'</code>로 다시 돌린다. 여러 문장을 한 번에 다뤄야 하면 task 방식이 편하다. 실행과 반영이 분리돼 있어서, 리포트를 사람이 읽고 승인한 뒤 반영할 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql">DECLARE
+  t VARCHAR2(<span class="t-num">64</span>);
+<span class="t-kw">BEGIN</span>
+  t := DBMS_SPM.CREATE_EVOLVE_TASK(
+         sql_handle  =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>,
+         time_limit  =&gt; <span class="t-num">30</span>,
+         task_name   =&gt; <span class="t-st">'EVO_1212_01'</span>,
+         description =&gt; <span class="t-st">'통계 수집 후 회귀 문장 검증'</span>);
+  DBMS_SPM.EXECUTE_EVOLVE_TASK(task_name =&gt; t);
+  DBMS_OUTPUT.PUT_LINE(DBMS_SPM.REPORT_EVOLVE_TASK(task_name =&gt; t));
+<span class="t-kw">END</span>;
+/
+
+<span class="t-cm">-- 리포트를 읽고 승인하면 반영 (force =&gt; FALSE: 권고안만 반영)</span>
+<span class="t-kw">SELECT</span> DBMS_SPM.IMPLEMENT_EVOLVE_TASK(task_name =&gt; <span class="t-st">'EVO_1212_01'</span>, <span class="t-kw">force</span> =&gt; FALSE) <span class="t-kw">FROM</span> dual;</code></pre></div>
+<p><strong>evolve는 실제로 그 쿼리를 돌린다.</strong> 운영 피크에 돌리면 그 자체가 부하가 된다. 그래서 (1) 리허설로 먼저 대상 건수를 파악하고, (2) 시간대를 고르고, (3) <code>time_limit</code>으로 상한을 걸고, (4) 부하 큰 문장은 복제 DB에서 먼저 검증한다.</p>
+<h3 id="36-나쁜-계획-차단--그리고-커서-무효화">3.6 나쁜 계획 차단 — 그리고 커서 무효화</h3>
+<p>새 계획이 회귀의 원인이고 당장 승격될 이유가 없다면, 후보에서 빼 둔다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>
+  DBMS_OUTPUT.PUT_LINE(
+    DBMS_SPM.ALTER_SQL_PLAN_BASELINE(
+      sql_handle      =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>,
+      plan_name       =&gt; <span class="t-st">'SQL_PLAN_1x9f2acbd7z3q9f3a70b2'</span>,  <span class="t-cm">-- 나쁜 계획</span>
+      attribute_name  =&gt; <span class="t-st">'ENABLED'</span>,
+      attribute_value =&gt; <span class="t-st">'NO'</span>));
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p>그런데 여기서 대부분 한 번 더 막힌다. <strong>이미 열려 있는 child cursor는 여전히 나쁜 계획으로 돈다.</strong> baseline은 hard parse에서만 개입하기 때문이다. 다음 실행 때 다시 파싱하도록 커서를 정리해야 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 해당 문장의 커서를 무효화한다. 다음 실행에서 hard parse → baseline 재적용</span>
+<span class="t-kw">BEGIN</span>
+  <span class="t-kw">FOR</span> r <span class="t-kw">IN</span> (<span class="t-kw">SELECT</span> <span class="t-kw">DISTINCT</span> address, hash_value
+            <span class="t-kw">FROM</span>   v$sql
+            <span class="t-kw">WHERE</span>  sql_id = <span class="t-st">'8k7yvz3xq1m2t'</span>) LOOP
+    DBMS_SHARED_POOL.PURGE(r.address || <span class="t-st">','</span> || r.hash_value, <span class="t-st">'C'</span>);
+  <span class="t-kw">END</span> LOOP;
+<span class="t-kw">END</span>;
+/</code></pre></div>
+<p><code>DBMS_SHARED_POOL.PURGE</code>는 <strong>부모 커서 단위</strong>로 지운다. 즉 그 문장의 모든 child를 다시 파싱시킨다. 한 문장에 대해서만 하는 것이므로 <code>ALTER SYSTEM FLUSH SHARED_POOL</code>과는 규모가 다르다. 다만 초당 수백 번 파싱되는 문장에 이걸 하면 순간적으로 파싱 부하가 몰린다. 가능하면 한가한 시간에, 혹은 배포 창구에 맞춰 한다.</p>
+<p>만약 그 문장의 accepted 계획이 이것 하나뿐이라 disable이 곤란하다면, 순서를 바꾼다. <strong>좋은 계획을 먼저 올려 accepted로 만든 뒤(3.2), 나쁜 계획을 disable한다.</strong> 그 반대 순서로 하면 잠깐 동안 SPM이 아무 계획도 지켜 주지 못하는 구간이 생긴다.</p>
+<h3 id="37-테스트에서-검증한-baseline을-운영으로-옮기기">3.7 테스트에서 검증한 baseline을 운영으로 옮기기</h3>
+<p>테스트 환경에서 evolve까지 끝낸 baseline은 staging 테이블로 옮긴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 원본(테스트)에서 staging 테이블 생성 + pack</span>
+EXEC DBMS_SPM.CREATE_STGTAB_BASELINE(table_name =&gt; <span class="t-st">'SPM_STAGE'</span>, table_owner =&gt; <span class="t-st">'DBA_OPS'</span>);
+
+<span class="t-kw">SELECT</span> DBMS_SPM.PACK_STGTAB_BASELINE(
+         table_name  =&gt; <span class="t-st">'SPM_STAGE'</span>,
+         table_owner =&gt; <span class="t-st">'DBA_OPS'</span>,
+         sql_handle  =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>)
+<span class="t-kw">FROM</span>   dual;
+
+<span class="t-cm">-- 2) expdp / impdp 로 SPM_STAGE 를 대상 DB에 옮긴다</span>
+<span class="t-cm">--    expdp dba_ops/... tables=SPM_STAGE directory=DP_DIR dumpfile=spm_stage_1212.dmp</span>
+<span class="t-cm">--    impdp dba_ops/... tables=SPM_STAGE directory=DP_DIR dumpfile=spm_stage_1212.dmp</span>
+
+<span class="t-cm">-- 3) 대상(운영)에서 unpack</span>
+<span class="t-kw">SELECT</span> DBMS_SPM.UNPACK_STGTAB_BASELINE(
+         table_name  =&gt; <span class="t-st">'SPM_STAGE'</span>,
+         table_owner =&gt; <span class="t-st">'DBA_OPS'</span>,
+         sql_handle  =&gt; <span class="t-st">'SQL_1x9f2acbd7z3q'</span>)
+<span class="t-kw">FROM</span>   dual;</code></pre></div>
+<p>pack 단계에서 <code>fixed</code>·<code>accepted</code>·<code>origin</code> 같은 조건으로 대상을 좁힐 수 있다. 운영에 옮길 때는 <code>fixed =&gt; 'NO'</code>로 좁혀서, 테스트의 강제 설정이 그대로 넘어오지 않게 하는 편이 안전하다.</p>
+<hr />
+<h2 id="4-실무-결론과-체크리스트">4. 실무 결론과 체크리스트</h2>
+<h3 id="41-회귀가-났을-때의-3단-대응">4.1 회귀가 났을 때의 3단 대응</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>단계</th>
+<th>하는 일</th>
+<th>걸리는 지점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 확정 (수 분)</td>
+<td>3.1로 sql_id·plan_hash_value 전후 비교, 두 계획의 차이를 한 문장으로</td>
+<td>"느리다"와 "계획이 바뀌었다"를 구분하지 않으면 이후가 전부 헛일</td>
+</tr>
+<tr>
+<td>2. 차단 (수십 분)</td>
+<td>좋은 계획을 3.2로 올리고 → 커서 무효화(3.6) → 건당 값 재확인</td>
+<td>AWR 보존 기간, 커서 무효화 누락</td>
+</tr>
+<tr>
+<td>3. 정리 (당일~다음 유지보수)</td>
+<td>나쁜 계획 disable, 통계·인덱스 원인 별도 처리, evolve로 더 나은 계획 승격</td>
+<td>evolve는 실제 실행이라 부하를 동반</td>
+</tr>
+</tbody>
+</table></div>
+<p>2단계에서 절대 하지 말아야 할 것은 <strong>판단 없이 "일단 고정"</strong>이다. 계획을 올리는 순간 그 계획은 검증 없이 합격한다(3.2 마지막 문단).</p>
+<h3 id="42-배포패치-전-체크리스트">4.2 배포·패치 전 체크리스트</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>확인</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>optimizer_capture_sql_plan_baselines</code>·<code>_use_...</code>의 <strong>현재 값과 ISDEFAULT</strong></td>
+<td>19c 기본값은 <code>false</code>. 기억과 실제가 다르다</td>
+</tr>
+<tr>
+<td>캡처 필터(<code>DBA_SQL_MANAGEMENT_CONFIG</code>)</td>
+<td>전 업무를 잡고 있으면 SMB 예산이 먼저 바닥난다</td>
+</tr>
+<tr>
+<td><code>SYSAUX</code> 여유와 <code>SPACE_BUDGET_PERCENT</code></td>
+<td>예산 초과 시 경보가 오고, 새 계획이 캡처되지 않는다</td>
+</tr>
+<tr>
+<td>핵심 문장 목록(상위 sql_id 20~30개)과 각 baseline 유무</td>
+<td>사고 나기 전에 "지킬 대상"을 정해 둔다</td>
+</tr>
+<tr>
+<td>fixed baseline 목록과 마지막 검증일</td>
+<td>몇 달째 검증 안 된 fixed는 개선 기회를 잃은 상태</td>
+</tr>
+<tr>
+<td>패치 후 <code>_fix_control</code>·<code>OPTIMIZER_FEATURES_ENABLE</code> 변경 여부</td>
+<td>계획 변동의 흔한 입력</td>
+</tr>
+<tr>
+<td>통계 수집 직후 회귀 감시 기간</td>
+<td>통계 변경은 보통 야간 다음 날 오전에 드러난다</td>
+</tr>
+<tr>
+<td>evolve 작업 시간대</td>
+<td>운영 피크에 실제 쿼리를 돌린다</td>
+</tr>
+<tr>
+<td><code>PLAN_RETENTION_WEEKS</code>와 연말 배치</td>
+<td>53주 기본값의 이유가 연간 쿼리다</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="43-상시-운영-주간월간">4.3 상시 운영 (주간·월간)</h3>
+<ul>
+<li>주간: <code>accepted = NO</code>로 오래 남은 후보 수, <code>last_verified</code>가 오래된 accepted 계획, SMB 사용량.</li>
+<li>월간: fixed 목록 재검토(정말 아직 강제해야 하나), disable해 둔 계획 중 다시 볼 것, 자동 evolve 리포트(<code>REPORT_AUTO_EVOLVE_TASK</code>) 확인.</li>
+<li>분기: 리터럴 SQL 비중 점검 — SPM이 보호하지 못하는 구간이 얼마나 되는지.</li>
+</ul>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 주간 점검 한 번에: 후보가 쌓였는데 검증이 안 된 문장</span>
+<span class="t-kw">SELECT</span> sql_handle
+     , <span class="t-kw">MIN</span>(sql_text)                                          <span class="t-kw">AS</span> sql_text
+     , <span class="t-kw">COUNT</span>(*)                                               <span class="t-kw">AS</span> plans
+     , <span class="t-kw">SUM</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> accepted = <span class="t-st">'YES'</span> <span class="t-kw">THEN</span> <span class="t-num">1</span> <span class="t-kw">ELSE</span> <span class="t-num">0</span> <span class="t-kw">END</span>)       <span class="t-kw">AS</span> accepted_plans
+     , <span class="t-kw">SUM</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> accepted = <span class="t-st">'NO'</span>  <span class="t-kw">THEN</span> <span class="t-num">1</span> <span class="t-kw">ELSE</span> <span class="t-num">0</span> <span class="t-kw">END</span>)       <span class="t-kw">AS</span> pending_plans
+     , <span class="t-kw">MAX</span>(last_verified)                                     <span class="t-kw">AS</span> last_verified
+<span class="t-kw">FROM</span>   dba_sql_plan_baselines
+<span class="t-kw">WHERE</span>  enabled = <span class="t-st">'YES'</span>
+<span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> sql_handle
+<span class="t-kw">HAVING</span> <span class="t-kw">SUM</span>(<span class="t-kw">CASE</span> <span class="t-kw">WHEN</span> accepted = <span class="t-st">'NO'</span> <span class="t-kw">THEN</span> <span class="t-num">1</span> <span class="t-kw">ELSE</span> <span class="t-num">0</span> <span class="t-kw">END</span>) &gt; <span class="t-num">0</span>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> pending_plans <span class="t-kw">DESC</span>;</code></pre></div>
+<h3 id="44-흔한-함정-일곱-가지">4.4 흔한 함정 일곱 가지</h3>
+<ol>
+<li><strong>캡처 파라미터 기본값을 오해한다.</strong> 19c 기본값은 <code>false</code>다. 켜지 않은 DB에서 baseline을 찾으며 시간을 쓴다.</li>
+<li><strong>리터럴 SQL을 보호하려 한다.</strong> SPM에 force matching은 없다. 같은 모양의 SQL이 매번 다른 핸들로 잡히면 SPM은 아무것도 못 한다.</li>
+<li><strong>baseline을 걸었는데 증상이 그대로다.</strong> 대개 열려 있던 child cursor 때문이다. hard parse 전제를 잊으면 "SPM이 안 먹는다"는 결론으로 샌다.</li>
+<li><strong><code>AUTO-CAPTURE</code> 행의 실행 통계를 비교하려 한다.</strong> 그 컬럼은 비어 있다. <code>V$SQL</code>·AWR로 봐야 한다.</li>
+<li><strong>evolve를 피크에 돌린다.</strong> 검증은 실제 실행이다. <code>time_limit</code>과 시간대를 정하지 않으면 부하 사고가 된다.</li>
+<li><strong>fixed를 습관처럼 건다.</strong> 회귀는 막지만 개선은 영구히 막는다.</li>
+<li><strong>baseline을 인덱스 삭제의 안전장치로 착각한다.</strong> 계획이 재현 불가가 되면 SPM은 새 계획을 허용한다. 인덱스 정리는 별도 절차다.</li>
+</ol>
+<h3 id="45-대안과-비교">4.5 대안과 비교</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방법</th>
+<th>문장 수정</th>
+<th>계획 결정 방식</th>
+<th>검증</th>
+<th>남는 흔적</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>힌트</td>
+<td>필요</td>
+<td>텍스트에 명시</td>
+<td>사람</td>
+<td>SQL 안</td>
+</tr>
+<tr>
+<td>SQL Patch</td>
+<td>불필요</td>
+<td>텍스트에 힌트 주입</td>
+<td>사람</td>
+<td>딕셔너리(패치)</td>
+</tr>
+<tr>
+<td>SQL Profile</td>
+<td>불필요</td>
+<td>보조 통계로 옵티마이저 보정</td>
+<td>SQL 튜닝(선택)</td>
+<td>딕셔너리(프로파일)</td>
+</tr>
+<tr>
+<td><strong>SPM baseline</strong></td>
+<td>불필요</td>
+<td>accepted 계획 목록</td>
+<td><strong>evolve가 실행 비교</strong></td>
+<td>SMB(계획 이력)</td>
+</tr>
+<tr>
+<td>Stored Outline</td>
+<td>불필요</td>
+<td>아웃라인 강제</td>
+<td>없음</td>
+<td>딕셔너리(레거시, <code>MIGRATE_STORED_OUTLINE</code>으로 이관)</td>
+</tr>
+</tbody>
+</table></div>
+<p>SPM의 차별점은 마지막에서 두 번째 칸이다. 다른 수단은 "이 계획으로 해라"에서 끝나지만, SPM은 "이 계획들 중에서 고르되, 새로 나온 것은 실행해 보고 합격시키겠다"까지 간다. 대신 그만큼 관리 비용이 있고, 그래서 캡처 범위와 evolve 주기를 정하는 일이 함께 필요하다.</p>
+<hr />
+<h2 id="5-정리">5. 정리</h2>
+<p>계획 회귀의 반대말은 "계획 고정"이 아니다. <strong>판단의 이력</strong>이다. SPM은 그 이력을 <code>DBA_SQL_PLAN_BASELINES</code>라는 표로 남기고, 새 계획을 곧바로 실행하지 않고 심사대에 세운다. 그래서 SPM을 제대로 쓰는 팀과 그렇지 않은 팀의 차이는 <code>DBMS_SPM</code> 명령을 아는지가 아니라, <em>어느 계획을 합격시킬지 근거를 남기는지</em>에 있다.</p>
+<p>이번에 정리하면서 다시 확인한 것 세 가지만 남긴다.</p>
+<ul>
+<li>캡처는 <strong>두 번째 실행</strong>부터, 계획 선택은 <strong>hard parse</strong>에서만. 이 두 문장이 "왜 안 먹지"의 절반을 설명한다.</li>
+<li>수동으로 올린 계획은 <strong>검증 없이 합격</strong>한다. 그래서 올리기 전 판단이 전부다.</li>
+<li>evolve는 <strong>실제 실행</strong>이다. 자동화하려면 시간과 상한을 먼저 정한다.</li>
+</ul>
+<p>이 내용을 포함해 실무 치트시트로 정리한 전자책 시리즈도 준비해 두었습니다.</p>
+<hr />
+<p><strong>네이버 블로그용 추천 제목</strong></p>
+<ol>
+<li>통계 뽑은 다음 날 실행계획이 뒤집혔다면 — Oracle SPM으로 계획 고정하는 순서</li>
+<li>Oracle SPM 실무 해부: Plan Baseline 캡처·선택·Evolve 검증과 DBMS_SPM 명령어</li>
+</ol>
+<p><strong>태그</strong></p>
+<p><code>#Oracle</code> <code>#SPM</code> <code>#SQLPlanBaseline</code> <code>#실행계획</code> <code>#DBMS_SPM</code> <code>#옵티마이저</code> <code>#DBA</code> <code>#SQL튜닝</code> <code>#계획고정</code> <code>#오라클성능</code></p>]]></content:encoded>
+  </item>
   <item>
     <title>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/</link>

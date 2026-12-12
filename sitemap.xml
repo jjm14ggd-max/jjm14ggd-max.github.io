@@ -1,25 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/SPM/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20Plan%20Baseline/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBMS_SPM/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/ZFS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%86%A0%EB%A6%AC%EC%A7%80/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/CDC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%EC%B8%A1/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%86%B5%EA%B3%84/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/</loc><lastmod>2026-12-11</lastmod></url>
