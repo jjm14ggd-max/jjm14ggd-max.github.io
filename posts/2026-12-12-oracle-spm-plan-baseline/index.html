@@ -677,7 +677,7 @@ EXEC DBMS_SPM.CREATE_STGTAB_BASELINE(table_name =&gt; <span class="t-st">'SPM_ST
 <p><code>#Oracle</code> <code>#SPM</code> <code>#SQLPlanBaseline</code> <code>#실행계획</code> <code>#DBMS_SPM</code> <code>#옵티마이저</code> <code>#DBA</code> <code>#SQL튜닝</code> <code>#계획고정</code> <code>#오라클성능</code></p>
     </div>
   </div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zfs-db-storage-tuning/"><span>이전 글</span><strong>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zfs-db-storage-tuning/"><span>이전 글</span><strong>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</strong></a><a class="pn next" href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/"><span>다음 글</span><strong>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서", "datePublished": "2026-12-12", "dateModified": "2026-12-12", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "계획 회귀는 옵티마이저가 나빠진 게 아니라 판단 근거가 바뀐 것이다. SPM이 계획을 캡처하는 조건과 hard parse 시점의 계획 선택 규칙, DBMS_SPM으로 좋은 계획을 올리고 Evolve로 검증해 승격하는 순서, 열려 있던 child cursor·리터럴 SQL·캡처 기본값 같은 함정까지 운영 순서로 정리했다. 수치는 예시다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/", "keywords": "Oracle, SPM, SQL Plan Baseline, 실행계획, DBMS_SPM, DBA"}</script>
 </article></main>
 <footer class="site-foot">

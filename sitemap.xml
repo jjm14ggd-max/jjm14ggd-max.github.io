@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/pg_repack/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/XID%20Wraparound/</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SPM/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20Plan%20Baseline/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/DBMS_SPM/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/ZFS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%86%A0%EB%A6%AC%EC%A7%80/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</loc><lastmod>2026-12-11</lastmod></url>
@@ -69,8 +74,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/Text-to-SQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-11</lastmod></url>

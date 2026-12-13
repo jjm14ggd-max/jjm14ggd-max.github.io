@@ -6,7 +6,663 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Sat, 12 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Sun, 13 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <item>
+    <title>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</guid>
+    <pubDate>Sun, 13 Dec 2026 09:00:00 +0900</pubDate>
+    <description>bloat는 'dead tuple이 많다'와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>운영 설계 노트 · PostgreSQL Bloat · pg_repack · XID Wraparound</strong><br />
+근거: PostgreSQL 16 문서 <em>Routine Vacuuming</em> 25.1.2(공간 회수)·25.1.5(XID/MXID 랩어라운드)·25.1.6(autovacuum), <code>VACUUM</code>·<code>CLUSTER</code> 커맨드 레퍼런스, <code>pgstattuple</code> 모듈 문서, pg_repack 1.5.3 문서(Requirements·Usage·Diagnostics·Restrictions·Details).<br />
+<strong>이 글의 수치는 예시이거나 문서에 적힌 값이다.</strong> 랩에서 새로 잰 값이 아니다. 실측은 앞선 <a href="/posts/2026-12-11-pg-vacuum-xid-bloat/">연구노트 14 — dead tuple·autovacuum·XID를 직접 재본 글</a>에 있고, 이 글은 그 숫자를 다시 인용하지 않는다. 대신 <strong>판단 순서와 명령, 실패했을 때의 상태</strong>를 남겼다.</p>
+</blockquote>
+<hr />
+<h2 id="0-이-글의-근거-범위">0. 이 글의 근거 범위</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>이 글에서</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>공간 회수·파일 크기 동작</td>
+<td>PG 16 문서 25.1.2 기준</td>
+</tr>
+<tr>
+<td>freeze·XID/MXID 랩어라운드 임계값</td>
+<td>PG 16 문서 25.1.5 기준 (경고 4천만, 차단 300만, <code>autovacuum_freeze_max_age</code> 기본 2억)</td>
+</tr>
+<tr>
+<td>autovacuum 발동 조건·워커 동작</td>
+<td>PG 16 문서 25.1.6 기준</td>
+</tr>
+<tr>
+<td>pg_repack 요구사항·잠금·단계·제약</td>
+<td>pg_repack 1.5.3 문서 기준</td>
+</tr>
+<tr>
+<td>bloat 추정 SQL의 정확도</td>
+<td>원리상 추정임. 확정은 <code>pgstattuple_approx</code> — 문서가 밝힌 근사 조건 그대로</td>
+</tr>
+<tr>
+<td>소요 시간·처리량·압축률</td>
+<td><strong>쓰지 않았다.</strong> 테이블 모양·디스크·부하에 따라 달라진다</td>
+</tr>
+</tbody>
+</table></div>
+<p>앞선 연구노트 14와 역할을 나눴다. 그 글은 "지웠는데 왜 파일이 그대로인가"를 랩에서 재서 답했다. 이 글은 그 답을 이미 아는 사람이 <strong>다음 월요일에 무엇을 어떤 순서로 하는가</strong>를 다룬다. 그래서 여기에 측정값 대신 잠금 수준, 실패 시 남는 객체, 비상 시 금지 명령이 들어 있다.</p>
+<hr />
+<h2 id="1-문제-상황-두-개의-시계가-같이-도는데-하나만-본다">1. 문제 상황: 두 개의 시계가 같이 도는데, 하나만 본다</h2>
+<h3 id="11-흔한-모양">1.1 흔한 모양</h3>
+<p>디스크 사용률 알람이 온다. 확인해 보면 이렇다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>확인한 것</th>
+<th>값 (예시)</th>
+<th>해석</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pg_total_relation_size('orders')</code></td>
+<td>61 GB</td>
+<td>커졌다</td>
+</tr>
+<tr>
+<td><code>count(*)</code></td>
+<td>1,800만 행</td>
+<td>행 수는 그대로</td>
+</tr>
+<tr>
+<td><code>pg_stat_user_tables.n_dead_tup</code></td>
+<td>0</td>
+<td>vacuum이 치웠다</td>
+</tr>
+<tr>
+<td><code>last_autovacuum</code></td>
+<td>4분 전</td>
+<td>돌고 있다</td>
+</tr>
+<tr>
+<td><code>age(datfrozenxid)</code></td>
+<td>141,000,000</td>
+<td><strong>아직 경고 전이지만 70%다</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표에서 결론이 갈린다. 위의 세 줄만 보면 "autovacuum이 일하고 있으니 정상"이고, 실제로 그 말은 틀리지 않다. vacuum은 dead tuple을 치웠고 그 공간은 재사용된다. 그런데 파일은 줄지 않는다. 그건 vacuum의 실패가 아니라 설계다.</p>
+<p>아래 두 줄이 진짜 위험이다. <strong>XID 나이는 테이블 크기와 상관없이 흐른다.</strong> bloat가 61 GB든 6 GB든, 초당 커밋이 같으면 <code>age(datfrozenxid)</code>는 같은 속도로 올라간다. 그래서 "용량 정리하다가 랩어라운드"가 아니라, <strong>용량 정리에 정신이 팔린 사이에 랩어라운드가 온다.</strong> 두 작업은 같은 도구(VACUUM)를 쓰지만 목적도, 발동 조건도, 실패 모드도 다르다.</p>
+<h3 id="12-먼저-갈라야-하는-질문-네-개">1.2 먼저 갈라야 하는 질문 네 개</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>이걸로 답한다</th>
+<th>답이 "예"일 때 할 일</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>파일이 실제로 부풀었나?</td>
+<td><code>pgstattuple_approx</code>의 <code>dead_tuple_percent</code>·<code>free_percent</code></td>
+<td>원인 확인 후 교체 판단</td>
+</tr>
+<tr>
+<td>vacuum이 못 따라가고 있나?</td>
+<td><code>n_dead_tup</code> 추세, <code>pg_stat_progress_vacuum</code>, autovacuum 로그</td>
+<td>설정·부하·horizon 확인</td>
+</tr>
+<tr>
+<td>XID 시계가 위험한가?</td>
+<td><code>age(datfrozenxid)</code>, 테이블별 <code>age(relfrozenxid)</code></td>
+<td>horizon 잡는 범인 제거 → VACUUM</td>
+</tr>
+<tr>
+<td>지금 세션을 세워도 되나?</td>
+<td>락 수준 표(4.2)</td>
+<td>pg_repack 또는 시간대 이동</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 네 개를 한 화면에 놓지 않으면, 대개 두 번째 질문의 답("vacuum은 정상")을 첫 번째 질문의 답으로 착각한다. 그게 1.1의 표다.</p>
+<hr />
+<h2 id="2-내부-동작-원리">2. 내부 동작 원리</h2>
+<h3 id="21-update는-덮어쓰기가-아니다">2.1 UPDATE는 덮어쓰기가 아니다</h3>
+<p>MVCC에서 <code>UPDATE</code>는 기존 행을 고치는 게 아니라 <strong>새 버전을 쓰고, 옛 버전의 <code>xmax</code>에 자기 XID를 찍는</strong> 일이다. <code>DELETE</code>는 옛 버전에 <code>xmax</code>만 찍는다. 둘 다 행은 그대로 남아 있고, "죽었다"는 표시만 붙는다.</p>
+<p>죽은 버전은 두 조건이 맞을 때만 지울 수 있다.</p>
+<ol>
+<li>그것을 볼 수 있는 트랜잭션이 하나도 남아 있지 않다 (xmin horizon 아래로 내려갔다).</li>
+<li>그 페이지를 vacuum이 실제로 스캔했다 (visibility map에서 all-visible이면 건너뛴다).</li>
+</ol>
+<p>지워지면 그 공간은 <strong>파일 안에서</strong> 빈 칸이 되고, Free Space Map에 기록돼 다음 INSERT/UPDATE가 그 자리를 먼저 쓴다. 그래서 "지웠는데 파일이 그대로"는 정상이다. 파일 크기는 <strong>한 번 올라간 최고점</strong>을 기억한다. 예외는 파일 끝의 페이지들이 통째로 비었을 때의 트렁케이션 정도다(문서 25.1.2: 표준 VACUUM은 OS에 공간을 돌려주지 않는다, 끝 페이지가 완전히 비고 배타 락을 쉽게 잡을 수 있는 특별한 경우만 예외).</p>
+<p>즉 <strong>VACUUM은 "재사용 가능"을 만들고, "축소"는 만들지 않는다.</strong> 이 문장이 이 글 전체의 전제다.</p>
+<h3 id="22-그래서-bloat는-어디서-남나">2.2 그래서 bloat는 어디서 남나</h3>
+<p><code>n_dead_tup</code>이 0인데 파일이 큰 경우는 대개 넷 중 하나다.</p>
+<ol>
+<li><strong>최고점을 기억한다.</strong> 과거에 한 번 크게 부풀었고(대량 UPDATE·배치 재적재), 그 뒤로는 그 공간을 재사용하며 산다. 지금 dead tuple이 0인 것은 회복의 증거가 아니다.</li>
+<li><strong>페이지 분산.</strong> 빈 칸이 페이지마다 조금씩 흩어져 있으면, 한 페이지를 채울 만큼 연속된 공간이 없다. 행 하나가 페이지 하나에 걸쳐 저장되지 않으므로, 빈 공간이 30%여도 새 행이 안 들어가는 페이지가 생긴다. <code>fillfactor</code>를 낮춰 두는 이유가 여기 있다(HOT 업데이트가 같은 페이지에서 끝나게).</li>
+<li><strong>vacuum이 부하를 못 따라간다.</strong> 갱신 속도가 vacuum 처리 속도보다 높으면 dead tuple이 쌓이고, 그 사이 파일은 계속 자란다. 이때는 <code>n_dead_tup</code>이 0이 아니다. 1.1의 표와 구분해야 한다.</li>
+<li><strong>horizon이 고정됐다.</strong> 커밋 안 한 트랜잭션 하나, prepared transaction, 안 쓰는 복제 슬롯이 옛 스냅샷을 붙잡으면 vacuum은 그 뒤의 dead tuple을 하나도 못 지운다. 이 경우 <code>n_dead_tup</code>이 줄지 않고, <strong>XID 나이도 같이 멈추지 않는다</strong>(아래 2.4).</li>
+</ol>
+<h3 id="23-freeze-32비트-카운터를-다시-감는-일">2.3 freeze: 32비트 카운터를 다시 감는 일</h3>
+<p>XID는 32비트다. 정상 XID 공간은 끝이 없는 원이고, 어떤 행이든 <strong>만들어진 뒤 20억 트랜잭션까지는 "과거"로 보인다.</strong> 그보다 오래 살아남으면 갑자기 "미래"가 되어 보이지 않게 된다(문서 25.1.5가 이 표현 그대로 설명한다).</p>
+<p>그래서 PostgreSQL은 <code>FrozenTransactionId</code>라는 특별한 XID를 예약한다. 어떤 정상 XID보다도 항상 오래된 것으로 취급되므로, 얼어붙은(frozen) 행 버전은 랩어라운드와 무관하게 계속 보인다. 9.4 이후는 행의 <code>xmin</code>을 실제로 바꾸지 않고 <strong>플래그 비트만 세운다</strong>(그래서 <code>xmin</code>을 forensic하게 읽을 수 있다).</p>
+<p>freeze는 vacuum이 한다. 다만 아무 페이지나 스캔해서는 안 되고, <strong>all-visible이지만 all-frozen이 아닌 페이지까지 훑는 aggressive vacuum</strong>이 필요하다. 그 시점을 정하는 것이 <code>vacuum_freeze_table_age</code>이고, 그보다 강제로 앞당기는 것이 <code>autovacuum_freeze_max_age</code>다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>값</th>
+<th>기본값</th>
+<th>의미</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>autovacuum_freeze_max_age</code></td>
+<td>2억</td>
+<td>이 나이를 넘긴 테이블은 <strong>autovacuum이 꺼져 있어도</strong> 강제 vacuum된다</td>
+</tr>
+<tr>
+<td><code>vacuum_freeze_table_age</code></td>
+<td>1.5억</td>
+<td>이만큼 지나면 aggressive 전략. 유효 상한은 <code>0.95 × autovacuum_freeze_max_age</code></td>
+</tr>
+<tr>
+<td><code>vacuum_freeze_min_age</code></td>
+<td>5천만</td>
+<td>이보다 젊은 행은 얼리지 않는다(곧 다시 바뀔 테니)</td>
+</tr>
+<tr>
+<td>경고 로그</td>
+<td>4천만 남았을 때</td>
+<td><code>database "mydb" must be vacuumed within ...</code></td>
+</tr>
+<tr>
+<td>신규 XID 발급 중단</td>
+<td>300만 남았을 때</td>
+<td><code>database is not accepting commands to avoid wraparound data loss</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>age()</code>가 재는 것은 <strong>그 DB에서 가장 오래된 미동결 XID로부터 지금까지의 트랜잭션 수</strong>다. DB 단위 값은 <code>pg_database.datfrozenxid</code>, 테이블 단위 값은 <code>pg_class.relfrozenxid</code>이고, 전자는 후자의 최솟값이다. 그래서 <strong>한 테이블만 뒤처져도 DB 전체의 시계가 그 테이블에 묶인다.</strong></p>
+<p>multixact는 별도 시계다. 같은 32비트 카운터지만 기본값이 다르다(<code>autovacuum_multixact_freeze_max_age</code> 4억). 그리고 회원 저장 영역이 약 10 GB를 넘으면 모든 테이블에 aggressive scan이 더 자주 걸리고, 20 GB 근처에서 랩어라운드다. XID 경고와 같은 4천만/300만 임계값이 MXID에도 적용되는데, <strong>차이는 XID 고갈은 모든 쓰기를 막고 MXID 고갈은 행 잠금이 필요한 쓰기만 막는다</strong>는 점이다. 그래서 MXID 쪽은 "일부 배치만 실패"로 나타나 원인을 늦게 찾는다.</p>
+<h3 id="24-두-시계가-어긋나는-지점">2.4 두 시계가 어긋나는 지점</h3>
+<p>dead tuple이 0인데 <code>age(datfrozenxid)</code>가 안 줄어드는 상황은 모순이 아니다. vacuum이 dead tuple을 지우는 것과 <code>relfrozenxid</code>를 전진시키는 것은 <strong>다른 조건</strong>에서 일어난다.</p>
+<ul>
+<li>dead tuple 제거: horizon 아래로 내려간 것만, 스캔한 페이지만.</li>
+<li><code>relfrozenxid</code> 전진: <strong>미동결 XID가 있을 수 있는 모든 페이지</strong>를 스캔해야 한다(all-frozen 페이지는 건너뛸 수 있다).</li>
+</ul>
+<p>그래서 "vacuum은 매일 도는데 나이만 올라간다"면, 도는 vacuum이 aggressive가 아니거나(=<code>vacuum_freeze_table_age</code>에 못 미침), 어떤 세션이 horizon을 잡고 있거나, 테이블이 너무 커서 한 번의 aggressive vacuum이 naptime 안에 못 끝나는 것이다.</p>
+<p>한 가지 더. <strong>bloat 정리는 XID를 전진시키지 않는다.</strong> pg_repack으로 테이블을 새로 써도 <code>datfrozenxid</code>를 올려 주는 것은 VACUUM이다. 두 작업을 "용량 정리" 한 줄로 묶으면, 용량은 줄고 XID는 그대로인 상태를 정상으로 착각하게 된다.</p>
+<h3 id="25-pg_repack이-하는-일">2.5 pg_repack이 하는 일</h3>
+<p><code>VACUUM FULL</code>과 <code>CLUSTER</code>는 새 파일을 쓰고 갈아끼우는 방식이라 결과는 확실하지만, 작업 내내 <code>ACCESS EXCLUSIVE</code> 락을 잡는다. pg_repack은 같은 "새로 쓰고 갈아끼우기"를 <strong>짧은 배타 락 두 번</strong>으로 쪼갠다.</p>
+<p>전체 테이블 재작성 순서(문서 Details):</p>
+<ol>
+<li>원본의 변경을 기록할 <strong>로그 테이블</strong>을 만든다.</li>
+<li>원본에 <strong>트리거</strong>를 달아 INSERT/UPDATE/DELETE를 로그로 흘린다.</li>
+<li>원본의 모든 행을 담은 <strong>새 테이블</strong>을 만든다.</li>
+<li>새 테이블에 <strong>인덱스</strong>를 만든다.</li>
+<li>로그에 쌓인 변경을 새 테이블에 <strong>재적용</strong>한다.</li>
+<li>시스템 카탈로그에서 두 테이블(과 인덱스·TOAST)을 <strong>스왑</strong>한다.</li>
+<li>원본을 <strong>DROP</strong>한다.</li>
+</ol>
+<p>락은 1~2단계 시작과 6~7단계 마무리에만 <code>ACCESS EXCLUSIVE</code>로 잡히고, 그 사이는 <strong><code>SHARE UPDATE EXCLUSIVE</code></strong>다. 그래서 SELECT·INSERT·UPDATE·DELETE는 통과하고, <strong>DDL은 막힌다</strong>(그게 이 락을 잡는 이유다).</p>
+<p>인덱스만 재작성하는 모드는 다르다. <code>CREATE INDEX CONCURRENTLY</code>로 새 인덱스를 만들고 카탈로그에서 갈아끼운 뒤 옛 것을 지운다. 테이블은 건드리지 않으므로 bloat가 테이블 본체에 있다면 이 모드로는 안 줄어든다.</p>
+<p>요구사항과 제약은 미리 확인해야 한다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>대상 테이블</td>
+<td><strong>PK 또는 NOT NULL 컬럼의 UNIQUE 전체 인덱스</strong>가 있어야 한다. 없으면 <code>ERROR: relation ... must have a primary key or not-null unique keys</code></td>
+</tr>
+<tr>
+<td>디스크</td>
+<td>대상 테이블+인덱스의 <strong>약 2배</strong> 여유. 1 GB면 2 GB 더</td>
+</tr>
+<tr>
+<td>확장</td>
+<td>대상 DB에 <code>CREATE EXTENSION pg_repack</code>. 바이너리와 라이브러리 버전이 맞아야 한다(불일치 시 <code>program ... does not match database library</code>)</td>
+</tr>
+<tr>
+<td>권한</td>
+<td>슈퍼유저 또는 테이블 소유자. 소유자로 돌릴 때는 <code>--no-superuser-check</code></td>
+</tr>
+<tr>
+<td>지원 버전</td>
+<td>pg_repack 1.5.3 기준 PostgreSQL 9.5~18</td>
+</tr>
+<tr>
+<td>안 되는 것</td>
+<td>temp 테이블, GiST 인덱스로의 CLUSTER, 작업 중 대상 테이블 DDL</td>
+</tr>
+<tr>
+<td>동시 실행</td>
+<td>같은 테이블에 두 개를 동시에 돌리면 데드락 위험으로 거부된다</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="3-실제-sql">3. 실제 SQL</h2>
+<p>아래는 PG 16 기준이다. 뷰 컬럼은 버전에 따라 늘어나므로(예: <code>pg_stat_progress_vacuum</code>은 17에서 진행 항목이 개편됐다) 쓰기 전에 <code>\d+ 뷰이름</code>으로 한 번 확인한다.</p>
+<h3 id="31-bloat-후보-찾기-추정--확정">3.1 bloat 후보 찾기 (추정 → 확정)</h3>
+<p>먼저 넓게 훑는다. <code>pg_class.relpages</code>(8 KB 페이지 수)와 <code>reltuples</code>, <code>pg_stats.avg_width</code>로 행 폭을 어림해 "이 정도면 수상하다"를 고른다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WITH</span> t <span class="t-kw">AS</span> (
+  <span class="t-kw">SELECT</span> c.oid, c.relname, c.relpages, c.reltuples,
+         <span class="t-kw">coalesce</span>(<span class="t-kw">sum</span>((<span class="t-num">1</span> - s.null_frac) * s.avg_width), <span class="t-num">0</span>) <span class="t-kw">AS</span> row_width
+  <span class="t-kw">FROM</span> pg_class c
+  <span class="t-kw">JOIN</span> pg_namespace n <span class="t-kw">ON</span> n.oid = c.relnamespace
+  <span class="t-kw">LEFT</span> <span class="t-kw">JOIN</span> pg_stats s
+         <span class="t-kw">ON</span> s.schemaname = n.nspname <span class="t-kw">AND</span> s.tablename = c.relname
+  <span class="t-kw">WHERE</span> c.relkind = <span class="t-st">'r'</span>
+    <span class="t-kw">AND</span> n.nspname <span class="t-kw">NOT</span> <span class="t-kw">IN</span> (<span class="t-st">'pg_catalog'</span>, <span class="t-st">'information_schema'</span>)
+  <span class="t-kw">GROUP</span> <span class="t-kw">BY</span> <span class="t-num">1</span>, <span class="t-num">2</span>, <span class="t-num">3</span>, <span class="t-num">4</span>
+)
+<span class="t-kw">SELECT</span> relname,
+       pg_size_pretty(relpages::bigint * <span class="t-num">8192</span>)                       <span class="t-kw">AS</span> total,
+       reltuples::bigint                                             <span class="t-kw">AS</span> est_rows,
+       round(relpages::numeric * <span class="t-num">8192</span>
+             / nullif(reltuples * (<span class="t-num">24</span> + row_width), <span class="t-num">0</span>), <span class="t-num">2</span>)           <span class="t-kw">AS</span> bloat_ratio_est
+<span class="t-kw">FROM</span> t
+<span class="t-kw">WHERE</span> reltuples &gt; <span class="t-num">10000</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> relpages <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p><code>bloat_ratio_est</code>는 <strong>추정</strong>이다. <code>24</code>는 헤더, <code>row_width</code>는 평균 폭, 실제로는 정렬 패딩과 아이템 포인터(4 B)가 더 붙는다. 1.0에 가까우면 정상, 2.0이면 대략 두 배로 봤다는 뜻이지 "두 배"라는 확정이 아니다. <code>reltuples</code>가 <code>-1</code>이거나 오래됐으면 이 값 자체가 무의미하다.</p>
+<p>확정은 <code>pgstattuple</code>로 한다. 테이블 전체를 읽는 <code>pgstattuple()</code>은 정확하지만 그만큼 느리고, <code>pgstattuple_approx()</code>는 visibility map을 이용해 <strong>all-visible 페이지는 정확히, 나머지는 근사</strong>로 센다(문서가 밝힌 근사 조건).</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> EXTENSION IF <span class="t-kw">NOT</span> <span class="t-kw">EXISTS</span> pgstattuple;
+
+<span class="t-cm">-- 근사: 큰 테이블 1차 판정용</span>
+<span class="t-kw">SELECT</span> table_len,
+       tuple_count, tuple_len, tuple_percent,
+       dead_tuple_count, dead_tuple_len, dead_tuple_percent,
+       free_space, free_percent,
+       scanned_percent
+<span class="t-kw">FROM</span> pgstattuple_approx(<span class="t-st">'public.orders'</span>);
+
+<span class="t-cm">-- 정확: 판정이 애매하거나 작은 테이블</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> pgstattuple(<span class="t-st">'public.orders'</span>);
+
+<span class="t-cm">-- 인덱스는 다른 함수다</span>
+<span class="t-kw">SELECT</span> * <span class="t-kw">FROM</span> pgstatindex(<span class="t-st">'public.orders_pkey'</span>);</code></pre></div>
+<p>읽는 법은 세 칸이다. <code>dead_tuple_percent</code>가 높으면 <strong>지금 vacuum이 밀리고 있다</strong>(2.2의 3번). <code>dead_tuple_percent</code>는 낮은데 <code>free_percent</code>가 높으면 <strong>회수는 됐고 공간이 흩어져 있다</strong>(2.2의 1·2번). 후자가 교체를 검토하는 자리다. <code>scanned_percent</code>가 낮으면 근사값의 신뢰도도 그만큼 낮다.</p>
+<h3 id="32-autovacuum이-실제로-무슨-일을-하는지">3.2 autovacuum이 실제로 무슨 일을 하는지</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> pid, relid::regclass <span class="t-kw">AS</span> <span class="t-kw">tbl</span>, phase,
+       heap_blks_total, heap_blks_scanned, heap_blks_vacuumed,
+       index_vacuum_count, num_dead_tuples, max_dead_tuples
+<span class="t-kw">FROM</span> pg_stat_progress_vacuum;</code></pre></div>
+<p><code>phase</code>가 <code>scanning heap</code>에 오래 머물면 그 테이블은 크고, <code>vacuuming indexes</code>에서 멈춰 있으면 인덱스가 많다는 뜻이다. <code>heap_blks_vacuumed</code>가 <code>heap_blks_scanned</code>보다 훨씬 작으면 대부분 페이지를 스캔만 하고 지운 게 없다 — all-visible 페이지를 훑는 aggressive vacuum의 모습이다.</p>
+<p>발동 여부는 로그로 남긴다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">ALTER</span> SYSTEM <span class="t-kw">SET</span> log_autovacuum_min_duration = <span class="t-st">'10s'</span>;
+<span class="t-kw">SELECT</span> pg_reload_conf();</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 최근 vacuum 이력과 남은 dead tuple</span>
+<span class="t-kw">SELECT</span> relname, n_live_tup, n_dead_tup,
+       last_vacuum, last_autovacuum, last_analyze, last_autoanalyze,
+       vacuum_count, autovacuum_count
+<span class="t-kw">FROM</span> pg_stat_user_tables
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> n_dead_tup <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p><code>last_autovacuum</code>이 계속 갱신되는데 <code>n_dead_tup</code>이 줄지 않으면 2.2의 4번(horizon)을 의심한다.</p>
+<h3 id="33-xid-감시-db부터-보고-테이블로-내려간다">3.3 XID 감시: DB부터 보고, 테이블로 내려간다</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- DB 단위. 여기가 위험하면 나머지는 의미가 없다</span>
+<span class="t-kw">SELECT</span> datname,
+       age(datfrozenxid)                <span class="t-kw">AS</span> xid_age,
+       round(<span class="t-num">100.0</span> * age(datfrozenxid)
+             / current_setting(<span class="t-st">'autovacuum_freeze_max_age'</span>)::numeric, <span class="t-num">1</span>) <span class="t-kw">AS</span> pct_of_freeze_max
+<span class="t-kw">FROM</span> pg_database
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 테이블 단위. 문서가 제시하는 형태에 크기·MXID를 붙였다</span>
+<span class="t-kw">SELECT</span> c.oid::regclass <span class="t-kw">AS</span> table_name,
+       <span class="t-kw">greatest</span>(age(c.relfrozenxid), age(t.relfrozenxid)) <span class="t-kw">AS</span> xid_age,
+       mxid_age(c.relminmxid)                            <span class="t-kw">AS</span> mxid_age,
+       pg_size_pretty(pg_total_relation_size(c.oid))     <span class="t-kw">AS</span> total_size
+<span class="t-kw">FROM</span> pg_class c
+<span class="t-kw">LEFT</span> <span class="t-kw">JOIN</span> pg_class t <span class="t-kw">ON</span> c.reltoastrelid = t.oid
+<span class="t-kw">WHERE</span> c.relkind <span class="t-kw">IN</span> (<span class="t-st">'r'</span>, <span class="t-st">'m'</span>)
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">2</span> <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>TOAST를 <code>LEFT JOIN</code>으로 붙여 <code>greatest</code>로 묶는 이유는, TOAST에 옛 XID가 남아 있으면 그 테이블의 나이가 TOAST 쪽으로도 잡히기 때문이다. 문서 예제가 그 형태다.</p>
+<p><code>pct_of_freeze_max</code>는 <strong>참고값</strong>이다. <code>autovacuum_freeze_max_age</code>는 클러스터 기본값이고, 테이블별 storage parameter로 더 낮게 잡아 둔 테이블이 있으면 그 테이블은 표시된 비율보다 먼저 강제 vacuum된다.</p>
+<p>이제 <strong>horizon을 잡는 범인</strong>을 찾는다. 네 곳이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 오래 열려 있는 트랜잭션 (backend_xmin 이 옛 스냅샷을 붙잡는다)</span>
+<span class="t-kw">SELECT</span> pid, usename, state, xact_start,
+       now() - xact_start                    <span class="t-kw">AS</span> xact_age,
+       age(backend_xid)                      <span class="t-kw">AS</span> xid_age,
+       age(backend_xmin)                     <span class="t-kw">AS</span> xmin_age,
+       <span class="t-kw">left</span>(query, <span class="t-num">60</span>)                       <span class="t-kw">AS</span> query
+<span class="t-kw">FROM</span> pg_stat_activity
+<span class="t-kw">WHERE</span> backend_xmin <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span> <span class="t-kw">OR</span> backend_xid <span class="t-kw">IS</span> <span class="t-kw">NOT</span> <span class="t-kw">NULL</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-kw">greatest</span>(age(backend_xid), age(backend_xmin)) <span class="t-kw">DESC</span> NULLS LAST;
+
+<span class="t-cm">-- 2) prepared transaction (커밋도 롤백도 안 된 채 남은 것)</span>
+<span class="t-kw">SELECT</span> gid, prepared, owner, database, age(transactionid) <span class="t-kw">AS</span> xid_age
+<span class="t-kw">FROM</span> pg_prepared_xacts
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-num">5</span> <span class="t-kw">DESC</span>;
+
+<span class="t-cm">-- 3) 복제 슬롯 (구독자가 죽어 있으면 xmin을 계속 붙잡는다)</span>
+<span class="t-kw">SELECT</span> slot_name, slot_type, active, plugin,
+       age(xmin)         <span class="t-kw">AS</span> xmin_age,
+       age(catalog_xmin) <span class="t-kw">AS</span> catalog_xmin_age
+<span class="t-kw">FROM</span> pg_replication_slots
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> <span class="t-kw">greatest</span>(age(xmin), age(catalog_xmin)) <span class="t-kw">DESC</span> NULLS LAST;
+
+<span class="t-cm">-- 4) standby 피드백 (hot_standby_feedback = on 이면 primary가 standby의 xmin을 존중한다)</span>
+<span class="t-kw">SELECT</span> pid, application_name, state, backend_xmin, age(backend_xmin) <span class="t-kw">AS</span> xmin_age
+<span class="t-kw">FROM</span> pg_stat_replication;</code></pre></div>
+<p>1번의 <code>state</code>가 <code>idle in transaction</code>인 세션이 <code>xact_start</code>가 몇 시간 전이면, 그 뒤의 모든 vacuum은 그 지점에서 멈춘다. 애플리케이션 커넥션 풀의 <code>idle_in_transaction_session_timeout</code>을 안 걸어 둔 시스템에서 자주 나온다(기본값은 0, 즉 무제한).</p>
+<h3 id="34-pg_repack-실행-준비--리허설--본작업--확인">3.4 pg_repack 실행: 준비 → 리허설 → 본작업 → 확인</h3>
+<div class="code"><div class="code-head"><span class="code-lang">Shell</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-bash"><span class="t-cm"># 0) 확장과 권한, 대상 조건을 먼저 확인한다</span>
+<span class="t-kw">psql</span> -d shop -c <span class="t-st">"SELECT extversion FROM pg_extension WHERE extname = 'pg_repack'"</span>
+<span class="t-kw">psql</span> -d shop -c <span class="t-st">"SELECT conname, contype FROM pg_constraint
+                 WHERE conrelid = 'public.orders'::regclass AND contype IN ('p','u')"</span>
+
+<span class="t-cm"># 1) 무엇을 할지 먼저 출력만 (락 없음)</span>
+pg_repack -d shop --table public.orders --dry-run
+
+<span class="t-cm"># 2) 온라인 VACUUM FULL 상당 — 정렬 없이 행만 다시 패킹</span>
+pg_repack -d shop --table public.orders --no-order \
+          --jobs 4 --wait-timeout 5 --no-kill-backend
+
+<span class="t-cm"># 3) 특정 컬럼 순서로 다시 깔기 (온라인 CLUSTER 효과)</span>
+pg_repack -d shop --table public.orders --order-by <span class="t-st">"created_at"</span> --jobs 4
+
+<span class="t-cm"># 4) 테이블은 그대로 두고 인덱스만 (CONCURRENTLY 경로)</span>
+pg_repack -d shop --table public.orders --only-indexes --jobs 4</code></pre></div>
+<p>옵션에서 운영 판단이 갈리는 것만 짚는다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>옵션</th>
+<th>기본</th>
+<th>언제 바꾸나</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--wait-timeout</code></td>
+<td>60초</td>
+<td>짧게 줄이면 시작·마무리 락을 빨리 포기한다. 대신 <strong>그만큼 자주 실패</strong>한다</td>
+</tr>
+<tr>
+<td><code>--no-kill-backend</code></td>
+<td>off(죽인다)</td>
+<td>켜면 락을 못 잡았을 때 다른 세션을 죽이는 대신 <strong>건너뛴다</strong>. 업무 시간엔 이쪽</td>
+</tr>
+<tr>
+<td><code>--jobs</code></td>
+<td>1</td>
+<td>인덱스 병렬 생성. 코어·I/O 여유가 있을 때만. <code>--only-indexes</code>·<code>--index</code>와는 같이 못 쓴다</td>
+</tr>
+<tr>
+<td><code>--no-analyze</code></td>
+<td>off(분석한다)</td>
+<td>끝나고 ANALYZE를 자동 실행한다. 별도 통계 창이 있으면 끈다</td>
+</tr>
+<tr>
+<td><code>--switch-threshold</code></td>
+<td>미지정</td>
+<td>쓰기가 많은 테이블에서 로그 재적용이 못 따라갈 때 조기 스위치</td>
+</tr>
+<tr>
+<td><code>--no-superuser-check</code></td>
+<td>off</td>
+<td>테이블 소유자로 돌릴 때 (1.5.2부터 비슈퍼유저 허용)</td>
+</tr>
+</tbody>
+</table></div>
+<p>본작업 뒤에는 <strong>세 가지를 확인</strong>한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) 크기가 줄었나 (줄지 않았다면 대상이 틀렸거나 인덱스가 대부분이었다)</span>
+<span class="t-kw">SELECT</span> pg_size_pretty(pg_total_relation_size(<span class="t-st">'public.orders'</span>)) <span class="t-kw">AS</span> after_size;
+
+<span class="t-cm">-- 2) 파일이 실제로 교체됐나 (같으면 스왑이 안 일어난 것)</span>
+<span class="t-kw">SELECT</span> relfilenode, relfrozenxid <span class="t-kw">FROM</span> pg_class <span class="t-kw">WHERE</span> oid = <span class="t-st">'public.orders'</span>::regclass;
+
+<span class="t-cm">-- 3) 잔여물이 남았나</span>
+<span class="t-kw">SELECT</span> tgname, tgrelid::regclass <span class="t-kw">FROM</span> pg_trigger <span class="t-kw">WHERE</span> tgname <span class="t-kw">LIKE</span> <span class="t-st">'repack_trigger%'</span>;
+<span class="t-kw">SELECT</span> tablename <span class="t-kw">FROM</span> pg_tables <span class="t-kw">WHERE</span> schemaname = <span class="t-st">'repack'</span>;</code></pre></div>
+<p><code>relfilenode</code>는 재작성 때 새 파일로 바뀐다. 작업 전후 값을 비교해 두면 "성공했다는데 그대로"를 잡아낼 수 있다. <code>repack</code> 스키마의 로그 테이블과 트리거는 정상 종료 시 정리되지만, 중간에 죽으면 남는다.</p>
+<p>실패했을 때의 정리 절차는 문서가 정해 준다. 같은 DB에서 <code>DROP EXTENSION pg_repack CASCADE</code> 후 <code>CREATE EXTENSION pg_repack</code>을 다시 한다. 남은 <code>repack_trigger</code>나 불완전 인덱스(<code>WARNING: Cannot create index ... already exists</code>)도 이 절차로 정리된다. 즉 <strong>pg_repack이 남긴 객체를 손으로 지우지 않는다</strong>는 것이 기본 규칙이고, 손으로 지워야 하는 건 문서가 <code>DROP INDEX</code>로 지목한 경우뿐이다.</p>
+<p>관리형 서비스에서는 여기서 한 번 더 확인한다. 확장이 설치돼 있는지(<code>extversion</code>)와 <strong>바이너리를 실행할 수 있는 경로가 있는지</strong>는 별개다. 둘 중 하나가 없으면 pg_repack은 선택지가 아니다.</p>
+<h3 id="35-300만이-남았을-때의-비상-순서">3.5 300만이 남았을 때의 비상 순서</h3>
+<p>먼저 사실 하나. 경고(4천만)와 차단(300만) 사이에는 <strong>약 3,970만 트랜잭션</strong>의 여유가 있다. 초당 1,000 커밋이면 11시간 남짓이고, 초당 100 커밋이면 닷새가 넘는다. 즉 "차단됐다"는 것은 대개 <strong>경고를 몇 번이나 흘려본 결과</strong>지 갑자기 온 사고가 아니다.</p>
+<p>차단 상태에서도 읽기 전용 트랜잭션과 <code>VACUUM</code>은 정상 동작한다. 그래서 복구는 셧다운 없이 된다. 문서가 제시하는 순서는 이렇다.</p>
+<ol>
+<li><code>pg_prepared_xacts</code>에서 <code>age(transactionid)</code>가 큰 것을 커밋하거나 롤백한다.</li>
+<li><code>pg_stat_activity</code>에서 <code>age(backend_xid)</code>·<code>age(backend_xmin)</code>이 큰 트랜잭션을 끝낸다(필요하면 <code>pg_terminate_backend</code>).</li>
+<li><code>pg_replication_slots</code>에서 <code>age(xmin)</code>·<code>age(catalog_xmin)</code>이 큰 슬롯을 지운다. <strong>아직 살아 있는 복제본의 슬롯을 지우면 그 복제본은 재구축이 필요하다.</strong></li>
+<li>대상 DB에서 <code>VACUUM</code>을 돌린다. DB 전체가 가장 단순하고, 시간을 줄이려면 나이 든 테이블만 골라도 된다.</li>
+<li>복구 후 autovacuum 설정을 고쳐 같은 일이 반복되지 않게 한다.</li>
+</ol>
+<p>여기서 <strong>하지 말아야 하는 것</strong>이 문서에 명시돼 있다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>금지</th>
+<th>이유</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VACUUM FULL</code></td>
+<td>XID를 요구하므로 이 상황에서는 실패한다. 슈퍼유저 모드에서는 XID를 소비해 위험을 키운다</td>
+</tr>
+<tr>
+<td><code>VACUUM FREEZE</code></td>
+<td>정상 동작에 필요한 최소 작업보다 더 많이 한다</td>
+</tr>
+<tr>
+<td>postmaster 정지 후 single-user mode</td>
+<td>PG 16 문서는 "typical scenarios에서는 더 이상 필요 없고, 피하는 게 좋다"고 적는다. 랩어라운드 보호 장치가 꺼진 채로 도는 것이 더 위험하다</td>
+</tr>
+</tbody>
+</table></div>
+<p>그리고 <code>VACUUM</code>은 <strong>슈퍼유저로 돌린다</strong>. 일반 사용자로 돌리면 시스템 카탈로그를 처리하지 못해 <code>datfrozenxid</code>가 전진하지 않는다(문서가 HINT로 짚는 부분이다).</p>
+<hr />
+<h2 id="4-실무-결론-및-체크리스트">4. 실무 결론 및 체크리스트</h2>
+<h3 id="41-판단-순서">4.1 판단 순서</h3>
+<p>bloat 알람이 왔을 때 내가 보는 순서다. 앞 단계를 건너뛰면 뒤 단계가 전부 헛수고가 된다.</p>
+<ol>
+<li><strong>실제로 부풀었나</strong> — 3.1로 후보를 좁히고 <code>pgstattuple_approx</code>로 확정. <code>free_percent</code>가 아니라 <code>dead_tuple_percent</code>부터 본다.</li>
+<li><strong>XID는 괜찮나</strong> — 3.3의 DB 단위 쿼리. 여기가 위험하면 용량은 뒤로 미룬다.</li>
+<li><strong>누가 horizon을 잡고 있나</strong> — 3.3의 네 쿼리. 범인이 있으면 교체 작업도 소용없다(교체 중 로그 재적용만 늘어난다).</li>
+<li><strong>vacuum이 밀리나, 흩어졌나</strong> — 밀리면 설정·부하(2.2의 3·4), 흩어졌으면 교체(2.2의 1·2).</li>
+<li><strong>교체할 수단을 고른다</strong> — 4.2 표. 잠금 허용 시간과 디스크 여유가 결정한다.</li>
+<li><strong>작업 뒤에도 두 시계를 다시 본다</strong> — 크기와 <code>age(datfrozenxid)</code>는 별개다(2.4).</li>
+</ol>
+<h3 id="42-수단-비교">4.2 수단 비교</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>수단</th>
+<th>잠금</th>
+<th>추가 디스크</th>
+<th>되돌리기</th>
+<th>남는 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VACUUM</code></td>
+<td><code>SHARE UPDATE EXCLUSIVE</code></td>
+<td>없음</td>
+<td>필요 없음</td>
+<td>공간 재사용, 통계</td>
+</tr>
+<tr>
+<td><code>VACUUM FULL</code></td>
+<td><strong><code>ACCESS EXCLUSIVE</code> (전 구간)</strong></td>
+<td>테이블 크기만큼</td>
+<td>어려움(중간 실패 시 원본 유지)</td>
+<td>파일 축소</td>
+</tr>
+<tr>
+<td><code>CLUSTER</code></td>
+<td><strong><code>ACCESS EXCLUSIVE</code> (전 구간)</strong></td>
+<td>테이블 크기만큼</td>
+<td>어려움</td>
+<td>물리 정렬 + 축소</td>
+</tr>
+<tr>
+<td><strong><code>pg_repack</code></strong></td>
+<td>시작·마무리만 <code>ACCESS EXCLUSIVE</code>, 본체 <code>SHARE UPDATE EXCLUSIVE</code></td>
+<td><strong>약 2배</strong></td>
+<td>중간 실패 시 정리 절차 필요</td>
+<td>로그 테이블·트리거(정상 종료 시 정리)</td>
+</tr>
+<tr>
+<td><code>pg_repack --only-indexes</code></td>
+<td>인덱스 <code>CONCURRENTLY</code> 경로</td>
+<td>인덱스 크기만큼</td>
+<td>인덱스 재생성</td>
+<td>없음(테이블 bloat는 그대로)</td>
+</tr>
+<tr>
+<td><code>ALTER TABLE ... SET (fillfactor=...)</code> + 재작성</td>
+<td>재작성 시 배타</td>
+<td>테이블 크기만큼</td>
+<td>어려움</td>
+<td>이후 갱신이 같은 페이지에 머묾</td>
+</tr>
+<tr>
+<td><code>TRUNCATE</code> / 파티션 <code>DROP</code></td>
+<td><code>ACCESS EXCLUSIVE</code>(짧음)</td>
+<td>없음</td>
+<td><strong>데이터 소실</strong></td>
+<td>파일 즉시 반환. 보존 주기가 있는 테이블에만</td>
+</tr>
+</tbody>
+</table></div>
+<p>표에서 운영상 중요한 건 두 번째 줄과 세 번째 줄의 차이다. <code>VACUUM FULL</code>과 <code>CLUSTER</code>는 <strong>결과가 가장 확실하고 가장 위험</strong>하다. 61 GB 테이블이면 그 시간 동안 그 테이블을 쓰는 모든 세션이 멈춘다. <code>pg_repack</code>은 그 시간을 잘게 쪼개는 대신, 2배 디스크와 실패 시 정리 절차를 대가로 받는다.</p>
+<h3 id="43-주기별-체크리스트">4.3 주기별 체크리스트</h3>
+<p><strong>매일 (자동, 알람으로 받는다)</strong></p>
+<ul>
+<li><code>age(datfrozenxid)</code>가 <code>autovacuum_freeze_max_age</code>의 50%·75%를 넘었는가</li>
+<li><code>pg_prepared_xacts</code>에 1시간 넘은 항목이 있는가</li>
+<li><code>pg_replication_slots</code>에 <code>active = false</code>인데 <code>age(xmin)</code>이 큰 슬롯이 있는가</li>
+<li><code>idle in transaction</code> 세션이 30분을 넘긴 것이 있는가</li>
+</ul>
+<p><strong>매주</strong></p>
+<ul>
+<li><code>n_dead_tup</code> 상위 20개 테이블의 추세(절대값이 아니라 증가세)</li>
+<li><code>pg_stat_progress_vacuum</code>에 오래 머무는 작업이 있는가</li>
+<li><code>log_autovacuum_min_duration</code>으로 남은 로그에서 "index scans" 또는 "skipped" 비중</li>
+</ul>
+<p><strong>월 1회</strong></p>
+<ul>
+<li><code>pgstattuple_approx</code>로 상위 테이블의 <code>free_percent</code> 측정(추정 쿼리가 아니라 실측으로)</li>
+<li><code>fillfactor</code>가 낮아야 할 테이블(잦은 UPDATE, HOT 후보)이 기본값 100으로 남아 있는지</li>
+<li>파티션 보존 정책: <code>DROP</code>/<code>DETACH</code>로 지울 수 있는 것을 <code>DELETE</code>로 지우고 있지 않은지</li>
+<li>pg_repack 바이너리·확장 버전 일치, 대상 테이블의 PK/UNIQUE 존재</li>
+</ul>
+<p><strong>교체 작업 전 (그날)</strong></p>
+<ul>
+<li>디스크 여유가 <strong>대상의 2배</strong>인가 (<code>pg_repack</code> 요구사항)</li>
+<li><code>--wait-timeout</code>·<code>--no-kill-backend</code> 값을 정했는가(업무 시간이면 건너뛰게)</li>
+<li><code>--dry-run</code>으로 대상 목록을 눈으로 확인했는가</li>
+<li>작업 중 그 테이블에 DDL을 돌리는 배포가 예정돼 있지 않은가</li>
+<li>작업 뒤 <code>relfilenode</code>·크기·잔여물을 확인할 사람과 시간을 정했는가</li>
+</ul>
+<h3 id="44-자주-밟는-함정">4.4 자주 밟는 함정</h3>
+<ol>
+<li><strong><code>n_dead_tup = 0</code>을 "bloat 없음"으로 읽는다.</strong> vacuum이 치운 결과일 뿐이다. 크기는 <code>pgstattuple</code>로 본다.</li>
+<li><strong><code>VACUUM</code>을 돌리고 "안 줄었다"고 설정을 의심한다.</strong> 표준 VACUUM은 원래 안 줄인다. 줄이려면 교체해야 한다.</li>
+<li><strong><code>VACUUM FULL</code>을 피크에 돌린다.</strong> 전 구간 배타 락이다. 61 GB면 사실상 그 테이블의 서비스 중단이다.</li>
+<li><strong>디스크를 1.5배만 남기고 <code>pg_repack</code>을 건다.</strong> 요구사항은 2배다. 중간에 디스크가 차면 로그 재적용 전에 실패하고 잔여물이 남는다.</li>
+<li><strong>PK 없는 테이블에 <code>pg_repack</code>을 걸려고 한다.</strong> 로그를 원본 행에 다시 붙일 키가 없으면 시작조차 안 된다. 로그 테이블을 설계할 때부터 PK를 둔다.</li>
+<li><strong>교체만 하고 XID를 안 본다.</strong> bloat 정리는 freeze를 대신하지 않는다. 두 지표를 같은 화면에 둔다.</li>
+<li><strong>경고 로그를 "언젠가 치우면 되는 것"으로 넘긴다.</strong> 4천만에서 300만까지는 생각보다 짧고, 차단되면 쓰기가 전부 멈춘다. 경고는 그때가 <strong>마지막으로 여유 있을 때</strong>라는 뜻이다.</li>
+<li><strong>복제 슬롯을 남겨 둔 채 vacuum이 안 된다고 한다.</strong> 안 쓰는 슬롯 하나가 클러스터 전체의 horizon을 잡는다.</li>
+</ol>
+<h3 id="45-알람-임계값-제안">4.5 알람 임계값 (제안)</h3>
+<p>아래 값은 <strong>내가 쓰는 제안</strong>이고, 문서에 있는 값은 마지막 두 줄(4천만·300만)과 <code>autovacuum_freeze_max_age</code> 기본값 2억뿐이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>지표</th>
+<th>주의</th>
+<th>위험</th>
+<th>근거</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>age(datfrozenxid)</code> / <code>autovacuum_freeze_max_age</code></td>
+<td>50%</td>
+<td>75%</td>
+<td>강제 vacuum 전에 손쓸 창을 남긴다</td>
+</tr>
+<tr>
+<td><code>age(datfrozenxid)</code> 절대값</td>
+<td>1억</td>
+<td>1.5억</td>
+<td>기본값 기준 50%·75%</td>
+</tr>
+<tr>
+<td>남은 트랜잭션</td>
+<td>4천만 (문서 경고)</td>
+<td>300만 (문서 차단)</td>
+<td>PG 16 문서 25.1.5</td>
+</tr>
+<tr>
+<td><code>pg_prepared_xacts</code> 최고 나이</td>
+<td>1시간</td>
+<td>6시간</td>
+<td>운영 정책값</td>
+</tr>
+<tr>
+<td><code>idle in transaction</code> 최장</td>
+<td>10분</td>
+<td>60분</td>
+<td><code>idle_in_transaction_session_timeout</code> 후보</td>
+</tr>
+<tr>
+<td><code>active=false</code> 슬롯의 <code>age(xmin)</code></td>
+<td>1천만</td>
+<td>5천만</td>
+<td>복제 중단 판단과 함께</td>
+</tr>
+<tr>
+<td>테이블 <code>free_percent</code> (<code>pgstattuple_approx</code>)</td>
+<td>30%</td>
+<td>50%</td>
+<td>교체 검토선. 크기 10 GB 이상일 때만</td>
+</tr>
+<tr>
+<td><code>dead_tuple_percent</code></td>
+<td>10%</td>
+<td>25%</td>
+<td>vacuum 지연 신호</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>free_percent</code> 임계값은 테이블 크기와 함께 봐야 한다. 1 GB 테이블의 50%는 500 MB라 교체 비용이 싸고, 500 GB 테이블의 20%는 100 GB라 임계값을 낮게 잡는 게 맞다. 그래서 절대 비율보다 <strong>"회수 가능한 바이트"</strong>로 알람을 만들고, 그 값을 <code>테이블 크기 × free_percent</code>로 계산하는 편이 낫다.</p>
+<hr />
+<h2 id="5-정리">5. 정리</h2>
+<p>정리하면서 다시 확인한 것 세 가지다.</p>
+<ul>
+<li><strong>VACUUM은 재사용을 만들고, 축소는 만들지 않는다.</strong> 파일 크기는 최고점을 기억한다. 이걸 받아들이면 "안 줄어든다"는 말이 더 이상 버그가 아니다.</li>
+<li><strong>bloat와 XID는 다른 시계다.</strong> 크기가 정상이어도 <code>age(datfrozenxid)</code>는 오르고, 교체를 해도 그 나이는 VACUUM이 올린다. 두 지표를 같은 화면에 두지 않으면 언제나 한쪽을 놓친다.</li>
+<li><strong>pg_repack은 "락을 없앤 VACUUM FULL"이 아니라 "락을 쪼갠 교체"다.</strong> 대가는 2배 디스크와, 실패했을 때 정리해야 하는 로그 테이블·트리거다. 그래서 작업 전에 <code>--dry-run</code>과 디스크 확인이 필수 절차가 된다.</li>
+</ul>
+<p>이 내용을 포함해 실무 치트시트로 정리한 전자책 시리즈도 준비해 두었습니다.</p>
+<hr />
+<p><strong>네이버 블로그용 추천 제목</strong></p>
+<ol>
+<li>VACUUM은 왜 공간을 돌려주지 않을까 — pg_repack 온라인 재작성과 XID 랩어라운드 예방</li>
+<li>PostgreSQL bloat 실무: pgstattuple로 확정하고 pg_repack으로 교체하기, 그리고 age(datfrozenxid) 감시</li>
+</ol>
+<p><strong>태그</strong></p>
+<p><code>#PostgreSQL</code> <code>#pg_repack</code> <code>#autovacuum</code> <code>#bloat</code> <code>#XID랩어라운드</code> <code>#MVCC</code> <code>#VACUUM</code> <code>#DB운영</code> <code>#DBA</code> <code>#PostgreSQL튜닝</code></p>]]></content:encoded>
+  </item>
   <item>
     <title>통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</link>

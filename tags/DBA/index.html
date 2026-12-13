@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#DBA — 미니데이터</title>
-<meta name="description" content="DBA 태그의 글 25편">
+<meta name="description" content="DBA 태그의 글 26편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#DBA — 미니데이터">
-<meta property="og:description" content="DBA 태그의 글 25편">
+<meta property="og:description" content="DBA 태그의 글 26편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/DBA/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -39,10 +39,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#DBA</h1>
-  <p class="lede">25편의 글</p>
+  <p class="lede">26편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Oracle|SPM|SQL Plan Baseline|실행계획|DBMS_SPM|DBA">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|pg_repack|autovacuum|Bloat|XID Wraparound|DBA">
+  <a class="card-hit" href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">
+    <div class="card-top">
+      <time datetime="2026-12-13">2026.12.13</time>
+      <span class="dot"></span>
+      <span>25분</span>
+      <span class="series">운영 설계 노트 · PostgreSQL Bloat · pg_repack · XID Wraparound</span>
+    </div>
+    <h2>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로</h2>
+    <p class="card-desc">bloat는 'dead tuple이 많다'와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#pg_repack</span><span class="tag">#autovacuum</span><span class="tag">#Bloat</span><span class="tag">#XID Wraparound</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|SPM|SQL Plan Baseline|실행계획|DBMS_SPM|DBA">
   <a class="card-hit" href="/posts/2026-12-12-oracle-spm-plan-baseline/">
     <div class="card-top">
       <time datetime="2026-12-12">2026.12.12</time>
