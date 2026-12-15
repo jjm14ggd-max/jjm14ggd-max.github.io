@@ -1069,7 +1069,7 @@
 
     function schedule() {
       clearTimeout(timer);
-      timer = setTimeout(runDiag, 450);
+      timer = setTimeout(runAll, 350);
     }
 
     input.addEventListener("input", schedule);

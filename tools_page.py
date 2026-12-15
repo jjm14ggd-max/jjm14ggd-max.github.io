@@ -575,8 +575,8 @@ PII_OPTIONS = [
     ("tel", "일반전화", True),
     ("account", "계좌번호", True),
     ("email", "이메일", True),
-    ("ip", "IP 주소", False),
-    ("name", "이름(문맥 기반)", False),
+    ("ip", "IP 주소", True),
+    ("name", "이름(문맥 기반)", True),
 ]
 
 
