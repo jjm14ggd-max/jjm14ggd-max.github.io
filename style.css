@@ -2280,10 +2280,10 @@ html[data-theme="dark"] {
   margin: 0 0 4px;
   padding: 7px 12px;
   border-radius: 8px;
-  border: 1px dashed rgba(124, 140, 255, 0.55);
+  background: #5566e0;
   font-family: var(--mono);
   font-size: 13.5px;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #c6cdff;
+  color: #ffffff;
 }
