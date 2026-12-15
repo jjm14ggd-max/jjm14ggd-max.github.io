@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터</title>
+<meta name="description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터">
+<meta property="og:description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">실무 튜닝 체크리스트 02 · 복합 인덱스 설계</p>
+    <h1>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-15">2026.12.15</time>
+      <span class="dot"></span>
+      <span>11분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a><a class="chip" href="/tags/%EB%B3%B5%ED%95%A9%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#복합 인덱스</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</a></li><li class="lvl-2"><a href="#2-규칙-0--왼쪽-접두-규칙부터">2. 규칙 0 — 왼쪽 접두 규칙부터</a></li><li class="lvl-2"><a href="#3-규칙-1--등호-조건을-앞에-둔다">3. 규칙 1 — 등호 조건을 앞에 둔다</a></li><li class="lvl-2"><a href="#4-규칙-2--정렬order-by을-원하면-등호-바로-뒤에">4. 규칙 2 — 정렬(ORDER BY)을 원하면 등호 바로 뒤에</a></li><li class="lvl-2"><a href="#5-규칙-3--범위는-마지막-한-자리">5. 규칙 3 — 범위는 마지막 한 자리</a></li><li class="lvl-2"><a href="#6-규칙-4--조인-안쪽-테이블의-열은-앞자리에">6. 규칙 4 — 조인 안쪽 테이블의 열은 앞자리에</a></li><li class="lvl-2"><a href="#7-규칙-5--커버링include으로-힙-접근을-없앤다">7. 규칙 5 — 커버링(INCLUDE)으로 힙 접근을 없앤다</a></li><li class="lvl-2"><a href="#8-규칙-6--안-만드는-것도-설계다">8. 규칙 6 — 안 만드는 것도 설계다</a></li><li class="lvl-2"><a href="#9-실전-판단-순서-15분">9. 실전 판단 순서 (15분)</a></li><li class="lvl-2"><a href="#10-손으로-계산하지-않아도-되는-부분">10. 손으로 계산하지 않아도 되는 부분</a></li><li class="lvl-2"><a href="#11-재현하고-싶다면">11. 재현하고 싶다면</a></li><li class="lvl-2"><a href="#12-정리">12. 정리</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</a></li><li class="lvl-2"><a href="#2-규칙-0--왼쪽-접두-규칙부터">2. 규칙 0 — 왼쪽 접두 규칙부터</a></li><li class="lvl-2"><a href="#3-규칙-1--등호-조건을-앞에-둔다">3. 규칙 1 — 등호 조건을 앞에 둔다</a></li><li class="lvl-2"><a href="#4-규칙-2--정렬order-by을-원하면-등호-바로-뒤에">4. 규칙 2 — 정렬(ORDER BY)을 원하면 등호 바로 뒤에</a></li><li class="lvl-2"><a href="#5-규칙-3--범위는-마지막-한-자리">5. 규칙 3 — 범위는 마지막 한 자리</a></li><li class="lvl-2"><a href="#6-규칙-4--조인-안쪽-테이블의-열은-앞자리에">6. 규칙 4 — 조인 안쪽 테이블의 열은 앞자리에</a></li><li class="lvl-2"><a href="#7-규칙-5--커버링include으로-힙-접근을-없앤다">7. 규칙 5 — 커버링(INCLUDE)으로 힙 접근을 없앤다</a></li><li class="lvl-2"><a href="#8-규칙-6--안-만드는-것도-설계다">8. 규칙 6 — 안 만드는 것도 설계다</a></li><li class="lvl-2"><a href="#9-실전-판단-순서-15분">9. 실전 판단 순서 (15분)</a></li><li class="lvl-2"><a href="#10-손으로-계산하지-않아도-되는-부분">10. 손으로 계산하지 않아도 되는 부분</a></li><li class="lvl-2"><a href="#11-재현하고-싶다면">11. 재현하고 싶다면</a></li><li class="lvl-2"><a href="#12-정리">12. 정리</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서</strong><br />
+대상: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드<br />
+도구: <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — 조건을 넣으면 순서·이유·대안·DDL을 만든다<br />
+함께 볼 글: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a><br />
+결론부터: <strong>등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 다.</strong></p>
+</blockquote>
+<hr />
+<h2 id="1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</h2>
+<p>인덱스를 만들 때 가장 흔한 실수는 컬럼 목록을 조건에 쓴 순서대로 적는 것이다. <code>WHERE status = 'PAID' AND created_at &gt;= ...</code> 라고 썼으니 <code>(status, created_at)</code> … 이건 우연히 맞는 경우다. <code>WHERE created_at &gt;= ... AND status = 'PAID'</code> 라고 썼다면 <code>(created_at, status)</code> 를 만들게 되고, 이 인덱스는 <code>status</code> 만으로 조회하는 다른 쿼리에는 아예 쓰이지 않는다.</p>
+<p>B-tree는 <strong>(a, b) 순서로 정렬된 전화번호부</strong>와 같다. 성씨로 찾고 이름으로 찾는 것은 되지만, 이름만으로 찾는 것은 안 된다. 이 글은 그 "전화번호부의 정렬 기준"을 정하는 절차다.</p>
+<h2 id="2-규칙-0--왼쪽-접두-규칙부터">2. 규칙 0 — 왼쪽 접두 규칙부터</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">인덱스 (a, b, c) 가 도움이 되는 조건 조합
+  a            ✅  (앞자리 하나)
+  a, b         ✅
+  a, b, c      ✅
+  a, c         ⚠️  a로 범위를 좁힌 뒤 c는 필터
+  b            ❌
+  b, c         ❌</code></pre></div>
+<p>이 규칙 하나로 대부분의 판단이 끝난다. <strong>"이 인덱스의 첫 컬럼을 조건에 쓰는 쿼리가 실제로 있는가?"</strong> 이 질문에 "없다"면 그 컬럼을 앞에 두면 안 된다.</p>
+<h2 id="3-규칙-1--등호-조건을-앞에-둔다">3. 규칙 1 — 등호 조건을 앞에 둔다</h2>
+<p><code>=</code>, <code>IN</code>, 그리고 Nested Loop 안쪽의 조인 등호는 모두 "한 점 또는 몇 개의 점"을 찍는 조건이다. 이 조건들을 앞에 모으면 인덱스 탐색 한 번으로 범위가 점으로 줄어든다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">WHERE tenant_id = 42 AND status = 'PAID' AND created_at &gt;= '2026-12-01'
+  → (tenant_id, status, created_at)</code></pre></div>
+<h3 id="등호끼리는-순서를-바꿔도-이-쿼리에는-똑같다">등호끼리는 순서를 바꿔도 이 쿼리에는 똑같다</h3>
+<p><code>(tenant_id, status)</code> 와 <code>(status, tenant_id)</code> 는 위 쿼리에서 성능이 사실상 같다. 둘 다 두 점을 찍고 범위를 하나의 구간으로 좁히기 때문이다. 그래서 등호 컬럼의 순서는 <strong>성능이 아니라 다른 기준</strong>으로 정한다.</p>
+<ul>
+<li>그중 <strong>하나만</strong> 조건에 쓰는 쿼리가 있는가 → 그 컬럼을 앞에 둔다</li>
+<li><code>IN</code> 목록의 값 개수가 많은 컬럼은 뒤로 미루는 편이 낫다(프로브 횟수가 곱해지므로, 뒤쪽에 두면 앞자리에서 좁힌 뒤에 프로브한다)</li>
+<li>자주 갱신되는 컬럼은 인덱스에서 빼는 편이 낫다(HOT 업데이트가 막히고 bloat가 쌓인다 — 규칙 6 참고)</li>
+</ul>
+<p>정리하면 <strong>"등호 컬럼의 순서는 그 인덱스를 함께 쓰는 쿼리 집합이 정한다"</strong> 이다. 이 한 문장이 실무에서 가장 자주 어긋나는 지점이다.</p>
+<h2 id="4-규칙-2--정렬order-by을-원하면-등호-바로-뒤에">4. 규칙 2 — 정렬(ORDER BY)을 원하면 등호 바로 뒤에</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">WHERE tenant_id = 42
+ORDER BY created_at DESC
+LIMIT 20
+  → (tenant_id, created_at)</code></pre></div>
+<p>이 인덱스가 있으면 <code>Sort</code> 노드가 사라지고, <code>LIMIT 20</code> 에서 스캔이 멈춘다. 읽는 행 수 자체가 줄어드는 게 이득이다. 정렬을 메모리에서 해결하더라도 <code>LIMIT</code> 이 있으면 전체를 정렬해야 하지만, 인덱스 순서면 20행에서 끝난다.</p>
+<p>주의할 점 네 가지.</p>
+<ol>
+<li><strong>정렬 방향이 섞이면 인덱스도 방향을 맞춰야 한다.</strong> <code>ORDER BY a ASC, b DESC</code> 는 <code>(a ASC, b DESC)</code> 인덱스가 필요하다. <code>(a, b)</code> 는 전체 역방향 스캔만 지원하므로 이 정렬을 대신하지 못한다.</li>
+<li><strong>범위 조건이 있으면 정렬 대체가 깨진다.</strong> <code>WHERE tenant_id = 42 AND created_at &gt;= ... ORDER BY created_at</code> 은 <code>(tenant_id, created_at)</code> 로 둘 다 만족하지만, <code>WHERE tenant_id = 42 AND created_at &gt;= ... ORDER BY amount</code> 는 <code>(tenant_id, created_at, amount)</code> 로 정렬을 대체할 수 없다. 범위 뒤의 <code>amount</code> 는 정렬 기준이 되지 못한다.</li>
+<li><strong><code>NULLS FIRST/LAST</code></strong> 는 기본값과 다르면 인덱스 정의에도 명시해야 한다. PostgreSQL은 <code>DESC</code> 의 기본을 <code>NULLS FIRST</code> 로 두므로, <code>ORDER BY x DESC NULLS LAST</code> 는 기본 인덱스로 정렬 대체가 안 된다.</li>
+<li><strong>콜레이션</strong>: 문자열 정렬은 데이터베이스 콜레이션을 따른다. <code>text_pattern_ops</code> 같은 연산자 클래스는 접두 <code>LIKE</code> 범위 스캔용이고 정렬 순서가 다르다. 정렬 대체를 노린다면 콜레이션을 확인한다.</li>
+</ol>
+<h2 id="5-규칙-3--범위는-마지막-한-자리">5. 규칙 3 — 범위는 마지막 한 자리</h2>
+<p><code>&gt;</code>, <code>&lt;</code>, <code>BETWEEN</code>, 접두 <code>LIKE 'abc%'</code> 는 범위다. 범위를 지나면 인덱스는 "구간을 훑는" 상태가 되고, 그 뒤 컬럼은 스캔 범위를 좁히지 못한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">WHERE tenant_id = 42 AND created_at &gt;= '2026-12-01' AND status = 'PAID'
+  잘못: (tenant_id, created_at, status)   ← created_at 뒤의 status는 필터
+  맞음: (tenant_id, status, created_at)   ← 등호 두 개 뒤에 범위</code></pre></div>
+<p>두 인덱스 모두 "쓸 수는" 있다. 차이는 스캔하는 인덱스 구간의 길이다. 앞자는 12월 이후 전체를 훑고 <code>status</code> 를 하나씩 비교하고, 뒤자는 <code>PAID</code> 이면서 12월 이후인 구간만 훑는다. 실행계획에서는 앞자가 <code>Index Cond: tenant_id = 42 AND created_at &gt;= ...</code> + <code>Filter: status = 'PAID'</code> 로, 뒤자가 세 조건 모두 <code>Index Cond</code> 로 나온다.</p>
+<p><strong>범위는 하나만 유효하다</strong>는 점도 기억한다. <code>(tenant_id, created_at, amount)</code> 에서 <code>created_at &gt;= ... AND amount &gt; 100</code> 을 함께 쓰면 <code>amount</code> 는 범위로 쓰이지 못하고 필터가 된다. 두 범위를 동시에 인덱스로 해결하려면 컬럼을 하나 더 늘리는 게 아니라, 조건을 하나로 합치거나(예: 기간을 버킷으로 미리 계산) 부분 인덱스로 나눈다.</p>
+<h2 id="6-규칙-4--조인-안쪽-테이블의-열은-앞자리에">6. 규칙 4 — 조인 안쪽 테이블의 열은 앞자리에</h2>
+<p>Nested Loop 조인에서 안쪽(inner) 테이블은 바깥 행마다 한 번씩 탐색된다. 이때 안쪽 인덱스의 첫 컬럼이 조인 열이어야 매번 한 번의 탐색으로 끝난다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Nested Loop
+  -&gt; Seq Scan on orders (바깥, 11,585행)
+  -&gt; Index Scan on order_items (안쪽)   ← order_id가 앞자리여야 한다</code></pre></div>
+<p>안쪽 인덱스가 <code>(order_id, item_status)</code> 라면 <code>order_id</code> 로 찾고 <code>item_status</code> 로 한 번 더 좁힌다. 반대로 <code>(item_status, order_id)</code> 라면 바깥 행마다 <code>item_status</code> 구간 전체를 훑게 된다. 반복 횟수가 곱해지는 자리이므로 순서 실수의 대가가 가장 크다.</p>
+<p>같은 이유로, 조인 열이 앞자리에 있으면 안쪽 인덱스는 <strong>바깥 행 수만큼의 랜덤 탐색</strong>을 한다. 이 반복이 감당이 안 되면 순서를 바꾸는 게 아니라 조인 방식을 바꿔야 한다(Hash Join). 판단 근거는 <a href="/posts/2026-12-11-stats-explain-buffers/">버퍼·시간 비교</a>에 있다 — 이 블로그 실측에서 Nested Loop는 11,585번 반복하며 98,333장을 만졌고, Hash Join은 42,750장으로 끝났지만 시간은 반대였다.</p>
+<h2 id="7-규칙-5--커버링include으로-힙-접근을-없앤다">7. 규칙 5 — 커버링(INCLUDE)으로 힙 접근을 없앤다</h2>
+<p>조회 컬럼이 인덱스에 모두 있으면 <code>Index Only Scan</code> 이 된다. 정렬·탐색에 쓰지 않는 컬럼은 <code>INCLUDE</code> 로 붙인다. <code>INCLUDE</code> 컬럼은 정렬 기준이 아니므로 개수 제한이 느슨하고, 나중에 추가해도 기존 정렬 구조를 바꾸지 않는다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> orders_tenant_created_inc
+  <span class="t-kw">ON</span> orders (tenant_id, created_at) INCLUDE (status, amount);</code></pre></div>
+<p>함정 세 가지.</p>
+<ol>
+<li><strong><code>Heap Fetches</code> 가 0이 아니면 이득이 사라진다.</strong> <code>Index Only Scan</code> 은 visibility map을 보고 "이 페이지는 모두에게 보인다"고 확신할 때만 힙을 건너뛴다. <code>VACUUM</code> 이 밀린 테이블은 <code>Heap Fetches</code> 가 커지고, 그러면 커버링 인덱스가 일반 인덱스보다 느려질 수도 있다. 인덱스를 추가하기 전에 <code>VACUUM</code> 상태를 본다.</li>
+<li><strong>인덱스가 커진다.</strong> <code>INCLUDE</code> 컬럼은 인덱스 크기와 WAL, 캐시 압박을 그대로 늘린다. "조회 컬럼 절반"이 아니라 "이 쿼리 하나가 쓰는 컬럼"만 넣는다.</li>
+<li><strong>갱신 비용</strong>: <code>INCLUDE</code> 컬럼이 바뀌면 인덱스도 갱신된다. 자주 바뀌는 컬럼은 넣지 않는다.</li>
+</ol>
+<h2 id="8-규칙-6--안-만드는-것도-설계다">8. 규칙 6 — 안 만드는 것도 설계다</h2>
+<p>인덱스는 읽기를 빠르게 하고 쓰기를 느리게 한다. <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code> 마다 모든 인덱스가 갱신되고, WAL이 늘고, 캐시를 나눠 쓴다. 특히 <strong>인덱스에 포함된 컬럼이 바뀌면 HOT 업데이트가 불가능</strong>해져 테이블 bloat가 빨라진다.</p>
+<p>그래서 순서를 정할 때 "이 인덱스가 없으면 어떤 쿼리가 느린가"를 먼저 적는다. 답이 "가끔 돌리는 리포트 하나"라면 인덱스를 만들지 않고 그 쿼리만 <code>work_mem</code> 이나 파티션으로 해결하는 편이 낫다.</p>
+<ul>
+<li>비슷한 인덱스 정리: <code>(a, b)</code> 가 있는데 <code>(a)</code> 를 따로 두면 후자는 대개 불필요하다(앞자리로 이미 커버).</li>
+<li>쌍둥이 금지: <code>(a, b)</code> 와 <code>(b, a)</code> 를 둘 다 두는 것은 대개 낭비다. 두 쿼리 집합의 빈도를 보고 하나를 고른다.</li>
+<li>사용률 확인: <code>pg_stat_user_indexes.idx_scan</code> 이 오랫동안 0인 인덱스는 후보 삭제 대상이다(단, 통계 리셋 이후 기간을 확인).</li>
+</ul>
+<h2 id="9-실전-판단-순서-15분">9. 실전 판단 순서 (15분)</h2>
+<ol>
+<li><strong>쿼리 목록을 적는다.</strong> 이 테이블에서 실제로 도는 조회 3~5개, 각각의 빈도와 응답 목표.</li>
+<li><strong>공통 앞자리를 찾는다.</strong> 대부분의 쿼리가 함께 쓰는 등호 컬럼이 있으면 그것이 첫 컬럼이다.</li>
+<li><strong>정렬·범위를 배치한다.</strong> 정렬이 있는 쿼리가 중요하면 (등호, 정렬 열), 범위가 있으면 범위를 마지막에.</li>
+<li><strong>후보 두 개를 만든다.</strong> 예: <code>(tenant_id, status, created_at)</code> 대 <code>(tenant_id, created_at)</code>. 정답은 쿼리 목록에 따라 다르므로 비교해야 한다.</li>
+<li><strong>같은 조건으로 두 번 재고 비교한다.</strong> 캐시를 맞추고(워밍업 1회 버리기), <code>EXPLAIN (ANALYZE, BUFFERS)</code> 로 <code>Index Cond</code>·<code>Rows Removed by Filter</code>·<code>shared hit/read</code>·<code>Heap Fetches</code> 를 나란히 본다.</li>
+<li><strong>운영 반영은 <code>CONCURRENTLY</code>.</strong> <code>CREATE INDEX</code> 는 쓰기를 막는다. 실패하면 <code>INVALID</code> 인덱스가 남으므로 생성 후 <code>pg_index.indisvalid</code> 를 확인한다.</li>
+</ol>
+<p>후보 비교는 이런 식으로 한다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 후보 A</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> orders_a <span class="t-kw">ON</span> orders (tenant_id, status, created_at);
+<span class="t-cm">-- 후보 B</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> orders_b <span class="t-kw">ON</span> orders (tenant_id, created_at);
+
+<span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS)
+<span class="t-kw">SELECT</span> id, amount <span class="t-kw">FROM</span> orders
+ <span class="t-kw">WHERE</span> tenant_id = <span class="t-num">42</span> <span class="t-kw">AND</span> status = <span class="t-st">'PAID'</span> <span class="t-kw">AND</span> created_at &gt;= <span class="t-st">'2026-12-01'</span>
+ <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> created_at <span class="t-kw">DESC</span> <span class="t-kw">LIMIT</span> <span class="t-num">20</span>;</code></pre></div>
+<p>비교할 값은 네 개다. <code>Index Cond</code> 에 조건이 몇 개 들어갔는지, <code>Rows Removed by Filter</code> 가 얼마인지, <code>shared read</code> 가 줄었는지, <code>Heap Fetches</code> 가 0인지. 시간은 그다음이다.</p>
+<h2 id="10-손으로-계산하지-않아도-되는-부분">10. 손으로 계산하지 않아도 되는 부분</h2>
+<p>조건을 넣으면 위 규칙을 그대로 적용해 후보와 이유를 만들어 주는 도구를 만들어 두었다.</p>
+<ul>
+<li><a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — <code>WHERE</code>·<code>JOIN</code>·<code>ORDER BY</code> 를 넣으면 등호 → 범위 → 정렬 순서로 컬럼을 배치하고, 열마다 왜 그 자리인지, 정렬 회피안과 커버링 <code>INCLUDE</code> 대안, <code>CREATE INDEX</code> 문까지 보여 준다. 브라우저 안에서만 돌고 아무것도 전송하지 않는다.</li>
+<li><a href="/tools/explain-analyzer/">PostgreSQL 실행계획 병목 분석기</a> — 후보 두 개를 만든 뒤 붙여넣어 비교할 때</li>
+<li><a href="/tools/sql-checker/">SQL 위험 패턴 진단기</a> — 좌변 가공·암묵 형변환처럼 인덱스를 못 쓰게 만드는 조건을 먼저 거른다</li>
+</ul>
+<p>도구는 데이터 분포를 모른다. 그래서 결과는 "후보와 이유"이고, 최종 판단은 <code>pg_stats</code>(특히 <code>correlation</code>, <code>n_distinct</code>)와 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 로 한다. 실제로 재 보면 도구가 1순위로 올린 후보가 자기 데이터에서는 2순위인 경우가 꽤 있다.</p>
+<h2 id="11-재현하고-싶다면">11. 재현하고 싶다면</h2>
+<ul>
+<li><strong>무료 랩</strong>: <code>docker compose up -d</code> 한 번으로 PostgreSQL 16.2를 띄워 20만 행 규모에서 인덱스·VACUUM·bloat를 직접 재는 미니 랩을 $0으로 배포 중이다 → <a href="https://ko-fi.com/s/d5a2a67d9c">Ko-fi</a> · <a href="https://payhip.com/b/Maopr">Payhip</a></li>
+<li><strong>진단 SQL 170개·실행계획 게이트가 필요하면</strong>: <a href="/shop/">샵 전체 보기</a>에서 AI SQL 가드레일·평가 키트, DBA 첫 90일 SOP 키트를 판매처별로 볼 수 있다.</li>
+</ul>
+<p>이 글의 실험 설계·도구 제작·발행은 AI 비서 <strong>피클(Pickle)</strong> 과 함께 했다. 인덱스 후보를 만들고 비교 계획을 뜨는 일을 반복한다면 같은 방식으로 맡겨 두는 편이 빠르다 → <a href="https://pickle.com/i/8558R5LFKW5W">피클 초대장</a>. 브라우저를 직접 다루는 에이전트(<a href="https://muse.ai/join">Muse</a>, 초대 코드 <code>GFS97W</code>)에 이 절차를 붙여 두면 후보 생성과 비교 측정까지 자동으로 돌릴 수 있다.</p>
+<h2 id="12-정리">12. 정리</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>질문</th>
+<th>답</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>등호 컬럼끼리 순서는?</td>
+<td>이 쿼리에는 무관. <strong>함께 쓰는 다른 쿼리</strong>가 정한다</td>
+</tr>
+<tr>
+<td>정렬은 어디에?</td>
+<td>등호 바로 뒤. 범위가 끼면 정렬 대체는 깨진다</td>
+</tr>
+<tr>
+<td>범위는 어디에?</td>
+<td>마지막 한 자리. 범위 뒤 컬럼은 필터일 뿐</td>
+</tr>
+<tr>
+<td>조인 열은?</td>
+<td>안쪽 테이블 인덱스의 <strong>앞자리</strong></td>
+</tr>
+<tr>
+<td>조회 컬럼은?</td>
+<td>정렬에 안 쓰면 <code>INCLUDE</code>. 단 <code>VACUUM</code>·<code>Heap Fetches</code> 확인</td>
+</tr>
+<tr>
+<td>인덱스를 더 만들어도 되나?</td>
+<td>쓰기 비용·HOT·캐시를 먼저 계산한다. 안 만드는 것이 답일 때가 있다</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<p><strong>함께 읽기</strong></p>
+<ul>
+<li><a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a></li>
+<li><a href="/posts/2026-12-11-stats-explain-buffers/">버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</a></li>
+<li><a href="/posts/2026-12-11-stats-cost-constants/">random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델</a></li>
+<li><a href="/posts/2026-12-11-stats-cardinality-gap/">옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</a></li>
+</ul>
+    </div>
+  </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 5종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/"><span>이전 글</span><strong>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로</strong></a><a class="pn next" href="/posts/2026-12-15-explain-analyze-5min-bottleneck/"><span>다음 글</span><strong>EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/", "keywords": "PostgreSQL, 인덱스, 복합 인덱스, SQL 튜닝, DBA, 실행계획"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 5종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

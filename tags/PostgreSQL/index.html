@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 36편">
+<meta name="description" content="PostgreSQL 태그의 글 38편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 36편">
+<meta property="og:description" content="PostgreSQL 태그의 글 38편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -40,10 +40,36 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">36편의 글</p>
+  <p class="lede">38편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|pg_repack|autovacuum|Bloat|XID Wraparound|DBA">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|EXPLAIN ANALYZE|DBA|장애대응">
+  <a class="card-hit" href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">
+    <div class="card-top">
+      <time datetime="2026-12-15">2026.12.15</time>
+      <span class="dot"></span>
+      <span>11분</span>
+      <span class="series">실무 튜닝 체크리스트 01 · EXPLAIN ANALYZE</span>
+    </div>
+    <h2>EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서</h2>
+    <p class="card-desc">느린 쿼리 하나를 붙들고 5분 안에 '고칠 곳'을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#EXPLAIN ANALYZE</span><span class="tag">#DBA</span><span class="tag">#장애대응</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|인덱스|복합 인덱스|SQL 튜닝|DBA|실행계획">
+  <a class="card-hit" href="/posts/2026-12-15-composite-index-column-order/">
+    <div class="card-top">
+      <time datetime="2026-12-15">2026.12.15</time>
+      <span class="dot"></span>
+      <span>11분</span>
+      <span class="series">실무 튜닝 체크리스트 02 · 복합 인덱스 설계</span>
+    </div>
+    <h2>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙</h2>
+    <p class="card-desc">같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#인덱스</span><span class="tag">#복합 인덱스</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span><span class="tag">#실행계획</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|pg_repack|autovacuum|Bloat|XID Wraparound|DBA">
   <a class="card-hit" href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">
     <div class="card-top">
       <time datetime="2026-12-13">2026.12.13</time>
