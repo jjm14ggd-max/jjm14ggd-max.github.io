@@ -436,7 +436,7 @@
 
     /* 복사용 요약 */
     html += '<div class="out-head" style="margin-top:16px"><strong>보고용 요약</strong><button class="btn btn-ghost btn-sm" type="button" id="ds-copy">복사</button></div>';
-    html += '<pre class="code" id="ds-summary">' + esc(summaryText(r, state)) + "</pre>";
+    html += '<pre class="code" id="ds-summary" style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(summaryText(r, state)) + "</pre>";
 
     out.innerHTML = html;
 

@@ -886,3 +886,13 @@ details.calc li {
   border-radius: 7px;
   padding: 2px 8px;
 }
+
+/* hidden 속성이 클래스 display 규칙에 지지 않도록 (예: .fld{display:block}) */
+[hidden] {
+  display: none !important;
+}
+/* 유형 열은 줄바꿈 없이 */
+.tbl td:first-child,
+.tbl th:first-child {
+  white-space: nowrap;
+}
