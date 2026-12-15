@@ -40,19 +40,19 @@ STICKER_PACKS = [
     },
     {
         "tag": "LINE 스토어",
-        "title": "캐릭터 이모티콘 21세트",
-        "desc": "복돌이·말랑판다 포포·치즈냥·물렁이·찹쌀떡 몽실이까지 24컷 세트 21종. 2,500원부터, 전 지역 판매.",
+        "title": "캐릭터 이모티콘 39세트",
+        "desc": "복돌이·말랑판다 포포·치즈냥·물렁이·찹쌀떡 몽실이까지 24컷 세트. 등록 39세트 중 29세트가 판매 중이고, 2,500원부터 전 지역 판매.",
         "price": "2,500원~",
         "buy": [("LINE에서 보기", LINE_AUTHOR)],
-        "note": "카톡·라인 대화에 바로 쓰는 스티커. 신작 7세트는 심사 중이며 승인되면 같은 작가 페이지에 올라갑니다.",
+        "note": "카톡·라인 대화에 바로 쓰는 스티커. 신작 8세트는 심사 중이며 승인되면 같은 작가 페이지에 올라갑니다.",
     },
     {
         "tag": "마플샵",
-        "title": "캐릭터 실물 굿즈 3종",
-        "desc": "복돌이 하트 리무버블 스티커 3,950원 · 찹쌀이 하트 씰 스티커 (5매) 3,900원 · 도트냥 하트 자유형 스마트톡 12,000원.",
+        "title": "캐릭터 실물 굿즈 6종",
+        "desc": "복돌이 하트 리무버블 스티커 3,950원 · 찹쌀이 하트 씰 스티커 (5매) 3,900원 · 도트냥 하트 자유형 스마트톡 12,000원 · 도트냥 케이크 아크릴 마그넷 집게 5,100원 · 복돌이 응원 리무버블 스티커 3,950원 · 도토리 하트 아크릴 코롯토 11,500원.",
         "price": "3,900원~",
         "buy": [("마플샵에서 보기", MARPPLE)],
-        "note": "실물 배송 상품이라 판매 심사(2~5영업일) 뒤 주문이 열립니다.",
+        "note": "실물 배송 상품이라 판매 승인(2~5영업일) 뒤 주문이 열립니다. 지금은 상품 페이지에서 도안을 먼저 보실 수 있습니다.",
     },
     {
         "tag": "Ko-fi · Payhip",
@@ -275,7 +275,7 @@ def _cards(items, url_path):
 
 def render_shop(page, url_path):
     title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
-    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 21세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
+    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 39세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
             "로파이 BGM과 무료 웹 도구까지 한 페이지에서 고르는 통합 샵.")
     url = "https://jjm14ggd-max.github.io/shop/"
 
@@ -293,8 +293,8 @@ def render_shop(page, url_path):
     <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
        실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
     <ul class="quick">
-      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>21세트</b></a></li>
-      <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>3종</b></a></li>
+      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>39세트</b></a></li>
+      <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
