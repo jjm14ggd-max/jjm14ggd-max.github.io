@@ -324,6 +324,14 @@
       return item.value.replace(/[0-9A-Za-z가-힣]/g, "*");
     }
     if (mode === "token") {
+      /* 이름은 문맥 키워드를 남기고 이름 값만 토큰화한다(같은 사람 → 같은 토큰) */
+      if (item.key === "name") {
+        var nm = item.value.match(/[가-힣]{2,4}$/);
+        if (nm) {
+          var th = sha256Hex((salt || "") + ":name:" + nm[0]).slice(0, 10);
+          return item.value.slice(0, item.value.length - nm[0].length) + "NAME_" + th;
+        }
+      }
       var h = sha256Hex((salt || "") + ":" + normalize(item.key, item.value)).slice(0, 10);
       return (TOKEN_PREFIX[item.key] || "PII") + "_" + h;
     }
