@@ -159,8 +159,8 @@ AUDIO = [
 FREE = [
     {
         "tag": "무료",
-        "title": "DBA 웹 미니툴 3종",
-        "desc": "SQL 위험 패턴 진단기 · 테이블·인덱스 용량 계산기 · 개인정보 마스킹 테스트기. 설치 없이 브라우저에서만 돌아갑니다.",
+        "title": "DBA 웹 미니툴 5종",
+        "desc": "SQL 위험 패턴 진단기 · 테이블·인덱스 용량 계산기 · 개인정보 마스킹 테스트기 · 복합 인덱스 컬럼 순서 추천기 · PostgreSQL 실행계획 병목 분석기. 설치 없이 브라우저에서만 돌아갑니다.",
         "price": "무료",
         "buy": [("/tools/ 열기", "/tools/")],
         "note": "서버로 아무것도 보내지 않습니다.",
@@ -275,7 +275,7 @@ def render_shop(page, url_path):
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
-      <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>3종</b></a></li>
+      <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>5종</b></a></li>
     </ul>
   </section>
 

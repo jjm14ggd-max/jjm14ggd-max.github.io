@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복합 인덱스 컬럼 순서 추천기 — 무료 | 미니데이터</title>
+<meta name="description" content="쿼리의 WHERE·JOIN·ORDER BY 를 읽어 복합 인덱스 열 순서를 추천합니다. 등호→범위→정렬 규칙, 정렬 회피안, 커버링 INCLUDE 와 CREATE INDEX 문까지 브라우저에서.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="복합 인덱스 컬럼 순서 추천기 — 무료 | 미니데이터">
+<meta property="og:description" content="쿼리의 WHERE·JOIN·ORDER BY 를 읽어 복합 인덱스 열 순서를 추천합니다. 등호→범위→정렬 규칙, 정렬 회피안, 커버링 INCLUDE 와 CREATE INDEX 문까지 브라우저에서.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/index-advisor/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=474abe9c">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>04</span></p>
+    <h1><span class="tp-no">04</span>복합 인덱스 컬럼 순서 추천기</h1>
+    <p class="tp-lede">WHERE·JOIN·ORDER BY 를 넣으면 등호 → 범위 → 정렬 순서로 복합 인덱스를 제안하고, 열마다 왜 그 자리인지와 대안(정렬 회피·커버링)까지 보여 줍니다.</p>
+    <ul class="tp-badges"><li>왼쪽 접두 규칙</li><li>등호→범위→정렬</li><li>대안·커버링</li><li>DDL 복사</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>쿼리 입력</h2><span class="hint">Ctrl / ⌘ + Enter</span></div>
+      <div class="panel-body">
+        <label class="fld" for="ia-in">
+          <span class="fld-label">SQL <span class="sub">— WHERE·JOIN·ORDER BY 가 들어 있는 한 문장</span></span>
+          <textarea id="ia-in" class="sql" spellcheck="false" aria-label="인덱스를 설계할 SQL"
+            placeholder="SELECT * FROM orders WHERE status = 'PAID' AND created_at >= '2026-11-01' ORDER BY created_at DESC"></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="ia-run" type="button">인덱스 추천</button>
+          <button class="btn btn-ghost" id="ia-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="ia-clear" type="button">지우기</button>
+        </div>
+        <p class="fld-label" style="margin-top:14px">해석하는 조건</p>
+        <div class="ia-legend">
+          <span>= · IN · IS NULL</span><span>&gt; · &lt; · BETWEEN</span><span>접두 LIKE</span>
+          <span>JOIN … ON</span><span>ORDER BY</span><span>함수·캐스트 감지</span>
+        </div>
+      </div>
+      <div class="panel-foot">입력은 이 브라우저 메모리에서만 처리됩니다 · 서버 전송·저장 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>추천 결과</h2><span class="hint">등호 → 범위 → 정렬</span></div>
+      <div class="panel-body">
+        <div id="ia-out">
+          <div class="res-empty">쿼리를 붙여넣으면 여기에 추천 인덱스 순서와<br>CREATE INDEX 문이 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">결과는 정적 해석입니다 · 실제 선택도는 통계로 확인하세요</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>열 순서를 정하는 규칙</h2>
+    <p>복합 인덱스는 <b>왼쪽부터</b>만 쓸 수 있습니다(<code>(a, b, c)</code> 인덱스는 <code>a</code>, <code>a+b</code>, <code>a+b+c</code> 조건에만 범위 탐색이 됩니다).
+    그래서 “자주 쓰는 등호 조건을 앞에, 범위는 하나, 정렬 열은 그 뒤에”가 기본 순서입니다.</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>조건</th><th>분류</th><th>자리</th><th>이유</th></tr></thead>
+        <tbody><tr><td class="mono">등호(=)</td><td><span class="sev sev-ok">등호</span></td><td>인덱스 앞자리</td><td>값 하나로 범위를 한 점으로 좁힙니다. 여러 개면 순서를 바꿔도 이 쿼리에선 같습니다.</td></tr><tr><td class="mono">IN 목록</td><td><span class="sev sev-ok">등호</span></td><td>인덱스 앞자리</td><td>등호 여러 개를 한 번에 훑는 것과 같습니다. 값이 수백 개를 넘으면 범위 스캔에 가까워집니다.</td></tr><tr><td class="mono">조인 등호</td><td><span class="sev sev-ok">조인</span></td><td>인덱스 앞자리 · 조인 열</td><td>Nested Loop 안쪽에서 매 행마다 찾는 값입니다. 반복 회수만큼 이득이 커집니다.</td></tr><tr><td class="mono">범위(&gt;, BETWEEN)</td><td><span class="sev sev-info">범위</span></td><td>등호 뒤 한 자리</td><td>범위를 좁힌 뒤의 열은 인덱스에서 정렬·범위 역할을 하지 못합니다. 범위는 하나만.</td></tr><tr><td class="mono">접두 LIKE 'abc%'</td><td><span class="sev sev-info">범위</span></td><td>등호 뒤 한 자리</td><td>문자열 앞부분 일치만 범위 스캔입니다. PostgreSQL 은 로캘이 C 가 아니면 text_pattern_ops 가 필요합니다.</td></tr><tr><td class="mono">IS NULL</td><td><span class="sev sev-ok">등호</span></td><td>인덱스 앞자리</td><td>등호처럼 찾을 수 있지만 NULL 이 적을 때만 선택도가 있습니다.</td></tr><tr><td class="mono">ORDER BY 열</td><td><span class="sev sev-info">정렬</span></td><td>등호·범위 뒤</td><td>앞자리가 등호로 고정돼야 인덱스 순서가 정렬을 대신합니다(Sort 노드 제거).</td></tr><tr><td class="mono">좌변 가공·부정·'%abc'</td><td><span class="sev sev-warn">사용 불가</span></td><td>인덱스 못 씀</td><td>함수·캐스트로 감싼 열, ≠·NOT IN, 앞이 열린 LIKE 는 범위 탐색이 안 됩니다.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="cards2" style="margin-top:16px">
+      <div class="mini"><h3>등호 열의 순서는 이 쿼리에선 거의 같습니다</h3><p>모두 등호면 인덱스는 어느 순서로도 같은 범위를 잡습니다. 순서는 <b>다른 쿼리와 인덱스를 공유</b>하거나 <b>선택도(값이 얼마나 고른지)</b>가 크게 다를 때 의미가 생깁니다. 그래서 이 도구는 선택도가 높은 열을 앞에 두라는 일반론을 이유와 함께 적고, 실제 측정은 EXPLAIN 으로 확인하라고 안내합니다.</p></div>
+      <div class="mini"><h3>범위 뒤의 열은 필터입니다</h3><p><code>(status, created_at, user_id)</code> 에서 <code>created_at &gt; …</code> 는 범위 열이라, 그 뒤의 <code>user_id</code> 는 인덱스 안에서 범위를 좁히지 못하고 필터로만 남습니다. 그 열을 살리려면 범위를 뒤로 옮기거나 INCLUDE 로 커버링하세요.</p></div>
+      <div class="mini"><h3>정렬을 인덱스에 맡기기</h3><p><code>WHERE a = ? ORDER BY b</code> 는 <code>(a, b)</code> 인덱스로 Sort 노드를 없앱니다. 대신 <code>b</code> 에도 범위 조건이 있으면 둘 중 하나만 인덱스 순서를 쓸 수 있어, 어느 쪽이 비쌀지 비교해야 합니다. 도구가 A안(필터)과 B안(정렬)을 함께 제시하는 이유입니다.</p></div>
+      <div class="mini"><h3>인덱스도 비용입니다</h3><p>열을 4개 넘기면 크기·쓰기·VACUUM 비용이 커지고 캐시 적중이 떨어집니다. 읽기 쿼리 하나 때문에 쓰기 부하를 크게 늘리는지 늘 확인하세요. 갱신이 많은 테이블이면 <code>CREATE INDEX CONCURRENTLY</code> 로 락 없이 만들고, 만든 뒤 <code>pg_stat_user_indexes.idx_scan</code> 으로 실제로 쓰이는지 보세요.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>인덱스를 만든 뒤 확인하는 쿼리</h2>
+    <details class="calc" open>
+      <summary>지금 있는 인덱스와 사용 횟수</summary>
+      <div>
+        <pre class="code">-- 테이블의 인덱스 정의(PostgreSQL)
+SELECT indexname, indexdef
+FROM   pg_indexes
+WHERE  schemaname = 'public' AND tablename = 'orders';
+
+-- 실제로 스캔된 횟수 — 0에 가까우면 지울 후보
+SELECT relname, indexrelname, idx_scan, idx_tup_read
+FROM   pg_stat_user_indexes
+WHERE  relname = 'orders'
+ORDER  BY idx_scan DESC;
+
+-- 락 없이 만들기(운영 중)
+CREATE INDEX CONCURRENTLY idx_orders_status_created
+    ON orders (status, created_at DESC);</pre>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>만든 인덱스가 실제로 선택되는지</summary>
+      <div>
+        <pre class="code">EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, created_at FROM orders
+WHERE status = 'PAID' AND created_at &gt;= '2026-11-01'
+ORDER BY created_at DESC
+LIMIT 50;
+-- Index Scan using idx_orders_status_created → 기대한 인덱스를 탑니다
+-- Seq Scan 이면 선택도·통계를 먼저 보세요(ANALYZE, pg_stats)</pre>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--text-soft)">나온 실행계획은 <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a>에 붙이면 노드별 시간과 추정 오차로 정리됩니다.</p>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>이 도구가 하지 않는 것</b> — 데이터 분포·선택도를 실제로 재지 않습니다. 같은 SQL 이라도 값 분포에 따라 최적 순서가 달라지므로,
+      제안은 “후보와 이유”이고 최종 판단은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 와 <code>pg_stats</code> 로 하셔야 합니다.
+      조건 자체의 위험(WHERE 없는 UPDATE, 좌변 가공)은 <a href="/tools/sql-checker/">SQL 진단기</a>에서 먼저 보세요.
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/sql-checker/"><span class="tc-no">01</span><h3>SQL 포맷터 &amp; 위험 패턴 진단기</h3><p>붙여넣으면 서식이 정리되고, SELECT *·좌변 가공·WHERE 누락 같은 위험 패턴을 바로 짚어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/db-size-calc/"><span class="tc-no">02</span><h3>DB 테이블·인덱스 용량 계산기</h3><p>컬럼 타입과 행 수로 테이블·인덱스 크기와 권장 디스크를 계산합니다. 엔진 3종 지원.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/pii-masker/"><span class="tc-no">03</span><h3>개인정보 마스킹(TDM)·정규식 테스트기</h3><p>로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/explain-analyzer/"><span class="tc-no">05</span><h3>PostgreSQL 실행계획 병목 분석기</h3><p>EXPLAIN ANALYZE 를 붙여넣으면 병목 노드와 추정 오차, work_mem 부족을 표시합니다.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 PDF</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a><br>
+    Ko-fi 상점 전체 보기 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "복합 인덱스 컬럼 순서 추천기", "description": "WHERE·JOIN·ORDER BY 조건을 넣으면 복합 인덱스 열 순서를 추천하고 이유와 CREATE INDEX 문, 정렬 회피·커버링 대안을 보여 줍니다.", "url": "https://jjm14ggd-max.github.io/tools/index-advisor/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/index-advisor.js?v=607574a8" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 5종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

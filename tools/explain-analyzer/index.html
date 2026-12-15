@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL 실행계획 병목 분석기 — 무료 | 미니데이터</title>
+<meta name="description" content="EXPLAIN ANALYZE 를 붙여넣으면 노드별 self time 과 비중, 계획 대비 실제 행 수 오차, Seq Scan·디스크 정렬·반복 조인을 짚어 병목과 할 일을 정리합니다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PostgreSQL 실행계획 병목 분석기 — 무료 | 미니데이터">
+<meta property="og:description" content="EXPLAIN ANALYZE 를 붙여넣으면 노드별 self time 과 비중, 계획 대비 실제 행 수 오차, Seq Scan·디스크 정렬·반복 조인을 짚어 병목과 할 일을 정리합니다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/explain-analyzer/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=474abe9c">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>05</span></p>
+    <h1><span class="tp-no">05</span>PostgreSQL 실행계획 병목 분석기</h1>
+    <p class="tp-lede">EXPLAIN ANALYZE 텍스트를 붙여넣으면 노드별 self time 과 비중, 계획 대비 실제 행 수 오차, Seq Scan·디스크 정렬·반복 조인을 짚어 병목과 할 일을 정리합니다.</p>
+    <ul class="tp-badges"><li>Seq Scan 탐지</li><li>추정 오차 배수</li><li>work_mem·반복 조인</li><li>계획 트리</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>실행계획 붙여넣기</h2><span class="hint">Ctrl / ⌘ + Enter</span></div>
+      <div class="panel-body">
+        <label class="fld" for="ec-in">
+          <span class="fld-label">EXPLAIN / EXPLAIN ANALYZE 텍스트</span>
+          <textarea id="ec-in" class="sql" spellcheck="false" aria-label="분석할 실행계획"
+            placeholder="EXPLAIN (ANALYZE, BUFFERS) SELECT … 실행 결과를 그대로 붙여넣으세요"></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="ec-run" type="button">병목 분석</button>
+          <button class="btn btn-ghost" id="ec-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="ec-clear" type="button">지우기</button>
+        </div>
+      </div>
+      <div class="panel-foot">계획 텍스트는 브라우저 메모리에서만 처리 · 서버 전송 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>병목 결과</h2><span class="hint">self time · 추정 오차 기준</span></div>
+      <div class="panel-body">
+        <div id="ex-out">
+          <div class="res-empty">계획을 붙여넣으면 노드별 시간 비중과<br>병목 · 할 일이 여기에 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">치명 · 주의 · 참고 순으로 정리합니다</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>짚는 신호와 판단 기준</h2>
+    <p>실행계획을 눈으로 읽을 때 사람이 매번 같은 곳을 봅니다. 그 기준을 규칙으로 옮겼습니다. 임계값은 “여기서부터는 확인해 볼 만하다”는 선이고, 절대 기준이 아닙니다.</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>신호</th><th>판단 기준</th><th>할 일</th></tr></thead>
+        <tbody><tr><td><span class="sev sev-warn">Seq Scan</span></td><td class="mono">스캔 행 1,000 이상</td><td>Filter 열을 인덱스 앞자리로 · 조건이 좁으면 부분 인덱스</td></tr><tr><td><span class="sev sev-warn">행 수 추정 오차</span></td><td class="mono">계획 대비 실제 10배 이상</td><td>ANALYZE · 통계 목표 상향 · 상관 열은 CREATE STATISTICS</td></tr><tr><td><span class="sev sev-warn">필터 낭비</span></td><td class="mono">버린 행이 반환 행의 5배 이상</td><td>조건을 인덱스 술어로 옮기기 · 열 순서 재검토</td></tr><tr><td><span class="sev sev-warn">디스크 정렬</span></td><td class="mono">Sort Method: external merge</td><td>work_mem 상향 또는 ORDER BY 를 인덱스로 대체</td></tr><tr><td><span class="sev sev-warn">Hash 배치</span></td><td class="mono">Batches 2 이상</td><td>work_mem 상향 · 조인 순서·조인 열 조정</td></tr><tr><td><span class="sev sev-warn">반복 조인</span></td><td class="mono">loops 100 이상 &amp; 비중 15% 이상</td><td>안쪽 조인 열 인덱스 · Hash Join 검토</td></tr><tr><td><span class="sev sev-warn">힙 조회</span></td><td class="mono">Index Only Scan 인데 Heap Fetches 1,000 이상</td><td>VACUUM 으로 Visibility Map 갱신</td></tr><tr><td><span class="sev sev-warn">캐시 미스</span></td><td class="mono">read 5,000 블록 이상 &amp; 읽기 비중 30% 이상</td><td>반복 실행으로 확인 · 인덱스·버퍼 크기 검토</td></tr></tbody>
+      </table>
+    </div>
+    <div class="cards2" style="margin-top:16px">
+      <div class="mini"><h3>1. self time 부터 봅니다</h3><p>부모 노드의 시간은 자식 시간을 포함합니다. 그래서 “자기 시간(self) = 노드 시간 − 자식 시간 합”으로 봐야 진짜 병목이 보입니다. 이 도구는 loops 를 곱해 총 시간을 만들고 self time 비중을 막대로 보여 줍니다.</p></div>
+      <div class="mini"><h3>2. 계획과 실제 행 수를 비교합니다</h3><p>옵티마이저가 12행이라던 노드에서 8,421행이 나오면 그 위의 조인 방식 선택이 전부 틀어집니다. 추정 오차는 인덱스보다 <b>통계</b>의 문제인 경우가 많습니다.</p></div>
+      <div class="mini"><h3>3. 접근 방식과 반복을 봅니다</h3><p>Seq Scan 은 나쁜 게 아니라 조건이 넓다는 신호입니다. 반대로 Nested Loop 의 안쪽이 8,000회 반복되면 회차당 2µs 여도 총 17초가 됩니다. loops 와 총 시간을 함께 봐야 합니다.</p></div>
+      <div class="mini"><h3>4. 메모리와 I/O 를 확인합니다</h3><p><code>Sort Method: external merge</code>·<code>Batches &gt; 1</code>·<code>temp read=</code> 는 work_mem 부족, <code>Buffers: read=</code> 는 캐시 미스, <code>Heap Fetches</code> 는 VACUUM 신호입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>내 DB에서 다시 재는 방법</h2>
+    <details class="calc" open>
+      <summary>계획을 뽑는 명령</summary>
+      <div>
+        <pre class="code">-- 실제 시간 · 행 수 · 버퍼까지 (PostgreSQL 12~18)
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT o.id, o.created_at, o.amount
+FROM   orders o
+JOIN   customers c ON c.id = o.customer_id
+WHERE  o.status = 'PAID' AND o.created_at &gt;= '2026-11-01'
+ORDER  BY o.created_at DESC
+LIMIT  50;
+
+-- I/O 시간까지 보려면(리눅스는 대개 꺼져 있음)
+SET track_io_timing = on;
+
+-- 정렬을 디스크로 내려보내지 않으려면 세션 단위로
+SET work_mem = '64MB';   -- EXPLAIN 후 원래 값으로 되돌리세요</pre>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>같은 쿼리가 반복해서 느릴 때</summary>
+      <div>
+        <pre class="code">-- 누적 시간으로 범인 찾기
+SELECT queryid, calls, round(total_exec_time::numeric, 1) AS total_ms,
+       round(mean_exec_time::numeric, 1) AS mean_ms, rows,
+       left(query, 90) AS query
+FROM   pg_stat_statements
+ORDER  BY total_exec_time DESC
+LIMIT  10;</pre>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>한계</b> — 이 도구는 PostgreSQL 의 <b>텍스트 형식</b> 계획만 읽습니다. JSON·YAML 출력이나 <code>JIT:</code>·<code>SubPlan</code> 내부는 일부만 반영됩니다.
+      임계값은 경험칙이라, 실제로는 같은 쿼리를 두 번 실행해 캐시가 데워진 상태의 숫자를 비교하는 편이 정확합니다.
+      인덱스 순서를 바꿀 때는 <a href="/tools/index-advisor/">인덱스 추천기</a>로 후보를 잡고, 여기서 효과를 확인하세요.
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/sql-checker/"><span class="tc-no">01</span><h3>SQL 포맷터 &amp; 위험 패턴 진단기</h3><p>붙여넣으면 서식이 정리되고, SELECT *·좌변 가공·WHERE 누락 같은 위험 패턴을 바로 짚어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/db-size-calc/"><span class="tc-no">02</span><h3>DB 테이블·인덱스 용량 계산기</h3><p>컬럼 타입과 행 수로 테이블·인덱스 크기와 권장 디스크를 계산합니다. 엔진 3종 지원.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/pii-masker/"><span class="tc-no">03</span><h3>개인정보 마스킹(TDM)·정규식 테스트기</h3><p>로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/index-advisor/"><span class="tc-no">04</span><h3>복합 인덱스 컬럼 순서 추천기</h3><p>쿼리 조건을 넣으면 복합 인덱스 열 순서와 이유, CREATE INDEX 문을 만들어 줍니다.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 PDF</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a><br>
+    Ko-fi 상점 전체 보기 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "PostgreSQL 실행계획 병목 분석기", "description": "EXPLAIN ANALYZE 텍스트에서 Seq Scan, 계획 대비 실제 행 수 오차, 필터 낭비, 디스크 정렬, 반복 조인을 찾아 병목 노드와 할 일을 보여 줍니다.", "url": "https://jjm14ggd-max.github.io/tools/explain-analyzer/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/explain-analyzer.js?v=3d31849b" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 5종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

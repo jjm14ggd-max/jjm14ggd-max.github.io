@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""/tools/ — 무료 DBA 미니툴 3종 페이지.
+"""/tools/ — 무료 DBA 미니툴 5종 페이지.
 
 build.py 가 page()/url_path() 를 넘겨 준다(순환 import 를 피하려고 인자로 받는다).
 각 도구의 계산·진단 로직은 assets/tools/*.js 에 있고, 이 모듈은 HTML 만 만든다.
@@ -54,6 +54,28 @@ TOOLS = [
         "card": "로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.",
         "js": "pii-masker.js",
         "badges": ["10개 유형", "체크섬·Luhn 검증", "가명 토큰", "브라우저에서만 처리"],
+    },
+    {
+        "slug": "index-advisor",
+        "no": "04",
+        "name": "복합 인덱스 컬럼 순서 추천기",
+        "short": "인덱스 추천",
+        "lede": "WHERE·JOIN·ORDER BY 를 넣으면 등호 → 범위 → 정렬 순서로 복합 인덱스를 제안하고, "
+                "열마다 왜 그 자리인지와 대안(정렬 회피·커버링)까지 보여 줍니다.",
+        "card": "쿼리 조건을 넣으면 복합 인덱스 열 순서와 이유, CREATE INDEX 문을 만들어 줍니다.",
+        "js": "index-advisor.js",
+        "badges": ["왼쪽 접두 규칙", "등호→범위→정렬", "대안·커버링", "DDL 복사"],
+    },
+    {
+        "slug": "explain-analyzer",
+        "no": "05",
+        "name": "PostgreSQL 실행계획 병목 분석기",
+        "short": "실행계획 분석",
+        "lede": "EXPLAIN ANALYZE 텍스트를 붙여넣으면 노드별 self time 과 비중, 계획 대비 실제 행 수 오차, "
+                "Seq Scan·디스크 정렬·반복 조인을 짚어 병목과 할 일을 정리합니다.",
+        "card": "EXPLAIN ANALYZE 를 붙여넣으면 병목 노드와 추정 오차, work_mem 부족을 표시합니다.",
+        "js": "explain-analyzer.js",
+        "badges": ["Seq Scan 탐지", "추정 오차 배수", "work_mem·반복 조인", "계획 트리"],
     },
 ]
 
@@ -215,7 +237,7 @@ def _hero(no, title, lede, badges, muted=()):
 
 def render_hub(page, url_path):
     cards = ""
-    for t in TOOLS:
+    for t in TOOLS:  # 5종 전체를 허브에 노출한다.
         cards += (
             '<a class="tool-card" href="/tools/%s/">'
             '<span class="tc-no">%s</span><h3>%s</h3><p>%s</p>'
@@ -225,9 +247,10 @@ def render_hub(page, url_path):
     content = (
         _hero(
             "",
-            "무료 DBA 미니툴 3종",
-            "SQL 진단, 용량 산정, 개인정보 마스킹 — 운영에서 매주 쓰는 세 가지를 브라우저 도구로 만들었습니다. "
-            "설치도 가입도 서버도 없고, 붙여넣은 SQL·스키마·로그는 어디로도 전송되지 않습니다.",
+            "무료 DBA 미니툴 5종",
+            "SQL 진단, 용량 산정, 개인정보 마스킹, 복합 인덱스 설계, 실행계획 병목 분석 — "
+            "운영에서 매주 쓰는 다섯 가지를 브라우저 도구로 만들었습니다. "
+            "설치도 가입도 서버도 없고, 붙여넣은 SQL·스키마·로그·실행계획은 어디로도 전송되지 않습니다.",
             ["서버 없음", "가입 없음", "무료", "입력은 브라우저에서만"],
         )
         + f"""<div class="wrap tp-body">
@@ -241,7 +264,7 @@ def render_hub(page, url_path):
     <h2>왜 무료인가</h2>
     <div class="cards2">
       <div class="mini"><h3>도구는 글의 요약입니다</h3><p>규칙 하나하나가 실측 글에서 나왔습니다. 도구로 먼저 확인하고, 왜 그런지는 글에서 실행 계획과 수치로 확인하실 수 있습니다.</p></div>
-      <div class="mini"><h3>서버가 없으니 안전합니다</h3><p>세 도구 모두 클라이언트 사이드 JavaScript 로만 동작합니다. SQL·스키마·로그가 네트워크로 나가는 경로 자체가 없습니다.</p></div>
+      <div class="mini"><h3>서버가 없으니 안전합니다</h3><p>다섯 도구 모두 클라이언트 사이드 JavaScript 로만 동작합니다. SQL·스키마·로그·실행계획이 네트워크로 나가는 경로 자체가 없습니다.</p></div>
       <div class="mini"><h3>유료는 실습 자료로</h3><p>도구는 계속 무료입니다. 실습팩·치트시트·무료 PDF 는 아래 Ko-fi 상점과 무료 자료 페이지에 모아 두었습니다.</p></div>
       <div class="mini"><h3>오픈소스 근거</h3><p>같은 기준을 CLI·랩으로 옮긴 저장소도 공개했습니다 — <a href="https://github.com/jjm14ggd-max/db-doctor" target="_blank" rel="noopener">db-doctor</a>, <a href="https://github.com/jjm14ggd-max/ha-failover-lab" target="_blank" rel="noopener">ha-failover-lab</a>.</p></div>
     </div>
@@ -249,7 +272,7 @@ def render_hub(page, url_path):
 
   <section class="tp-sec">
     <h2>자주 묻는 것</h2>
-    <details class="calc"><summary>입력한 SQL·스키마·로그가 저장되나요?</summary><div>아니요. 세 도구는 모두 브라우저 메모리에서만 계산합니다. 입력을 서버로 보내는 코드가 없고, 쿠키나 저장소에도 남기지 않습니다. 새로고침하면 사라집니다.</div></details>
+    <details class="calc"><summary>입력한 SQL·스키마·로그가 저장되나요?</summary><div>아니요. 다섯 도구는 모두 브라우저 메모리에서만 계산합니다. 입력을 서버로 보내는 코드가 없고, 쿠키나 저장소에도 남기지 않습니다. 새로고침하면 사라집니다.</div></details>
     <details class="calc"><summary>진단 결과가 실행 계획과 같은 건가요?</summary><div>아닙니다. 진단기는 정적 패턴 검사입니다. 인덱스 사용 여부·행 수 추정은 실제 통계와 데이터 분포에 달려 있으므로, 실행 전에는 반드시 <code>EXPLAIN</code>(PostgreSQL·MySQL) 또는 <code>DBMS_XPLAN</code>(Oracle)으로 확인하세요.</div></details>
     <details class="calc"><summary>사내 교육·리뷰에 써도 되나요?</summary><div>네. 출처 표기 없이 사내 리뷰·교육 자료에 쓰셔도 됩니다. 다만 계산 결과는 구조 상수를 이용한 <b>추정</b>이므로, 실제 용량은 운영 DB에서 확인한 값과 함께 비교하시길 권합니다.</div></details>
   </section>
@@ -258,13 +281,13 @@ def render_hub(page, url_path):
 </div>"""
         + _jsonld(
             "미니데이터 무료 DBA 미니툴",
-            "SQL 위험 패턴 진단기, DB 테이블·인덱스 용량 계산기, 개인정보 마스킹 테스트기 — 서버 없이 브라우저에서 도는 무료 DBA 도구.",
+            "SQL 위험 패턴 진단기, DB 테이블·인덱스 용량 계산기, 개인정보 마스킹 테스트기, 복합 인덱스 컬럼 순서 추천기, PostgreSQL 실행계획 병목 분석기 — 서버 없이 브라우저에서 도는 무료 DBA 도구 5종.",
             "/tools/",
         )
     )
     return page(
-        "무료 DBA 미니툴 3종 — SQL 진단기·DB 용량 계산기·개인정보 마스킹 | 미니데이터",
-        "서버 없이 브라우저에서 도는 무료 DBA 도구. SQL 위험 패턴 진단, PostgreSQL·MySQL·Oracle 용량 계산, 주민번호·카드 마스킹을 설치 없이 씁니다.",
+        "무료 DBA 미니툴 5종 — SQL 진단기·용량 계산기·마스킹·인덱스 추천·실행계획 분석 | 미니데이터",
+        "서버 없이 브라우저에서 도는 무료 DBA 도구 5종. SQL 위험 패턴 진단, PostgreSQL·MySQL·Oracle 용량 계산, 개인정보 마스킹, 복합 인덱스 열 순서 추천, EXPLAIN ANALYZE 병목 분석을 설치 없이 씁니다.",
         "https://jjm14ggd-max.github.io/tools/",
         content,
         extra_head=extra_head(),
@@ -677,10 +700,285 @@ def render_pii(page, url_path):
     )
 
 
+# ---------------------------------------------------------------------------
+# ④ 복합 인덱스 컬럼 순서 추천기
+# ---------------------------------------------------------------------------
+
+def render_index_advisor(page, url_path):
+    tool = TOOL_BY_SLUG["index-advisor"]
+    roles = [
+        ("등호(=)", "eq", "인덱스 앞자리", "값 하나로 범위를 한 점으로 좁힙니다. 여러 개면 순서를 바꿔도 이 쿼리에선 같습니다."),
+        ("IN 목록", "eq", "인덱스 앞자리", "등호 여러 개를 한 번에 훑는 것과 같습니다. 값이 수백 개를 넘으면 범위 스캔에 가까워집니다."),
+        ("조인 등호", "join", "인덱스 앞자리 · 조인 열", "Nested Loop 안쪽에서 매 행마다 찾는 값입니다. 반복 회수만큼 이득이 커집니다."),
+        ("범위(>, BETWEEN)", "range", "등호 뒤 한 자리", "범위를 좁힌 뒤의 열은 인덱스에서 정렬·범위 역할을 하지 못합니다. 범위는 하나만."),
+        ("접두 LIKE 'abc%'", "range", "등호 뒤 한 자리", "문자열 앞부분 일치만 범위 스캔입니다. PostgreSQL 은 로캘이 C 가 아니면 text_pattern_ops 가 필요합니다."),
+        ("IS NULL", "eq", "인덱스 앞자리", "등호처럼 찾을 수 있지만 NULL 이 적을 때만 선택도가 있습니다."),
+        ("ORDER BY 열", "order", "등호·범위 뒤", "앞자리가 등호로 고정돼야 인덱스 순서가 정렬을 대신합니다(Sort 노드 제거)."),
+        ("좌변 가공·부정·'%abc'", "skip", "인덱스 못 씀", "함수·캐스트로 감싼 열, ≠·NOT IN, 앞이 열린 LIKE 는 범위 탐색이 안 됩니다."),
+    ]
+    role_rows = "".join(
+        '<tr><td class="mono">%s</td><td><span class="sev %s">%s</span></td><td>%s</td><td>%s</td></tr>'
+        % (
+            esc(name),
+            {"eq": "sev-ok", "join": "sev-ok", "range": "sev-info", "order": "sev-info", "skip": "sev-warn"}[kind],
+            esc({"eq": "등호", "join": "조인", "range": "범위", "order": "정렬", "skip": "사용 불가"}[kind]),
+            esc(place),
+            esc(why),
+        )
+        for name, kind, place, why in roles
+    )
+
+    content = (
+        _hero(tool["no"], tool["name"], tool["lede"], tool["badges"])
+        + f"""<div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>쿼리 입력</h2><span class="hint">Ctrl / ⌘ + Enter</span></div>
+      <div class="panel-body">
+        <label class="fld" for="ia-in">
+          <span class="fld-label">SQL <span class="sub">— WHERE·JOIN·ORDER BY 가 들어 있는 한 문장</span></span>
+          <textarea id="ia-in" class="sql" spellcheck="false" aria-label="인덱스를 설계할 SQL"
+            placeholder="SELECT * FROM orders WHERE status = 'PAID' AND created_at >= '2026-11-01' ORDER BY created_at DESC"></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="ia-run" type="button">인덱스 추천</button>
+          <button class="btn btn-ghost" id="ia-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="ia-clear" type="button">지우기</button>
+        </div>
+        <p class="fld-label" style="margin-top:14px">해석하는 조건</p>
+        <div class="ia-legend">
+          <span>= · IN · IS NULL</span><span>&gt; · &lt; · BETWEEN</span><span>접두 LIKE</span>
+          <span>JOIN … ON</span><span>ORDER BY</span><span>함수·캐스트 감지</span>
+        </div>
+      </div>
+      <div class="panel-foot">입력은 이 브라우저 메모리에서만 처리됩니다 · 서버 전송·저장 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>추천 결과</h2><span class="hint">등호 → 범위 → 정렬</span></div>
+      <div class="panel-body">
+        <div id="ia-out">
+          <div class="res-empty">쿼리를 붙여넣으면 여기에 추천 인덱스 순서와<br>CREATE INDEX 문이 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">결과는 정적 해석입니다 · 실제 선택도는 통계로 확인하세요</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>열 순서를 정하는 규칙</h2>
+    <p>복합 인덱스는 <b>왼쪽부터</b>만 쓸 수 있습니다(<code>(a, b, c)</code> 인덱스는 <code>a</code>, <code>a+b</code>, <code>a+b+c</code> 조건에만 범위 탐색이 됩니다).
+    그래서 “자주 쓰는 등호 조건을 앞에, 범위는 하나, 정렬 열은 그 뒤에”가 기본 순서입니다.</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>조건</th><th>분류</th><th>자리</th><th>이유</th></tr></thead>
+        <tbody>{role_rows}</tbody>
+      </table>
+    </div>
+    <div class="cards2" style="margin-top:16px">
+      <div class="mini"><h3>등호 열의 순서는 이 쿼리에선 거의 같습니다</h3><p>모두 등호면 인덱스는 어느 순서로도 같은 범위를 잡습니다. 순서는 <b>다른 쿼리와 인덱스를 공유</b>하거나 <b>선택도(값이 얼마나 고른지)</b>가 크게 다를 때 의미가 생깁니다. 그래서 이 도구는 선택도가 높은 열을 앞에 두라는 일반론을 이유와 함께 적고, 실제 측정은 EXPLAIN 으로 확인하라고 안내합니다.</p></div>
+      <div class="mini"><h3>범위 뒤의 열은 필터입니다</h3><p><code>(status, created_at, user_id)</code> 에서 <code>created_at &gt; …</code> 는 범위 열이라, 그 뒤의 <code>user_id</code> 는 인덱스 안에서 범위를 좁히지 못하고 필터로만 남습니다. 그 열을 살리려면 범위를 뒤로 옮기거나 INCLUDE 로 커버링하세요.</p></div>
+      <div class="mini"><h3>정렬을 인덱스에 맡기기</h3><p><code>WHERE a = ? ORDER BY b</code> 는 <code>(a, b)</code> 인덱스로 Sort 노드를 없앱니다. 대신 <code>b</code> 에도 범위 조건이 있으면 둘 중 하나만 인덱스 순서를 쓸 수 있어, 어느 쪽이 비쌀지 비교해야 합니다. 도구가 A안(필터)과 B안(정렬)을 함께 제시하는 이유입니다.</p></div>
+      <div class="mini"><h3>인덱스도 비용입니다</h3><p>열을 4개 넘기면 크기·쓰기·VACUUM 비용이 커지고 캐시 적중이 떨어집니다. 읽기 쿼리 하나 때문에 쓰기 부하를 크게 늘리는지 늘 확인하세요. 갱신이 많은 테이블이면 <code>CREATE INDEX CONCURRENTLY</code> 로 락 없이 만들고, 만든 뒤 <code>pg_stat_user_indexes.idx_scan</code> 으로 실제로 쓰이는지 보세요.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>인덱스를 만든 뒤 확인하는 쿼리</h2>
+    <details class="calc" open>
+      <summary>지금 있는 인덱스와 사용 횟수</summary>
+      <div>
+        <pre class="code">-- 테이블의 인덱스 정의(PostgreSQL)
+SELECT indexname, indexdef
+FROM   pg_indexes
+WHERE  schemaname = 'public' AND tablename = 'orders';
+
+-- 실제로 스캔된 횟수 — 0에 가까우면 지울 후보
+SELECT relname, indexrelname, idx_scan, idx_tup_read
+FROM   pg_stat_user_indexes
+WHERE  relname = 'orders'
+ORDER  BY idx_scan DESC;
+
+-- 락 없이 만들기(운영 중)
+CREATE INDEX CONCURRENTLY idx_orders_status_created
+    ON orders (status, created_at DESC);</pre>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>만든 인덱스가 실제로 선택되는지</summary>
+      <div>
+        <pre class="code">EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, created_at FROM orders
+WHERE status = 'PAID' AND created_at &gt;= '2026-11-01'
+ORDER BY created_at DESC
+LIMIT 50;
+-- Index Scan using idx_orders_status_created → 기대한 인덱스를 탑니다
+-- Seq Scan 이면 선택도·통계를 먼저 보세요(ANALYZE, pg_stats)</pre>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--text-soft)">나온 실행계획은 <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a>에 붙이면 노드별 시간과 추정 오차로 정리됩니다.</p>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>이 도구가 하지 않는 것</b> — 데이터 분포·선택도를 실제로 재지 않습니다. 같은 SQL 이라도 값 분포에 따라 최적 순서가 달라지므로,
+      제안은 “후보와 이유”이고 최종 판단은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 와 <code>pg_stats</code> 로 하셔야 합니다.
+      조건 자체의 위험(WHERE 없는 UPDATE, 좌변 가공)은 <a href="/tools/sql-checker/">SQL 진단기</a>에서 먼저 보세요.
+    </div>
+  </section>
+
+  {other_tools("index-advisor")}
+  {cta_block()}
+</div>"""
+        + _jsonld(
+            "복합 인덱스 컬럼 순서 추천기",
+            "WHERE·JOIN·ORDER BY 조건을 넣으면 복합 인덱스 열 순서를 추천하고 이유와 CREATE INDEX 문, 정렬 회피·커버링 대안을 보여 줍니다.",
+            "/tools/index-advisor/",
+        )
+        + '<script src="/assets/tools/index-advisor.js?v=%s" defer></script>' % _hash(tool["js"])
+    )
+    return page(
+        "복합 인덱스 컬럼 순서 추천기 — 무료 | 미니데이터",
+        "쿼리의 WHERE·JOIN·ORDER BY 를 읽어 복합 인덱스 열 순서를 추천합니다. 등호→범위→정렬 규칙, 정렬 회피안, 커버링 INCLUDE 와 CREATE INDEX 문까지 브라우저에서.",
+        "https://jjm14ggd-max.github.io/tools/index-advisor/",
+        content,
+        extra_head=extra_head(),
+    )
+
+
+# ---------------------------------------------------------------------------
+# ⑤ PostgreSQL 실행계획 병목 분석기
+# ---------------------------------------------------------------------------
+
+def render_explain(page, url_path):
+    tool = TOOL_BY_SLUG["explain-analyzer"]
+    signals = [
+        ("Seq Scan", "스캔 행 1,000 이상", "Filter 열을 인덱스 앞자리로 · 조건이 좁으면 부분 인덱스"),
+        ("행 수 추정 오차", "계획 대비 실제 10배 이상", "ANALYZE · 통계 목표 상향 · 상관 열은 CREATE STATISTICS"),
+        ("필터 낭비", "버린 행이 반환 행의 5배 이상", "조건을 인덱스 술어로 옮기기 · 열 순서 재검토"),
+        ("디스크 정렬", "Sort Method: external merge", "work_mem 상향 또는 ORDER BY 를 인덱스로 대체"),
+        ("Hash 배치", "Batches 2 이상", "work_mem 상향 · 조인 순서·조인 열 조정"),
+        ("반복 조인", "loops 100 이상 & 비중 15% 이상", "안쪽 조인 열 인덱스 · Hash Join 검토"),
+        ("힙 조회", "Index Only Scan 인데 Heap Fetches 1,000 이상", "VACUUM 으로 Visibility Map 갱신"),
+        ("캐시 미스", "read 5,000 블록 이상 & 읽기 비중 30% 이상", "반복 실행으로 확인 · 인덱스·버퍼 크기 검토"),
+    ]
+    sig_rows = "".join(
+        '<tr><td><span class="sev sev-warn">%s</span></td><td class="mono">%s</td><td>%s</td></tr>'
+        % (esc(a), esc(b), esc(c))
+        for a, b, c in signals
+    )
+
+    content = (
+        _hero(tool["no"], tool["name"], tool["lede"], tool["badges"])
+        + f"""<div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>실행계획 붙여넣기</h2><span class="hint">Ctrl / ⌘ + Enter</span></div>
+      <div class="panel-body">
+        <label class="fld" for="ec-in">
+          <span class="fld-label">EXPLAIN / EXPLAIN ANALYZE 텍스트</span>
+          <textarea id="ec-in" class="sql" spellcheck="false" aria-label="분석할 실행계획"
+            placeholder="EXPLAIN (ANALYZE, BUFFERS) SELECT … 실행 결과를 그대로 붙여넣으세요"></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="ec-run" type="button">병목 분석</button>
+          <button class="btn btn-ghost" id="ec-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="ec-clear" type="button">지우기</button>
+        </div>
+      </div>
+      <div class="panel-foot">계획 텍스트는 브라우저 메모리에서만 처리 · 서버 전송 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>병목 결과</h2><span class="hint">self time · 추정 오차 기준</span></div>
+      <div class="panel-body">
+        <div id="ex-out">
+          <div class="res-empty">계획을 붙여넣으면 노드별 시간 비중과<br>병목 · 할 일이 여기에 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">치명 · 주의 · 참고 순으로 정리합니다</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>짚는 신호와 판단 기준</h2>
+    <p>실행계획을 눈으로 읽을 때 사람이 매번 같은 곳을 봅니다. 그 기준을 규칙으로 옮겼습니다. 임계값은 “여기서부터는 확인해 볼 만하다”는 선이고, 절대 기준이 아닙니다.</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>신호</th><th>판단 기준</th><th>할 일</th></tr></thead>
+        <tbody>{sig_rows}</tbody>
+      </table>
+    </div>
+    <div class="cards2" style="margin-top:16px">
+      <div class="mini"><h3>1. self time 부터 봅니다</h3><p>부모 노드의 시간은 자식 시간을 포함합니다. 그래서 “자기 시간(self) = 노드 시간 − 자식 시간 합”으로 봐야 진짜 병목이 보입니다. 이 도구는 loops 를 곱해 총 시간을 만들고 self time 비중을 막대로 보여 줍니다.</p></div>
+      <div class="mini"><h3>2. 계획과 실제 행 수를 비교합니다</h3><p>옵티마이저가 12행이라던 노드에서 8,421행이 나오면 그 위의 조인 방식 선택이 전부 틀어집니다. 추정 오차는 인덱스보다 <b>통계</b>의 문제인 경우가 많습니다.</p></div>
+      <div class="mini"><h3>3. 접근 방식과 반복을 봅니다</h3><p>Seq Scan 은 나쁜 게 아니라 조건이 넓다는 신호입니다. 반대로 Nested Loop 의 안쪽이 8,000회 반복되면 회차당 2µs 여도 총 17초가 됩니다. loops 와 총 시간을 함께 봐야 합니다.</p></div>
+      <div class="mini"><h3>4. 메모리와 I/O 를 확인합니다</h3><p><code>Sort Method: external merge</code>·<code>Batches &gt; 1</code>·<code>temp read=</code> 는 work_mem 부족, <code>Buffers: read=</code> 는 캐시 미스, <code>Heap Fetches</code> 는 VACUUM 신호입니다.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>내 DB에서 다시 재는 방법</h2>
+    <details class="calc" open>
+      <summary>계획을 뽑는 명령</summary>
+      <div>
+        <pre class="code">-- 실제 시간 · 행 수 · 버퍼까지 (PostgreSQL 12~18)
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT o.id, o.created_at, o.amount
+FROM   orders o
+JOIN   customers c ON c.id = o.customer_id
+WHERE  o.status = 'PAID' AND o.created_at &gt;= '2026-11-01'
+ORDER  BY o.created_at DESC
+LIMIT  50;
+
+-- I/O 시간까지 보려면(리눅스는 대개 꺼져 있음)
+SET track_io_timing = on;
+
+-- 정렬을 디스크로 내려보내지 않으려면 세션 단위로
+SET work_mem = '64MB';   -- EXPLAIN 후 원래 값으로 되돌리세요</pre>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>같은 쿼리가 반복해서 느릴 때</summary>
+      <div>
+        <pre class="code">-- 누적 시간으로 범인 찾기
+SELECT queryid, calls, round(total_exec_time::numeric, 1) AS total_ms,
+       round(mean_exec_time::numeric, 1) AS mean_ms, rows,
+       left(query, 90) AS query
+FROM   pg_stat_statements
+ORDER  BY total_exec_time DESC
+LIMIT  10;</pre>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>한계</b> — 이 도구는 PostgreSQL 의 <b>텍스트 형식</b> 계획만 읽습니다. JSON·YAML 출력이나 <code>JIT:</code>·<code>SubPlan</code> 내부는 일부만 반영됩니다.
+      임계값은 경험칙이라, 실제로는 같은 쿼리를 두 번 실행해 캐시가 데워진 상태의 숫자를 비교하는 편이 정확합니다.
+      인덱스 순서를 바꿀 때는 <a href="/tools/index-advisor/">인덱스 추천기</a>로 후보를 잡고, 여기서 효과를 확인하세요.
+    </div>
+  </section>
+
+  {other_tools("explain-analyzer")}
+  {cta_block()}
+</div>"""
+        + _jsonld(
+            "PostgreSQL 실행계획 병목 분석기",
+            "EXPLAIN ANALYZE 텍스트에서 Seq Scan, 계획 대비 실제 행 수 오차, 필터 낭비, 디스크 정렬, 반복 조인을 찾아 병목 노드와 할 일을 보여 줍니다.",
+            "/tools/explain-analyzer/",
+        )
+        + '<script src="/assets/tools/explain-analyzer.js?v=%s" defer></script>' % _hash(tool["js"])
+    )
+    return page(
+        "PostgreSQL 실행계획 병목 분석기 — 무료 | 미니데이터",
+        "EXPLAIN ANALYZE 를 붙여넣으면 노드별 self time 과 비중, 계획 대비 실제 행 수 오차, Seq Scan·디스크 정렬·반복 조인을 짚어 병목과 할 일을 정리합니다.",
+        "https://jjm14ggd-max.github.io/tools/explain-analyzer/",
+        content,
+        extra_head=extra_head(),
+    )
+
+
 RENDERERS = {
     "sql-checker": render_sql_checker,
     "db-size-calc": render_db_size,
     "pii-masker": render_pii,
+    "index-advisor": render_index_advisor,
+    "explain-analyzer": render_explain,
 }
 
 
