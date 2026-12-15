@@ -95,6 +95,7 @@
 }
 
 .panel {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -122,6 +123,7 @@
 }
 .panel-body {
   padding: 16px;
+  min-width: 0;
 }
 .panel-foot {
   padding: 12px 16px;
@@ -374,10 +376,12 @@ html[data-theme="dark"] .sev-ok { color: #6ee7c8; }
 
 .diags {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 14px;
 }
 .diag {
+  min-width: 0;
   border: 1px solid var(--line);
   border-left: 3px solid var(--line);
   border-radius: var(--radius-sm);
@@ -421,6 +425,7 @@ html[data-theme="dark"] .sev-ok { color: #6ee7c8; }
 }
 .diag .fix {
   margin-top: 10px;
+  min-width: 0;
 }
 .diag .fix span {
   display: block;
@@ -436,6 +441,8 @@ html[data-theme="dark"] .sev-ok { color: #6ee7c8; }
 
 pre.code {
   margin: 0;
+  max-width: 100%;
+  min-width: 0;
   padding: 11px 13px;
   background: var(--code-bg);
   color: #d7e3f4;
@@ -466,10 +473,11 @@ pre.code::-webkit-scrollbar {
 /* ── 계산 결과 ──────────────────────────────────────────────────── */
 .stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
 .stat {
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -547,6 +555,7 @@ pre.code::-webkit-scrollbar {
 /* ── 표 ─────────────────────────────────────────────────────────── */
 .tbl-wrap {
   overflow-x: auto;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
 }
