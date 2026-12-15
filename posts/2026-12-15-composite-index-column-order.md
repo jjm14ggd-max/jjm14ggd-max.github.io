@@ -7,10 +7,11 @@ summary: "같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 
 ---
 
 > **실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서**
-> 대상: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드
-> 도구: [복합 인덱스 컬럼 순서 추천기](/tools/index-advisor/) — 조건을 넣으면 순서·이유·대안·DDL을 만든다
-> 함께 볼 글: [EXPLAIN ANALYZE 병목, 5분 안에 잡는 법](/posts/2026-12-15-explain-analyze-5min-bottleneck/)
-> 결론부터: **등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 `EXPLAIN (ANALYZE, BUFFERS)` 다.**
+>
+> - **대상**: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드
+> - **도구**: [복합 인덱스 컬럼 순서 추천기](/tools/index-advisor/) — 조건을 넣으면 순서·이유·대안·DDL을 만든다
+> - **함께 볼 글**: [EXPLAIN ANALYZE 병목, 5분 안에 잡는 법](/posts/2026-12-15-explain-analyze-5min-bottleneck/)
+> - **결론부터**: **등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 `EXPLAIN (ANALYZE, BUFFERS)` 다.**
 
 ---
 

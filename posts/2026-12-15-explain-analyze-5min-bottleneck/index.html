@@ -56,11 +56,13 @@
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-새벽에-오는-질문은-늘-같다">1. 새벽에 오는 질문은 늘 같다</a></li><li class="lvl-2"><a href="#2-0단계30초--계획을-제대로-뜬다">2. 0단계(30초) — 계획을 제대로 뜬다</a></li><li class="lvl-2"><a href="#3-1단계60초--가장-비싼-노드를-self-time으로-찾는다">3. 1단계(60초) — 가장 비싼 노드를 self time으로 찾는다</a></li><li class="lvl-2"><a href="#4-2단계60초--추정과-실제의-배수q-error">4. 2단계(60초) — 추정과 실제의 배수(q-error)</a></li><li class="lvl-2"><a href="#5-3단계60초--스캔이-버린-행">5. 3단계(60초) — 스캔이 버린 행</a></li><li class="lvl-2"><a href="#6-4단계60초--디스크로-내려간-정렬과-해시">6. 4단계(60초) — 디스크로 내려간 정렬과 해시</a></li><li class="lvl-2"><a href="#7-5단계60초--시간을-흐리는-세-가지">7. 5단계(60초) — 시간을 흐리는 세 가지</a></li><li class="lvl-2"><a href="#8-5분-체크리스트-그대로-채워-쓰는-표">8. 5분 체크리스트 (그대로 채워 쓰는 표)</a></li><li class="lvl-2"><a href="#9-손으로-하지-않아도-되는-부분">9. 손으로 하지 않아도 되는 부분</a></li><li class="lvl-2"><a href="#10-직접-재현하고-싶다면">10. 직접 재현하고 싶다면</a></li><li class="lvl-2"><a href="#11-정리">11. 정리</a></li></ol></nav></aside>
     <div class="post-body">
       <blockquote>
-<p><strong>실무 튜닝 체크리스트 01 · EXPLAIN ANALYZE 읽는 순서</strong><br />
-대상: PostgreSQL 12 이상(옵션 이름은 버전에 따라 조금 다르다) · OLTP 조회 쿼리 기준<br />
-도구: <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a> — 계획 텍스트를 붙여넣으면 같은 순서로 판정한다<br />
-이 글의 실측 숫자: 이 블로그의 「버퍼를 4분의 1만 쓰는 플랜이 5배 느리다」(<a href="/posts/2026-12-11-stats-explain-buffers/">통계 시리즈 07</a>)에서 PostgreSQL 16.2로 잰 값이다<br />
-결론부터: <strong>5분이면 충분하다. 다만 보는 순서를 지켜야 한다. 시간 → 행 수 → 버퍼 순으로 보면 대개 틀린 결론에 도착한다.</strong></p>
+<p><strong>실무 튜닝 체크리스트 01 · EXPLAIN ANALYZE 읽는 순서</strong>  </p>
+<ul>
+<li><strong>대상</strong>: PostgreSQL 12 이상(옵션 이름은 버전에 따라 조금 다르다) · OLTP 조회 쿼리 기준  </li>
+<li><strong>도구</strong>: <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a> — 계획 텍스트를 붙여넣으면 같은 순서로 판정한다  </li>
+<li><strong>이 글의 실측 숫자</strong>: 이 블로그의 「버퍼를 4분의 1만 쓰는 플랜이 5배 느리다」(<a href="/posts/2026-12-11-stats-explain-buffers/">통계 시리즈 07</a>)에서 PostgreSQL 16.2로 잰 값이다  </li>
+<li><strong>결론부터</strong>: <strong>5분이면 충분하다. 다만 보는 순서를 지켜야 한다. 시간 → 행 수 → 버퍼 순으로 보면 대개 틀린 결론에 도착한다.</strong></li>
+</ul>
 </blockquote>
 <hr />
 <h2 id="1-새벽에-오는-질문은-늘-같다">1. 새벽에 오는 질문은 늘 같다</h2>

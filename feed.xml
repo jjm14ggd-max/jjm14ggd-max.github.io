@@ -138,11 +138,13 @@
     <pubDate>Tue, 15 Dec 2026 09:00:00 +0900</pubDate>
     <description>느린 쿼리 하나를 붙들고 5분 안에 '고칠 곳'을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.</description>
     <content:encoded><![CDATA[<blockquote>
-<p><strong>실무 튜닝 체크리스트 01 · EXPLAIN ANALYZE 읽는 순서</strong><br />
-대상: PostgreSQL 12 이상(옵션 이름은 버전에 따라 조금 다르다) · OLTP 조회 쿼리 기준<br />
-도구: <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a> — 계획 텍스트를 붙여넣으면 같은 순서로 판정한다<br />
-이 글의 실측 숫자: 이 블로그의 「버퍼를 4분의 1만 쓰는 플랜이 5배 느리다」(<a href="/posts/2026-12-11-stats-explain-buffers/">통계 시리즈 07</a>)에서 PostgreSQL 16.2로 잰 값이다<br />
-결론부터: <strong>5분이면 충분하다. 다만 보는 순서를 지켜야 한다. 시간 → 행 수 → 버퍼 순으로 보면 대개 틀린 결론에 도착한다.</strong></p>
+<p><strong>실무 튜닝 체크리스트 01 · EXPLAIN ANALYZE 읽는 순서</strong>  </p>
+<ul>
+<li><strong>대상</strong>: PostgreSQL 12 이상(옵션 이름은 버전에 따라 조금 다르다) · OLTP 조회 쿼리 기준  </li>
+<li><strong>도구</strong>: <a href="/tools/explain-analyzer/">실행계획 병목 분석기</a> — 계획 텍스트를 붙여넣으면 같은 순서로 판정한다  </li>
+<li><strong>이 글의 실측 숫자</strong>: 이 블로그의 「버퍼를 4분의 1만 쓰는 플랜이 5배 느리다」(<a href="/posts/2026-12-11-stats-explain-buffers/">통계 시리즈 07</a>)에서 PostgreSQL 16.2로 잰 값이다  </li>
+<li><strong>결론부터</strong>: <strong>5분이면 충분하다. 다만 보는 순서를 지켜야 한다. 시간 → 행 수 → 버퍼 순으로 보면 대개 틀린 결론에 도착한다.</strong></li>
+</ul>
 </blockquote>
 <hr />
 <h2 id="1-새벽에-오는-질문은-늘-같다">1. 새벽에 오는 질문은 늘 같다</h2>
@@ -376,11 +378,13 @@ Hash  (Batches: 8  Memory Usage: 16384kB)</code></pre></div>
     <pubDate>Tue, 15 Dec 2026 09:00:00 +0900</pubDate>
     <description>같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.</description>
     <content:encoded><![CDATA[<blockquote>
-<p><strong>실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서</strong><br />
-대상: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드<br />
-도구: <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — 조건을 넣으면 순서·이유·대안·DDL을 만든다<br />
-함께 볼 글: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a><br />
-결론부터: <strong>등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 다.</strong></p>
+<p><strong>실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서</strong>  </p>
+<ul>
+<li><strong>대상</strong>: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드  </li>
+<li><strong>도구</strong>: <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — 조건을 넣으면 순서·이유·대안·DDL을 만든다  </li>
+<li><strong>함께 볼 글</strong>: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a>  </li>
+<li><strong>결론부터</strong>: <strong>등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 다.</strong></li>
+</ul>
 </blockquote>
 <hr />
 <h2 id="1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</h2>

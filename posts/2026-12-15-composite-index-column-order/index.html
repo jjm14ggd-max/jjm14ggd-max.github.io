@@ -46,7 +46,7 @@
     <div class="post-meta">
       <time datetime="2026-12-15">2026.12.15</time>
       <span class="dot"></span>
-      <span>11분 읽기</span>
+      <span>12분 읽기</span>
     </div>
     <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#인덱스</a><a class="chip" href="/tags/%EB%B3%B5%ED%95%A9%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#복합 인덱스</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a></div>
   </header>
@@ -56,11 +56,13 @@
     <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</a></li><li class="lvl-2"><a href="#2-규칙-0--왼쪽-접두-규칙부터">2. 규칙 0 — 왼쪽 접두 규칙부터</a></li><li class="lvl-2"><a href="#3-규칙-1--등호-조건을-앞에-둔다">3. 규칙 1 — 등호 조건을 앞에 둔다</a></li><li class="lvl-2"><a href="#4-규칙-2--정렬order-by을-원하면-등호-바로-뒤에">4. 규칙 2 — 정렬(ORDER BY)을 원하면 등호 바로 뒤에</a></li><li class="lvl-2"><a href="#5-규칙-3--범위는-마지막-한-자리">5. 규칙 3 — 범위는 마지막 한 자리</a></li><li class="lvl-2"><a href="#6-규칙-4--조인-안쪽-테이블의-열은-앞자리에">6. 규칙 4 — 조인 안쪽 테이블의 열은 앞자리에</a></li><li class="lvl-2"><a href="#7-규칙-5--커버링include으로-힙-접근을-없앤다">7. 규칙 5 — 커버링(INCLUDE)으로 힙 접근을 없앤다</a></li><li class="lvl-2"><a href="#8-규칙-6--안-만드는-것도-설계다">8. 규칙 6 — 안 만드는 것도 설계다</a></li><li class="lvl-2"><a href="#9-실전-판단-순서-15분">9. 실전 판단 순서 (15분)</a></li><li class="lvl-2"><a href="#10-손으로-계산하지-않아도-되는-부분">10. 손으로 계산하지 않아도 되는 부분</a></li><li class="lvl-2"><a href="#11-재현하고-싶다면">11. 재현하고 싶다면</a></li><li class="lvl-2"><a href="#12-정리">12. 정리</a></li></ol></nav></aside>
     <div class="post-body">
       <blockquote>
-<p><strong>실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서</strong><br />
-대상: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드<br />
-도구: <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — 조건을 넣으면 순서·이유·대안·DDL을 만든다<br />
-함께 볼 글: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a><br />
-결론부터: <strong>등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 다.</strong></p>
+<p><strong>실무 튜닝 체크리스트 02 · 복합 인덱스 컬럼 순서</strong>  </p>
+<ul>
+<li><strong>대상</strong>: PostgreSQL B-tree 복합 인덱스 · OLTP 조회 + 소량 갱신 워크로드  </li>
+<li><strong>도구</strong>: <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a> — 조건을 넣으면 순서·이유·대안·DDL을 만든다  </li>
+<li><strong>함께 볼 글</strong>: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a>  </li>
+<li><strong>결론부터</strong>: <strong>등호 조건을 앞에, 정렬 열을 그다음, 범위는 마지막 한 자리. 순서를 정하는 기준은 "이 인덱스를 쓰는 쿼리 목록"이고, 최종 판정은 <code>EXPLAIN (ANALYZE, BUFFERS)</code> 다.</strong></li>
+</ul>
 </blockquote>
 <hr />
 <h2 id="1-순서가-틀리면-인덱스는-절반만-쓰인다">1. 순서가 틀리면 인덱스는 절반만 쓰인다</h2>
