@@ -204,7 +204,7 @@
           "VACUUM (또는 autovacuum) 을 돌려 Visibility Map 을 갱신하세요.");
       }
       if ((n.loops || 1) >= 100 && n.nodeMs != null && totalMs > 0 && n.nodeMs / totalMs >= 0.15) {
-        add(n, "warn", "LOOP", n.loops + "회 반복 실행 (총 " + fmtMs(n.nodeMs) + ")",
+        add(n, "warn", "LOOP", fmtInt(n.loops) + "회 반복 실행 (총 " + fmtMs(n.nodeMs) + ")",
           "Nested Loop 안쪽에서 같은 노드를 반복 실행했습니다. 회차당 시간이 작아도 곱해지면 커집니다.",
           "안쪽 조인 열에 인덱스가 있는지 확인하세요. 반복이 많고 바깥 집합이 크면 Hash Join 이 유리합니다.");
       }
