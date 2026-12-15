@@ -314,6 +314,13 @@
     var p = null;
     for (var i = 0; i < PATTERNS.length; i++) if (PATTERNS[i].key === item.key) p = PATTERNS[i];
     if (mode === "full") {
+      /* 이름은 앞의 문맥 키워드(name=, 성명: …)를 남기고 이름만 가린다 */
+      if (item.key === "name") {
+        var nm = item.value.match(/[가-힣]{2,4}$/);
+        if (nm) {
+          return item.value.slice(0, item.value.length - nm[0].length) + new Array(nm[0].length + 1).join("*");
+        }
+      }
       return item.value.replace(/[0-9A-Za-z가-힣]/g, "*");
     }
     if (mode === "token") {
