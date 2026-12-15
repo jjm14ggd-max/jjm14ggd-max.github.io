@@ -20,6 +20,7 @@ LEAD = "/lead/"
 PICKLE = "https://pickle.com/i/8558R5LFKW5W"
 MUSE = "https://muse.ai/join"
 MUSE_CODE = "GFS97W"
+PAYHIP = "https://payhip.com/minidata"
 
 TOOLS = [
     {
@@ -200,7 +201,8 @@ def cta_block():
   <div class="cta-grid">{cards_html}</div>
   <p style="margin-top:12px;font-size:13px;color:var(--muted)">
     캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a><br>
-    Ko-fi 상점 전체 보기 — <a href="{attr(shop_url)}" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+    Ko-fi 상점 — <a href="{attr(shop_url)}" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a> ·
+    Payhip — <a href="{attr(PAYHIP)}" target="_blank" rel="noopener">payhip.com/minidata</a>
   </p>
 </section>"""
 
