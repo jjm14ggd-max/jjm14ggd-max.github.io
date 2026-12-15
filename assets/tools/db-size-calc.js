@@ -249,7 +249,7 @@
       { name: "created_at", type: "timestamp", size: 0, nullable: false }
     ],
     indexes: [
-      { name: "orders_pkey", key: "bigint", cols: 1, unique: true },
+      { name: "posts_pkey", key: "bigint", cols: 1, unique: true },
       { name: "idx_created_at", key: "timestamp", cols: 1, unique: false },
       { name: "idx_author_created", key: "bigint", cols: 2, unique: false }
     ]
