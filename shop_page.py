@@ -27,6 +27,18 @@ MUSE_CODE = "GFS97W"
 # buy: (판매처 라벨, URL)
 STICKER_PACKS = [
     {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "테크·생산성 아이콘 PNG 20종 ($4.99)",
+        "desc": "서버·클라우드·DB·API·보안·대시보드·로켓·팀워크까지 1500px 투명 PNG 20장. 발표자료·노션·피치덱에 바로.",
+        "price": "$4.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/07e48ed84b"),
+            ("Payhip", "https://payhip.com/b/ybAiP"),
+            ("Gumroad", "https://minidata.gumroad.com/l/tech-productivity-icon-pack-png"),
+        ],
+        "note": "인디고·틸 두 색으로 통일해 슬라이드에 섞어 써도 톤이 맞습니다.",
+    },
+    {
         "tag": "LINE 스토어",
         "title": "캐릭터 이모티콘 21세트",
         "desc": "복돌이·말랑판다 포포·치즈냥·물렁이·찹쌀떡 몽실이까지 24컷 세트 21종. 2,500원부터, 전 지역 판매.",
