@@ -37,6 +37,7 @@ SITE_TITLE = "미니데이터"
 SITE_TAGLINE = "DB & AI Engineering Notes"
 SITE_DESC = "데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL."
 SITE_URL = "https://jjm14ggd-max.github.io"
+PICKLE_INVITE = "https://pickle.com/i/8558R5LFKW5W"
 AUTHOR = "미니데이터"
 LANG = "ko"
 
@@ -735,10 +736,35 @@ def render_gallery(cards):
     )
 
 
+def pickle_cta(variant="top"):
+    """피클 초대장 CTA 카드. AI·피클 글 상·하단에 붙인다."""
+    url = PICKLE_INVITE
+    if variant == "top":
+        kicker = "PICKLE 초대장"
+        head = "이 글의 리서치·빌드·배포는 AI 비서 '피클'이 함께 합니다"
+        body = "밤사이 블로그 발행과 테스트, 이모티콘 제작까지 맡겨 둔 그 도구입니다. 초대 링크로 가입을 마치면 나와 친구 모두 한도 초기화 티켓을 받습니다."
+        label = "피클 초대장 받기"
+    else:
+        kicker = "써 보겠다면"
+        head = "여기까지 읽고 직접 써 보려면 초대 링크로 시작하면 됩니다"
+        body = "같은 방식으로 쓰는 데는 초대 링크가 필요합니다. 친구가 가입을 마치면 양쪽에 한도 초기화 티켓이 들어옵니다."
+        label = "초대 링크로 시작하기"
+    return f'''<a class="pk-cta" href="{url}" target="_blank" rel="noopener">
+  <p class="pk-kicker">{kicker}</p>
+  <strong>{head}</strong>
+  <p>{body}</p>
+  <span class="pk-btn">{label} →</span>
+  <span class="pk-url">{url}</span>
+</a>'''
+
+
 def render_post(p, prev_p, next_p):
     body, toc = markdown_to_html(p["body_md"])
     tags = "".join(tag_chip(t) for t in p["tags"])
     series = f'<p class="post-series">{esc(p["series"])}</p>' if p["series"] else ""
+    is_ai_post = any(t in ("피클", "AI 에이전트") for t in p["tags"])
+    cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
+    cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []
@@ -776,6 +802,7 @@ def render_post(p, prev_p, next_p):
     </div>
     <div class="post-tags">{tags}</div>
   </header>
+  {cta_top}
   <div class="wrap-narrow">{gallery}</div>
   <div class="wrap-narrow">{('<details class="toc-inline"><summary>목차 열기</summary>' + toc_html + '</details>') if toc_html else ''}</div>
   <div class="post-body-wrap wrap">
@@ -784,9 +811,11 @@ def render_post(p, prev_p, next_p):
       {body}
     </div>
   </div>
+  {cta_bottom}
   <div class="wrap-narrow">{pn}</div>
   <script type="application/ld+json">{jsonld}</script>
 </article>"""
+    content = content.replace("\n  \n", "\n")
     return page(f"{p['title']} — {SITE_TITLE}", p["summary"], f"{SITE_URL}/posts/{quote(p['slug'])}/", content, "article", og_image)
 
 
