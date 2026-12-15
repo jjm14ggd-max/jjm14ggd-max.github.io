@@ -2287,3 +2287,13 @@ html[data-theme="dark"] {
   letter-spacing: 0.08em;
   color: #ffffff;
 }
+
+/* ── 푸터 도구 링크 ──────────────────────────────────────────────── */
+.foot-tools {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.foot-tools a {
+  color: var(--accent);
+}

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL 포맷터 &amp; 위험 패턴 진단기 — 무료 | 미니데이터</title>
+<meta name="description" content="SQL 을 붙여넣으면 서식 정리와 함께 SELECT *, 인덱스를 못 타는 좌변 가공, WHERE 빠진 UPDATE·DELETE 등 위험 패턴 15종을 바로 진단합니다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SQL 포맷터 &amp; 위험 패턴 진단기 — 무료 | 미니데이터">
+<meta property="og:description" content="SQL 을 붙여넣으면 서식 정리와 함께 SELECT *, 인덱스를 못 타는 좌변 가공, WHERE 빠진 UPDATE·DELETE 등 위험 패턴 15종을 바로 진단합니다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/sql-checker/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=e06eb33e">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>01</span></p>
+    <h1><span class="tp-no">01</span>SQL 포맷터 &amp; 위험 패턴 진단기</h1>
+    <p class="tp-lede">SQL 을 붙여넣으면 서식이 정리되고, DBA 관점에서 위험한 패턴 15가지를 그 자리에서 짚습니다. SELECT *, 인덱스를 못 타는 좌변 가공, WHERE 빠진 UPDATE·DELETE 까지.</p>
+    <ul class="tp-badges"><li>설치 없음</li><li>서버 전송 없음</li><li>규칙 15종</li><li>PostgreSQL·MySQL·Oracle</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>SQL 입력</h2><span class="hint">Ctrl / ⌘ + Enter</span></div>
+      <div class="panel-body">
+        <label class="fld" for="sql-in">
+          <span class="fld-label">SQL <span class="sub">— 여러 문장을 붙여넣어도 됩니다</span></span>
+          <textarea id="sql-in" class="sql" spellcheck="false" aria-label="진단할 SQL"
+            placeholder="SELECT * FROM orders WHERE ..."></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="btn-diag" type="button">진단 + 서식 정리</button>
+          <button class="btn btn-ghost" id="btn-format" type="button">서식만</button>
+          <button class="btn btn-ghost" id="btn-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="btn-clear" type="button">지우기</button>
+        </div>
+        <div id="fmt-wrap" hidden style="margin-top:16px">
+          <div class="out-head">
+            <strong>정리된 SQL</strong>
+            <button class="btn btn-ghost btn-sm" id="btn-copy" type="button">복사</button>
+          </div>
+          <pre class="code" id="fmt-out"></pre>
+        </div>
+      </div>
+      <div class="panel-foot">입력은 이 브라우저 메모리에서만 처리됩니다 · 서버 전송·저장 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>진단 결과</h2><span class="hint">DBA 규칙 15종</span></div>
+      <div class="panel-body">
+        <div id="diag-out">
+          <div class="res-empty">SQL 을 붙여넣으면 여기에 진단 결과가 나옵니다.<br>입력은 브라우저 밖으로 나가지 않습니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">등급 A~D · 항목마다 수정 예시와 근거 글 링크</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>무엇을 보는가</h2>
+    <p>운영 SQL 리뷰에서 실제로 되돌아오는 지적만 규칙으로 만들었습니다. 각 규칙은 이 블로그의 실측 글에서 출발했습니다.</p>
+    <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>규칙</th><th>위험도</th><th>패턴</th><th>왜 문제인가</th></tr></thead>
+        <tbody><tr><td class="mono">DBA-01</td><td><span class="sev sev-critical">치명</span></td><td>WHERE 없는 UPDATE</td><td>테이블 전체 갱신 · 전 구간 잠금</td></tr><tr><td class="mono">DBA-02</td><td><span class="sev sev-critical">치명</span></td><td>WHERE 없는 DELETE</td><td>전체 삭제 · undo/redo 폭증</td></tr><tr><td class="mono">DBA-03</td><td><span class="sev sev-warn">경고</span></td><td>SELECT *</td><td>커버링 인덱스 불가 · 네트워크/정렬 비용</td></tr><tr><td class="mono">DBA-04</td><td><span class="sev sev-warn">경고</span></td><td>LIKE '%…'</td><td>앞이 열린 패턴은 인덱스 범위를 못 씀</td></tr><tr><td class="mono">DBA-05</td><td><span class="sev sev-warn">경고</span></td><td>WHERE 좌변 가공</td><td>UPPER()·DATE()·형변환이 컬럼 통계를 가림</td></tr><tr><td class="mono">DBA-06</td><td><span class="sev sev-warn">경고</span></td><td>암묵적 형변환</td><td>문자열↔숫자 비교 시 캐스팅으로 인덱스 상실</td></tr><tr><td class="mono">DBA-07</td><td><span class="sev sev-warn">경고</span></td><td>= NULL / &lt;&gt; NULL</td><td>NULL 은 비교가 아니라 IS NULL</td></tr><tr><td class="mono">DBA-08</td><td><span class="sev sev-info">참고</span></td><td>NOT IN (서브쿼리)</td><td>NULL 하나로 결과 전체가 0건</td></tr><tr><td class="mono">DBA-09</td><td><span class="sev sev-info">참고</span></td><td>콤마 조인</td><td>조건 누락 시 카티션 곱</td></tr><tr><td class="mono">DBA-10</td><td><span class="sev sev-warn">경고</span></td><td>ORDER BY RANDOM()</td><td>매번 전체 정렬</td></tr><tr><td class="mono">DBA-11</td><td><span class="sev sev-critical">치명</span></td><td>파괴적 DDL</td><td>TRUNCATE·DROP 은 롤백이 안 되는 경우가 많음</td></tr><tr><td class="mono">DBA-12</td><td><span class="sev sev-info">참고</span></td><td>ON 없는 JOIN</td><td>카티션 곱 위험</td></tr><tr><td class="mono">DBA-13</td><td><span class="sev sev-info">참고</span></td><td>SELECT 절 스칼라 서브쿼리</td><td>행마다 1회씩 실행</td></tr><tr><td class="mono">DBA-14</td><td><span class="sev sev-info">참고</span></td><td>WHERE 의 OR</td><td>인덱스 두 개를 합치지 못함</td></tr><tr><td class="mono">DBA-15</td><td><span class="sev sev-info">참고</span></td><td>FOR UPDATE</td><td>잠금 범위·대기 정책 확인</td></tr></tbody>
+      </table>
+    </div>
+    <div class="note" style="margin-top:14px">
+      <b>잡지 못하는 것</b> — 실행 계획, 통계 신선도, 락 경합, 데이터 분포(선택도)는 정적 검사로 알 수 없습니다.
+      이 도구는 “실행 전에 사람이 한 번 볼 목록”을 만들어 주는 용도이고, 판단의 마지막은 <code>EXPLAIN</code> 과 실제 지표입니다.
+      <a href="/posts/2026-12-11-stats-explain-buffers/">EXPLAIN BUFFERS 읽는 법 →</a>
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/db-size-calc/"><span class="tc-no">02</span><h3>DB 테이블·인덱스 용량 계산기</h3><p>컬럼 타입과 행 수로 테이블·인덱스 크기와 권장 디스크를 계산합니다. 엔진 3종 지원.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/pii-masker/"><span class="tc-no">03</span><h3>개인정보 마스킹(TDM)·정규식 테스트기</h3><p>로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 자료</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="price">무료</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    Ko-fi 상점 전체 보기 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "SQL 포맷터 & 위험 패턴 진단기", "description": "SQL 을 붙여넣으면 서식을 정리하고 SELECT *, 좌변 가공, WHERE 누락, 암묵적 형변환 등 DBA 위험 패턴 15종을 즉시 진단합니다.", "url": "https://jjm14ggd-max.github.io/tools/sql-checker/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/sql-checker.js?v=b226c2b1" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 3종</a> — SQL 위험 패턴 진단기 · DB 용량 계산기 · 개인정보 마스킹</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

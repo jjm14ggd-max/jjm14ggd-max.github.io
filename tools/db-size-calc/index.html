@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DB 테이블·인덱스 용량 계산기 — PostgreSQL·MySQL·Oracle | 미니데이터</title>
+<meta name="description" content="컬럼 타입·행 수·인덱스로 테이블과 인덱스 예상 크기, 여유율을 포함한 권장 디스크, 12개월 후 용량을 계산합니다. 설치 없이 브라우저에서.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DB 테이블·인덱스 용량 계산기 — PostgreSQL·MySQL·Oracle | 미니데이터">
+<meta property="og:description" content="컬럼 타입·행 수·인덱스로 테이블과 인덱스 예상 크기, 여유율을 포함한 권장 디스크, 12개월 후 용량을 계산합니다. 설치 없이 브라우저에서.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/db-size-calc/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=e06eb33e">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>02</span></p>
+    <h1><span class="tp-no">02</span>DB 테이블·인덱스 용량 계산기</h1>
+    <p class="tp-lede">컬럼 타입과 행 수를 넣으면 PostgreSQL·MySQL InnoDB·Oracle 의 예상 테이블·인덱스 크기와 여유율을 포함한 권장 디스크를 계산합니다. TOAST·오버플로로 빠지는 큰 컬럼도 따로 잡습니다.</p>
+    <ul class="tp-badges"><li>엔진 3종</li><li>페이지 구조 반영</li><li>여유율·증가율</li><li>12개월 예측</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>스키마 입력</h2><span class="hint">값을 바꾸면 바로 다시 계산됩니다</span></div>
+      <div class="panel-body">
+        <div class="row3">
+          <label class="fld"><span class="fld-label">엔진</span>
+            <select id="ds-engine" aria-label="DB 엔진">
+              <option value="pg">PostgreSQL 16</option>
+              <option value="mysql">MySQL 8 InnoDB</option>
+              <option value="oracle">Oracle 19c</option>
+            </select>
+          </label>
+          <label class="fld"><span class="fld-label">행 수</span>
+            <input type="number" id="ds-rows" min="0" step="1000" value="1000000" aria-label="행 수">
+          </label>
+          <label class="fld"><span class="fld-label">월 증가율 %</span>
+            <input type="number" id="ds-growth" min="0" step="1" value="8" aria-label="월 증가율">
+          </label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="fld-label">예측 개월</span>
+            <input type="number" id="ds-months" min="0" max="120" step="1" value="12" aria-label="예측 개월">
+          </label>
+          <label class="fld"><span class="fld-label">디스크 여유율 % <span class="sub">백업·복제·블로트</span></span>
+            <input type="number" id="ds-headroom" min="0" max="300" step="5" value="30" aria-label="여유율">
+          </label>
+          <div class="fld"><span class="fld-label">프리셋</span>
+            <div class="tp-bar">
+              <button class="btn btn-ghost btn-sm" type="button" data-preset="posts">게시글 100만</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-preset="orders">주문 5천만</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-preset="logs">로그 1억</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="fld-label" style="margin-top:6px">컬럼 <span class="sub">— 가변 길이는 “평균 바이트”로 (한글 UTF-8 = 글자당 3B)</span></div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th class="col-name">이름</th><th class="col-type">타입</th><th class="col-size">크기/평균</th><th>NULL</th><th class="c-del"></th></tr></thead>
+            <tbody id="ds-cols"></tbody>
+          </table>
+        </div>
+        <div class="tp-bar" style="margin-top:10px">
+          <button class="btn btn-ghost btn-sm" type="button" id="ds-add-col">+ 컬럼 추가</button>
+        </div>
+
+        <div class="fld-label" style="margin-top:18px">인덱스 <span class="sub">— 키 타입 × 컬럼 수로 엔트리 크기를 잡습니다</span></div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th class="col-name">이름</th><th class="col-type">키 타입</th><th class="col-size">컬럼 수</th><th>유니크</th><th class="c-del"></th></tr></thead>
+            <tbody id="ds-idx"></tbody>
+          </table>
+        </div>
+        <div class="tp-bar" style="margin-top:10px">
+          <button class="btn btn-ghost btn-sm" type="button" id="ds-add-idx">+ 인덱스 추가</button>
+        </div>
+      </div>
+      <div class="panel-foot">스키마는 저장되지 않습니다 · 새로고침하면 사라집니다</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>예상 용량</h2><span class="hint">추정치 ±10~20%</span></div>
+      <div class="panel-body">
+        <div id="ds-out">
+          <div class="res-empty">행 수와 컬럼을 입력하면 예상 용량이 계산됩니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">실측은 아래 검증 쿼리로 확인하세요</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>계산식과 가정</h2>
+    <p>용량은 “행 크기 × 행 수 ÷ 페이지 크기”로 잡고, 엔진마다 실제 저장 구조의 헤더·채움률을 반영했습니다. 숨기지 않고 그대로 적습니다.</p>
+    <details class="calc" open>
+      <summary>엔진별 상수</summary>
+      <div>
+        <ul>
+          <li><b>PostgreSQL 16</b> — 페이지 8KB, 튜플 헤더 23B + NULL 비트맵 + 아이템 포인터 4B, 페이지를 꽉 채우는 기준(갱신 블로트는 여유율로 흡수), B-Tree 엔트리 = 키 + 16B.</li>
+          <li><b>MySQL 8 InnoDB</b> — 페이지 16KB, 레코드 헤더 18B(5B 헤더 + 6B TRX_ID + 7B ROLL_PTR), 클러스터드 인덱스에 PK 8B, 리프 채움 15/16, 세컨더리 엔트리 = 키 + 13B(PK 포함).</li>
+          <li><b>Oracle 19c</b> — 블록 8KB, 로우 헤더 3B + 컬럼 수 바이트, PCTFREE 10%, 인덱스 엔트리 = 키 + 11B(rowid 6B 포함).</li>
+          <li><b>가변 길이</b> — 길이 헤더를 더하고, 2KB 를 넘으면 TOAST/오버플로 영역으로 따로 계산합니다.</li>
+          <li><b>권장 디스크</b> — (테이블 + 인덱스 + TOAST) × (1 + 여유율). 여유율은 백업·복제본·블로트·임시 정렬 공간을 함께 보는 값입니다.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>실제 크기와 비교하는 쿼리</summary>
+      <div>
+        <pre class="code">-- PostgreSQL
+SELECT pg_size_pretty(pg_total_relation_size('orders'))       AS total,
+       pg_size_pretty(pg_relation_size('orders'))             AS heap,
+       pg_size_pretty(pg_indexes_size('orders'))              AS indexes;
+
+-- MySQL
+SELECT table_name,
+       ROUND(data_length / 1024 / 1024, 1)  AS data_mb,
+       ROUND(index_length / 1024 / 1024, 1) AS index_mb
+FROM information_schema.tables
+WHERE table_schema = 'shop' AND table_name = 'orders';
+
+-- Oracle
+SELECT segment_name, segment_type,
+       ROUND(bytes / 1024 / 1024, 1) AS mb
+FROM   user_segments
+WHERE  segment_name IN ('ORDERS', 'IDX_ORDERS_CREATED');</pre>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>운영에서 자주 틀리는 지점</b> — 인덱스는 컬럼 순서와 중복도에 따라 실제 크기가 달라지고,
+      PostgreSQL 은 갱신이 많으면 테이블이 1.2~1.5배로 불어납니다. 계산값은 “처음 잡는 디스크 산정”에 쓰고,
+      운영 중에는 <a href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">블로트 측정</a>과
+      <a href="/posts/2026-12-11-innodb-buffer-pool-redo-sizing/">InnoDB 사이징</a> 글로 이어서 확인하세요.
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/sql-checker/"><span class="tc-no">01</span><h3>SQL 포맷터 &amp; 위험 패턴 진단기</h3><p>붙여넣으면 서식이 정리되고, SELECT *·좌변 가공·WHERE 누락 같은 위험 패턴을 바로 짚어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/pii-masker/"><span class="tc-no">03</span><h3>개인정보 마스킹(TDM)·정규식 테스트기</h3><p>로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 자료</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="price">무료</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    Ko-fi 상점 전체 보기 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "DB 테이블·인덱스 용량 계산기", "description": "컬럼 타입과 행 수로 PostgreSQL·MySQL InnoDB·Oracle 의 예상 테이블·인덱스 크기와 권장 디스크 용량을 계산합니다.", "url": "https://jjm14ggd-max.github.io/tools/db-size-calc/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/db-size-calc.js?v=6ecc3221" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 3종</a> — SQL 위험 패턴 진단기 · DB 용량 계산기 · 개인정보 마스킹</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

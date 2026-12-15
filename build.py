@@ -32,6 +32,7 @@ INBOX = ROOT.parent / "downloads" / "블로그-연구노트"
 sys.path.insert(0, str(ROOT))
 import roadmap_page  # noqa: E402  (/roadmap/ 노선도 페이지)
 import summary_page  # noqa: E402  (/portfolio/summary/ 1장 요약)
+import tools_page  # noqa: E402  (/tools/ 무료 미니툴 3종)
 
 SITE_TITLE = "미니데이터"
 SITE_TAGLINE = "DB & AI Engineering Notes"
@@ -555,6 +556,7 @@ def import_inbox(posts):
 # ---------------------------------------------------------------------------
 
 NAV = [
+    ("/tools/", "도구"),
     ("/portfolio/", "포트폴리오"),
     ("/roadmap/", "노선도"),
     ("/portfolio/summary/", "1장 요약"),
@@ -582,6 +584,7 @@ HEAD = """<!doctype html>
 <link rel="alternate" type="application/rss+xml" title="{site_title} RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v={css_hash}">
+{extra_head}
 <script>try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
 </head>
 <body>
@@ -608,6 +611,7 @@ FOOT = """</main>
 <footer class="site-foot">
   <div class="wrap foot-inner">
     <div class="foot-brand"><strong>{site_title}</strong><span>{tagline}</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 3종</a> — SQL 위험 패턴 진단기 · DB 용량 계산기 · 개인정보 마스킹</p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© {year} {site_title}. Built with a plain-Python static generator.</p>
   </div>
@@ -620,7 +624,7 @@ FOOT = """</main>
 MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg>'
 
 
-def page(title, desc, url, content, og_type="website", og_image=""):
+def page(title, desc, url, content, og_type="website", og_image="", extra_head=""):
     nav = "".join(
         '<a href="%s">%s</a>' % (url_path(href), esc(label)) for href, label in NAV
     )
@@ -636,6 +640,7 @@ def page(title, desc, url, content, og_type="website", og_image=""):
         mark=MARK,
         nav=nav,
         css_hash=CSS_HASH,
+        extra_head=extra_head,
     )
     foot = FOOT.format(
         site_title=esc(SITE_TITLE),
@@ -690,6 +695,7 @@ def render_index(posts):
     <p class="lede">Oracle·PostgreSQL·MySQL 튜닝과 장애 대응, 벡터 검색과 Text-to-SQL까지.
     직접 재현하고 숫자로 확인한 것만 적습니다.</p>
     <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 {len(PF_PROJECTS)}종</a>
+      <a class="btn btn-ghost" href="/tools/">무료 도구 3종</a>
       <a class="btn btn-ghost" href="/roadmap/">커리어 노선도</a>
       <a class="btn btn-ghost" href="/portfolio/summary/">1장 요약</a></p>
     <div class="hero-meta">
@@ -1416,6 +1422,10 @@ def render_sitemap(posts):
         (SITE_URL + "/portfolio/", dt.date.today()),
         (SITE_URL + "/portfolio/summary/", dt.date.today()),
         (SITE_URL + "/roadmap/", dt.date.today()),
+        (SITE_URL + "/tools/", dt.date.today()),
+        (SITE_URL + "/tools/sql-checker/", dt.date.today()),
+        (SITE_URL + "/tools/db-size-calc/", dt.date.today()),
+        (SITE_URL + "/tools/pii-masker/", dt.date.today()),
         (SITE_URL + "/study/", dt.date.today()),
         (SITE_URL + "/tags/", dt.date.today()),
     ]
@@ -1492,6 +1502,10 @@ def main():
     (ROOT / "roadmap" / "index.html").write_text(
         roadmap_page.render_roadmap(posts, page, url_path), encoding="utf-8"
     )
+    for rel, html_text in tools_page.render_all(page, url_path):
+        out = ROOT / rel
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(html_text, encoding="utf-8")
     (ROOT / "study").mkdir(exist_ok=True)
     (ROOT / "study" / "index.html").write_text(render_study(), encoding="utf-8")
     (ROOT / "tags").mkdir(exist_ok=True)

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보 마스킹 테스트기 — 주민번호·카드·전화 탐지와 가명처리 | 미니데이터</title>
+<meta name="description" content="로그에서 주민등록번호·카드번호·전화·이메일·계좌를 찾아 부분 마스킹, 전체 마스킹, SHA-256 가명 토큰으로 바꿉니다. 체크섬·Luhn 검증 포함, 브라우저에서만 처리.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="개인정보 마스킹 테스트기 — 주민번호·카드·전화 탐지와 가명처리 | 미니데이터">
+<meta property="og:description" content="로그에서 주민등록번호·카드번호·전화·이메일·계좌를 찾아 부분 마스킹, 전체 마스킹, SHA-256 가명 토큰으로 바꿉니다. 체크섬·Luhn 검증 포함, 브라우저에서만 처리.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/pii-masker/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=e06eb33e">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>03</span></p>
+    <h1><span class="tp-no">03</span>개인정보 마스킹(TDM)·정규식 테스트기</h1>
+    <p class="tp-lede">로그·샘플 데이터에서 주민번호·카드·전화·이메일·계좌·IP·여권을 찾아 부분 마스킹, 전체 마스킹, 가명 토큰(SHA-256)으로 바꿉니다. 체크섬·Luhn 검증으로 오탐을 걸러 냅니다.</p>
+    <ul class="tp-badges"><li>10개 유형</li><li>체크섬·Luhn 검증</li><li>가명 토큰</li><li>브라우저에서만 처리</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid">
+    <section class="panel">
+      <div class="panel-head"><h2>샘플 텍스트 / 로그</h2><span class="hint">입력 즉시 마스킹</span></div>
+      <div class="panel-body">
+        <label class="fld" for="pii-in">
+          <span class="fld-label">검사할 텍스트 <span class="sub">— 로그·샘플 데이터·CSV 한 줄</span></span>
+          <textarea id="pii-in" spellcheck="false" aria-label="검사할 텍스트" style="min-height:220px"></textarea>
+        </label>
+        <div class="fld">
+          <span class="fld-label">탐지할 유형</span>
+          <div class="pii-opts"><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="rrn" checked> 주민등록번호</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="card" checked> 카드번호</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="passport" checked> 여권번호</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="bizno" checked> 사업자등록번호</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="mobile" checked> 휴대전화</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="tel" checked> 일반전화</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="account" checked> 계좌번호</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="email" checked> 이메일</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="ip"> IP 주소</label><label class="pii-opt"><input type="checkbox" class="pii-pat" data-key="name"> 이름(문맥 기반)</label></div>
+        </div>
+        <div class="row2">
+          <label class="fld"><span class="fld-label">마스킹 방식</span>
+            <select id="pii-mode" aria-label="마스킹 방식">
+              <option value="partial">부분 마스킹 (형태 유지)</option>
+              <option value="full">전체 마스킹 (****)</option>
+              <option value="token">가명 토큰 (SHA-256)</option>
+            </select>
+          </label>
+          <label class="fld" id="pii-salt-wrap" hidden><span class="fld-label">가명키(salt) <span class="sub">운영에서는 별도 보관</span></span>
+            <input type="text" id="pii-salt" value="minidata-tdm" aria-label="가명키">
+          </label>
+        </div>
+        <div class="tp-bar">
+          <button class="btn btn-ghost" id="pii-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="pii-clear" type="button">지우기</button>
+        </div>
+      </div>
+      <div class="panel-foot">입력은 브라우저 메모리에서만 처리 · 전송·저장 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>마스킹 결과</h2><span class="hint">원문은 다시 표시하지 않습니다</span></div>
+      <div class="panel-body">
+        <div id="pii-stats"></div>
+        <div id="pii-table" style="margin-top:12px"></div>
+        <div class="out-head" style="margin-top:16px">
+          <strong>마스킹된 텍스트</strong>
+          <span class="tp-bar">
+            <button class="btn btn-ghost btn-sm" id="pii-copy" type="button">복사</button>
+            <button class="btn btn-ghost btn-sm" id="pii-download" type="button">.txt 저장</button>
+          </span>
+        </div>
+        <pre class="code" id="pii-masked" style="max-height:420px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+      </div>
+      <div class="panel-foot">검출 목록·건수·검증 결과는 위 표에 요약됩니다</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>TDM(테스트 데이터 관리)에서 이 도구가 하는 일</h2>
+    <p>개발·검증 환경으로 데이터를 내릴 때의 순서는 늘 같습니다. 이 도구는 그중 <b>탐지와 마스킹 규칙 검증</b>을 담당합니다.</p>
+    <div class="cards2">
+      <div class="mini"><h3>1. 탐지</h3><p>주민번호·카드·계좌·전화·이메일·여권·IP·이름을 정규식으로 찾고, 주민번호 체크섬·카드 Luhn·사업자번호 체크섬으로 형식을 검증합니다. 형식이 틀린 값은 “오탐 가능”으로 표시해 규칙을 다듬을 수 있게 했습니다.</p></div>
+      <div class="mini"><h3>2. 마스킹 / 가명처리</h3><p>부분 마스킹은 형태를 남겨 화면·디버깅에 쓰고, 가명 토큰은 같은 값이 같은 토큰이 되도록 SHA-256(salt + 값)으로 만들어 조인·집계가 유지됩니다.</p></div>
+      <div class="mini"><h3>3. 반출 전 확인</h3><p>마스킹 후 텍스트를 복사해 다시 검사해 보세요. 남은 건수가 0이 될 때까지 규칙을 조정하는 것이 실무의 마지막 단계입니다.</p></div>
+      <div class="mini"><h3>4. 운영에서는 컬럼 암호화까지</h3><p>화면·로그 마스킹은 1차 방어입니다. DB 안의 값 자체는 컬럼 암호화·접근 통제가 필요합니다 — <a href="/posts/2026-12-11-safedb-tdm-informatica-governance/">3계층 거버넌스 글</a>.</p></div>
+    </div>
+    <div class="note privacy" style="margin-top:14px">
+      <b>한계</b> — 정규식은 주소·차량번호·희망근무지 같은 자유 서술형 개인정보를 잡지 못합니다.
+      이 도구의 통과는 “개인정보가 없다”는 보증이 아니라 “알려진 형식은 지웠다”는 뜻입니다. 반출 승인 전에는 사람이 한 번 더 보세요.
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/sql-checker/"><span class="tc-no">01</span><h3>SQL 포맷터 &amp; 위험 패턴 진단기</h3><p>붙여넣으면 서식이 정리되고, SELECT *·좌변 가공·WHERE 누락 같은 위험 패턴을 바로 짚어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/db-size-calc/"><span class="tc-no">02</span><h3>DB 테이블·인덱스 용량 계산기</h3><p>컬럼 타입과 행 수로 테이블·인덱스 크기와 권장 디스크를 계산합니다. 엔진 3종 지원.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 자료</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="price">무료</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    Ko-fi 상점 전체 보기 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "개인정보 마스킹(TDM)·정규식 테스트기", "description": "로그·샘플 텍스트에서 주민등록번호, 카드번호, 전화, 이메일, 계좌, IP, 여권번호를 탐지해 부분 마스킹·전체 마스킹·가명 토큰으로 변환합니다.", "url": "https://jjm14ggd-max.github.io/tools/pii-masker/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/pii-masker.js?v=12cd21fd" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 3종</a> — SQL 위험 패턴 진단기 · DB 용량 계산기 · 개인정보 마스킹</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
