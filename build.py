@@ -696,6 +696,8 @@ def render_index(posts):
       <span>{len(posts)}편</span>
       <span class="dot"></span>
       <a href="/feed.xml">RSS 구독</a>
+      <span class="dot"></span>
+      <a href="{PICKLE_INVITE}" target="_blank" rel="noopener">지금 쓰는 AI 비서 · 피클 초대장</a>
     </div>
   </div>
 </section>
