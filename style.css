@@ -2262,3 +2262,28 @@ html[data-theme="dark"] {
 .pk-cta:hover .pk-btn {
   background: var(--accent-2);
 }
+
+/* ── 메타 Muse 초대 코드 카드 ─────────────────────────────── */
+.ms-cta {
+  border-color: rgba(124, 140, 255, 0.34);
+  background:
+    radial-gradient(520px 200px at 100% 0%, rgba(124, 140, 255, 0.16), transparent 70%),
+    linear-gradient(180deg, var(--accent-soft), transparent 78%), var(--surface);
+}
+.ms-cta .pk-kicker { color: #8e9bff; }
+.ms-cta .pk-kicker::before { background: #8e9bff; }
+.ms-cta .pk-btn { background: #5566e0; }
+.ms-cta:hover .pk-btn { background: #7c8cff; }
+.ms-cta .pk-code {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 0 4px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px dashed rgba(124, 140, 255, 0.55);
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #c6cdff;
+}

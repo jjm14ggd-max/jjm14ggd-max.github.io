@@ -38,6 +38,8 @@ SITE_TAGLINE = "DB & AI Engineering Notes"
 SITE_DESC = "데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL."
 SITE_URL = "https://jjm14ggd-max.github.io"
 PICKLE_INVITE = "https://pickle.com/i/8558R5LFKW5W"
+MUSE_INVITE = "https://muse.ai/join"
+MUSE_CODE = "GFS97W"
 AUTHOR = "미니데이터"
 LANG = "ko"
 
@@ -698,6 +700,8 @@ def render_index(posts):
       <a href="/feed.xml">RSS 구독</a>
       <span class="dot"></span>
       <a href="{PICKLE_INVITE}" target="_blank" rel="noopener">지금 쓰는 AI 비서 · 피클 초대장</a>
+      <span class="dot"></span>
+      <a href="{MUSE_INVITE}" target="_blank" rel="noopener" title="가입 48시간 이내 설정에서 코드 {MUSE_CODE} 입력">메타 Muse 초대 코드 {MUSE_CODE}</a>
     </div>
   </div>
 </section>
@@ -760,13 +764,42 @@ def pickle_cta(variant="top"):
 </a>'''
 
 
+def muse_cta(variant="top"):
+    """메타 Muse 초대 코드 CTA 카드. Muse 글에 붙인다."""
+    url = MUSE_INVITE
+    if variant == "top":
+        kicker = "MUSE 초대 코드"
+        head = "가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개"
+        body = "메타의 개인 AI 에이전트 Muse. 가입 후 48시간 이내 설정에서 아래 코드를 입력하면 내 계정과 초대한 사람 모두에게 토큰이 들어옵니다."
+        label = "Muse 시작하기"
+    else:
+        kicker = "써 보겠다면"
+        head = "48시간이 지나면 코드 입력 창이 닫힙니다"
+        body = "가입만 하고 코드를 넣지 않으면 아무 일도 일어나지 않습니다. 가입 직후 설정에서 코드를 넣어 두세요."
+        label = "초대 링크로 시작하기"
+    return f'''<a class="pk-cta ms-cta" href="{url}" target="_blank" rel="noopener">
+  <p class="pk-kicker">{kicker}</p>
+  <strong>{head}</strong>
+  <p>{body}</p>
+  <span class="pk-btn">{label} →</span>
+  <span class="pk-code">코드 {MUSE_CODE}</span>
+  <span class="pk-url">{url}</span>
+</a>'''
+
+
 def render_post(p, prev_p, next_p):
     body, toc = markdown_to_html(p["body_md"])
     tags = "".join(tag_chip(t) for t in p["tags"])
     series = f'<p class="post-series">{esc(p["series"])}</p>' if p["series"] else ""
     is_ai_post = any(t in ("피클", "AI 에이전트") for t in p["tags"])
-    cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
-    cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
+    is_muse_post = any(t.lower() == "muse" for t in p["tags"])
+    if is_muse_post:
+        # Muse 글은 위에 Muse 초대 카드, 아래에 피클 초대 카드를 함께 둔다
+        cta_top = f'<div class="wrap-narrow">{muse_cta("top")}</div>'
+        cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>'
+    else:
+        cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
+        cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []

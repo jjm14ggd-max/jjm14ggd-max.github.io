@@ -155,6 +155,30 @@
   }
   .top-pill.green i{background:var(--green); box-shadow:0 0 0 3px rgba(61,220,151,.18)}
 
+  /* ── 메타 Muse 초대 코드 카드 ────────────────────────── */
+  .ms-card{
+    border-color:rgba(124,140,255,.34);
+    background:
+      radial-gradient(520px 200px at 100% 0%, rgba(124,140,255,.16), transparent 70%),
+      linear-gradient(180deg,#161a2a,#101218);
+  }
+  .ms-card .pk-kicker{color:#8e9bff}
+  .ms-card .pk-kicker::before{background:#8e9bff}
+  .ms-card .pk-facts li{
+    color:#dfe3ff; border-color:rgba(124,140,255,.3); background:rgba(124,140,255,.09);
+  }
+  .ms-card .pk-btn{
+    background:linear-gradient(180deg,#8f9dff,#6675ea 60%,#4c59c9);
+    color:#f4f6ff; box-shadow:0 10px 24px rgba(124,140,255,.2), inset 0 -2px 0 rgba(0,0,0,.18);
+  }
+  .ms-code{
+    display:block; margin:12px 0 0; padding:11px 10px; text-align:center;
+    border:1px dashed rgba(124,140,255,.55); border-radius:10px;
+    font-family:ui-monospace,SFMono-Regular,Menu,Consolas,monospace;
+    font-size:16px; font-weight:900; letter-spacing:.16em; color:#c6cdff;
+    background:rgba(124,140,255,.06);
+  }
+
   /* ── section basics ───────────────────────────────────── */
   section{padding:46px 0}
   .kicker{
@@ -480,6 +504,35 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:17px;height:17px"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
           </a>
           <p class="pk-url">pickle.com/i/8558R5LFKW5W</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 메타 Muse 초대 코드 ─────────────────────────────── -->
+  <section id="muse" style="padding-top:0">
+    <div class="wrap">
+      <div class="narrow">
+        <div class="pk-card ms-card">
+          <p class="pk-kicker">메타 Muse 초대 코드</p>
+          <h2>가입 48시간 안에 코드를 넣으면 토큰 10억</h2>
+          <p>
+            메타의 개인 AI 에이전트 <b>Muse</b>가 12월 10일 한국에 들어왔습니다.
+            쇼핑·예약·메일 정리처럼 창 여러 개 열어놓고 하던 일을 맡기는 쪽이고,
+            나와 에이전트가 같이 쓰는 브라우저가 한 대 붙습니다.
+            <b>가입 후 48시간 이내 설정</b>에서 코드를 넣으면 내 계정과 초대한 사람 모두에게 토큰 10억 개가 들어옵니다.
+          </p>
+          <ul class="pk-facts">
+            <li>가입 48시간 이내 입력</li>
+            <li>양쪽 토큰 10억</li>
+            <li>Power 월 2만 9천 원 기준 2주치</li>
+          </ul>
+          <a class="pk-btn" href="https://muse.ai/join" target="_blank" rel="noopener">
+            Muse 초대 링크로 시작
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:17px;height:17px"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
+          </a>
+          <span class="ms-code">초대 코드 GFS97W</span>
+          <p class="pk-url">muse.ai/join</p>
         </div>
       </div>
     </div>
