@@ -32,6 +32,9 @@
 <div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">{ "access_type": "ALL", "key": null, "possible_keys": null,
   "rows_examined_per_scan": 199304, "attached_condition": "(`lab`.`orders`.`status` = 'PAID')" }</code></pre></div>
 <p><code>key</code>가 <code>null</code>이고 <code>possible_keys</code>까지 비어 있다. <strong>인덱스가 있는데 후보에도 안 올랐다는 뜻</strong>이다. 이 글은 그 상태가 만들어지는 조건 다섯 개를 하나씩 재현한 기록이다.</p>
+<blockquote>
+<p>같은 테이블이라도 통계 상태에 따라 옵티마이저가 <code>index</code>(인덱스 풀스캔)를 고르기도 한다. 실제로 인덱스를 잠시 지우고 같은 쿼리를 돌린 측정에서는 <code>idx_customer_status</code> 를 처음부터 끝까지 읽는 <code>index</code> 계획이 잡혔다(첫 실행 138.59ms · 반복 27.2ms). <strong>어느 쪽이든 199,304행을 읽는다는 점은 같다.</strong></p>
+</blockquote>
 <h2 id="2-실측-환경과-테이블">2. 실측 환경과 테이블</h2>
 <div class="table-wrap"><table>
 <thead>
@@ -162,10 +165,10 @@
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WHERE</span> status = <span class="t-st">'REFUND'</span> <span class="t-kw">AND</span> memo = <span class="t-st">'order-1234'</span>   <span class="t-cm">-- 199,304행, 50.93ms</span></code></pre></div>
 <p>이런 조회가 실제로 잦다면 답은 "인덱스를 더 만든다"가 아니라 <strong>그 쿼리 목록을 먼저 모으는 것</strong>이다. 어떤 조건 조합이 반복되는지 세고 나서야 <code>(status, memo)</code> 를 만들지, <code>(memo)</code> 를 만들지 정할 수 있다. 컬럼 순서를 정하는 규칙은 <a href="/posts/2026-12-15-composite-index-column-order/">이전 글</a>에 정리해 두었다.</p>
 <h3 id="4-4-선택도가-낮은-값--20가-걸리는-조건">4-4. 선택도가 낮은 값 — 20%가 걸리는 조건</h3>
-<p><code>status = 'PAID'</code> 는 40,000행, <strong>전체의 20%</strong>다. 인덱스로 40,000번 랜덤 액세스를 하는 것보다, 199,304행을 순차로 읽으며 거르는 편이 싸다고 옵티마이저가 판단한다. 이 판단은 틀리지 않았다 — 실제로 131.57ms가 나왔다.</p>
+<p><code>status = 'PAID'</code> 는 40,000행, <strong>전체의 20%</strong>다. 인덱스로 40,000번 랜덤 액세스를 하는 것보다, 199,304행을 순차로 읽으며 거르는 편이 싸다고 옵티마이저가 판단한다. 이 판단은 틀리지 않았다 — 실제로 131.57ms(인덱스 풀스캔을 고른 실행에서는 첫 138.59ms·반복 27.2ms)가 나왔다.</p>
 <p>이때의 정답은 "무조건 인덱스"가 아니라 <strong>읽는 양을 줄이는 것</strong>이다.</p>
 <ul>
-<li>세는 게 목적이면 커버링 인덱스로 힙 접근을 없앤다 → <code>(status, created_at)</code> 추가 후 131.57ms → <strong>6.77ms</strong> (<a href="/posts/2026-12-16-covering-index-count/">따로 정리한 글</a>)</li>
+<li>세는 게 목적이면 커버링 인덱스로 힙 접근을 없앤다 → <code>(status, created_at)</code> 추가 후 131.57ms → <strong>6.77ms</strong>(반복 실행 6.2ms) (<a href="/posts/2026-12-16-covering-index-count/">따로 정리한 글</a>)</li>
 <li>범위를 좁힐 컬럼을 함께 준다 → <code>status = 'PAID' AND created_at &gt;= ...</code></li>
 <li>20%를 세는 화면이라면, 그 화면이 정말 매번 전체를 세야 하는지 먼저 의심한다(집계 테이블·캐시)</li>
 </ul>
