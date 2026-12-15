@@ -177,6 +177,7 @@ def cta_block():
   <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
   <div class="cta-grid">{cards_html}</div>
   <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a><br>
     Ko-fi 상점 전체 보기 — <a href="{attr(shop_url)}" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a>
   </p>
 </section>"""

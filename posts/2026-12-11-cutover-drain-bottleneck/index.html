@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -227,6 +227,13 @@
 <p>"무중단"은 0초가 아니다. <strong>"재시도로 흡수되는 짧은 창"</strong> 이다. 그 창을 정확히 아는 것이 계획의 전부다.</p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-throughput-lag-curve/"><span>이전 글</span><strong>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-cli/"><span>다음 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/", "keywords": "PostgreSQL, CDC, 무중단 전환, 성능"}</script>
 </article></main>

@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -221,6 +221,13 @@ Hash 비용 ≈ orders 스캔 16,212 + items 스캔 36,000 + 해시 1회 ≈ 52,
 <p>다음 글에서는 이 함정의 반대편을 본다. <code>dependencies</code> 는 <strong>일어날 수 없는 조합</strong>은 오히려 부풀린다. 정답이 0행인 쿼리에 8,032행이라는 추정이 붙는 것을 확인하고, 다변량 MCV가 왜 필요한지 본다.</p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-data-generator/"><span>이전 글</span><strong>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</strong></a><a class="pn next" href="/posts/2026-12-11-stats-explain-buffers/"><span>다음 글</span><strong>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-dependencies/", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA"}</script>
 </article></main>

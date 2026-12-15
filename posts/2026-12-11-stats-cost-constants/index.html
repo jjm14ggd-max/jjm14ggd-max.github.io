@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -213,6 +213,13 @@ RESET random_page_cost;
 <p>이 랩의 가장 중요한 교훈은 4번이다. <strong>추정을 고치는 것(S2)과 플랜을 좋게 만드는 것(S4)은 다른 일이고, 후자는 비용 모델을 현실에 맞출 때 일어난다.</strong></p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-cardinality-gap/"><span>이전 글</span><strong>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error</strong></a><a class="pn next" href="/posts/2026-12-11-stats-data-generator/"><span>다음 글</span><strong>실험대를 만드는 24초 — Zipf 편향과 계층 종속을 가진 60만 행을 설계하기</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cost-constants/", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, DBA, 모니터링"}</script>
 </article></main>

@@ -32,6 +32,7 @@ INBOX = ROOT.parent / "downloads" / "블로그-연구노트"
 sys.path.insert(0, str(ROOT))
 import roadmap_page  # noqa: E402  (/roadmap/ 노선도 페이지)
 import summary_page  # noqa: E402  (/portfolio/summary/ 1장 요약)
+import shop_page  # noqa: E402  (/shop/ 통합 샵 허브)
 import tools_page  # noqa: E402  (/tools/ 무료 미니툴 3종)
 
 SITE_TITLE = "미니데이터"
@@ -556,6 +557,7 @@ def import_inbox(posts):
 # ---------------------------------------------------------------------------
 
 NAV = [
+    ("/shop/", "샵"),
     ("/tools/", "도구"),
     ("/portfolio/", "포트폴리오"),
     ("/roadmap/", "노선도"),
@@ -770,6 +772,17 @@ def pickle_cta(variant="top"):
 </a>'''
 
 
+def shop_cta():
+    """모든 글 하단에 붙는 통합 샵 CTA 밴드. 글을 다 읽은 사람을 상품으로 넘긴다."""
+    return '''<div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>'''
+
+
 def muse_cta(variant="top"):
     """메타 Muse 초대 코드 CTA 카드. Muse 글에 붙인다."""
     url = MUSE_INVITE
@@ -806,6 +819,8 @@ def render_post(p, prev_p, next_p):
     else:
         cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
         cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
+    # 모든 글 하단에 통합 샵 CTA (피클 카드가 있으면 그 아래)
+    cta_bottom = shop_cta() + cta_bottom
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []
@@ -1419,6 +1434,7 @@ def render_feed(posts):
 def render_sitemap(posts):
     urls = [
         (SITE_URL + "/", dt.date.today()),
+        (SITE_URL + "/shop/", dt.date.today()),
         (SITE_URL + "/portfolio/", dt.date.today()),
         (SITE_URL + "/portfolio/summary/", dt.date.today()),
         (SITE_URL + "/roadmap/", dt.date.today()),
@@ -1506,6 +1522,10 @@ def main():
         out = ROOT / rel
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(html_text, encoding="utf-8")
+    (ROOT / "shop").mkdir(exist_ok=True)
+    (ROOT / "shop" / "index.html").write_text(
+        shop_page.render_shop(page, url_path), encoding="utf-8"
+    )
     (ROOT / "study").mkdir(exist_ok=True)
     (ROOT / "study" / "index.html").write_text(render_study(), encoding="utf-8")
     (ROOT / "tags").mkdir(exist_ok=True)

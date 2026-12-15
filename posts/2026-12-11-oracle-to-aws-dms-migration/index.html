@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -924,6 +924,13 @@ MERGE <span class="t-kw">INTO</span> app.orders t
 <p><em>이 글의 점검 쿼리와 런북은 실무 치트시트 시리즈(Vol.2 Oracle 심화, Vol.3 MySQL·PostgreSQL 심화)에 케이스로 묶어 두었습니다.</em></p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-bind-peeking/"><span>이전 글</span><strong>새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다</strong></a><a class="pn next" href="/posts/2026-12-11-outbox-exactly-once-cutover/"><span>다음 글</span><strong>아웃박스로 exactly-once를 지키며 컷오버하기 — 중복 2건이 알려준 것</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·'' vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/", "keywords": "Oracle, AWS, DMS, Aurora, PostgreSQL, 무중단 배포"}</script>
 </article></main>

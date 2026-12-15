@@ -2263,6 +2263,73 @@ html[data-theme="dark"] {
   background: var(--accent-2);
 }
 
+/* ── 통합 샵 CTA 밴드 (모든 글 하단) ──────────────────────── */
+.shop-band {
+  display: block;
+  margin: 26px 0;
+  padding: 18px 18px 16px;
+  border: 1px solid rgba(255, 210, 30, 0.34);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(520px 200px at 0% 0%, rgba(255, 210, 30, 0.14), transparent 70%),
+    linear-gradient(180deg, var(--accent-soft), transparent 78%), var(--surface);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: inherit;
+}
+.shop-band .shop-kicker {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.shop-band .shop-kicker::before {
+  content: "";
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.shop-band strong {
+  display: block;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+.shop-band p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.66;
+  color: var(--text-soft);
+}
+.shop-band .shop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.shop-band .shop-url {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-all;
+}
+.shop-band:hover .shop-btn { background: var(--accent-2); }
+
 /* ── 메타 Muse 초대 코드 카드 ─────────────────────────────── */
 .ms-cta {
   border-color: rgba(124, 140, 255, 0.34);

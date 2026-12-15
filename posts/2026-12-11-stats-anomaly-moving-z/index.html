@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -302,6 +302,13 @@ out &amp;= valid &gt;= win // <span class="t-num">2</span>     <span class="t-cm
 <p>다음 글은 이 계열의 강건 버전이다. 평균과 표준편차 대신 <strong>중앙값과 MAD</strong>를 쓰면 스파이크 하나가 통계를 망치는 일이 줄어든다. 실측에서 점 F1은 2배가 됐고, 하강 이상은 100% 잡았다.</p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-mad/"><span>이전 글</span><strong>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-threshold/"><span>다음 글</span><strong>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "최근 60분 평균·표준편차로 z-score를 계산해 |z|>3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
 </article></main>

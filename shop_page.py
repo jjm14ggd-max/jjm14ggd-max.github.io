@@ -1,0 +1,329 @@
+# -*- coding: utf-8 -*-
+"""/shop/ — 미니데이터 통합 샵·유입 허브.
+
+build.py 가 page()/url_path() 를 넘겨 준다(순환 import 회피).
+상품 링크는 2026-12-15 실등록·검증분만 넣는다. 새 상품이 공개되면 여기 한 곳만 고친다.
+"""
+from __future__ import annotations
+
+import html
+
+# ---------------------------------------------------------------- 판매처
+LINE_AUTHOR = "https://store.line.me/stickershop/author/6897645"
+KO_FI = "https://ko-fi.com/minidata/shop"
+PAYHIP = "https://payhip.com/minidata"
+GUMROAD = "https://minidata.gumroad.com"
+MARPPLE = "https://marpple.shop/kr/minidata"
+REDBUBBLE = "https://www.redbubble.com/people/minidata/shop"
+
+INSTA = "https://www.instagram.com/minidata_life/"
+YOUTUBE = "https://www.youtube.com/@eirynic"
+GITHUB = "https://github.com/jjm14ggd-max"
+PICKLE = "https://pickle.com/i/8558R5LFKW5W"
+MUSE = "https://muse.ai/join"
+MUSE_CODE = "GFS97W"
+
+# ---------------------------------------------------------------- 상품 카드
+# buy: (판매처 라벨, URL)
+STICKER_PACKS = [
+    {
+        "tag": "LINE 스토어",
+        "title": "캐릭터 이모티콘 21세트",
+        "desc": "복돌이·말랑판다 포포·치즈냥·물렁이·찹쌀떡 몽실이까지 24컷 세트 21종. 2,500원부터, 전 지역 판매.",
+        "price": "2,500원~",
+        "buy": [("LINE에서 보기", LINE_AUTHOR)],
+        "note": "카톡·라인 대화에 바로 쓰는 스티커. 신작 7세트는 심사 중이며 승인되면 같은 작가 페이지에 올라갑니다.",
+    },
+    {
+        "tag": "마플샵",
+        "title": "캐릭터 실물 굿즈 3종",
+        "desc": "복돌이 하트 리무버블 스티커 3,950원 · 찹쌀이 하트 씰 스티커 5매 3,900원 · 도트냥 하트 스마트톡 12,000원.",
+        "price": "3,900원~",
+        "buy": [("마플샵에서 보기", MARPPLE)],
+        "note": "실물 배송 상품이라 판매 심사(2~5영업일) 뒤 주문이 열립니다.",
+    },
+    {
+        "tag": "Ko-fi · Payhip",
+        "title": "굿노트 다꾸 스티커 21종 ($3.99)",
+        "desc": "손그림 캐릭터 24컷 + A4 시트를 ZIP으로. 굿노트·노션·다꾸에 바로 붙이는 디지털 스티커.",
+        "price": "$3.99",
+        "buy": [("Ko-fi 샵", KO_FI), ("Payhip", PAYHIP)],
+        "note": "원하는 만큼 더 내기(페이 왓 유 원트)가 켜져 있고, 결제 즉시 다운로드됩니다.",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "파스텔 동물·데코 PNG 20종 ($3.99)",
+        "desc": "1500px 투명 PNG 20장. 다꾸·썸네일·굿즈 시안에 그대로 쓰는 파스텔 클립아트.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/46b22abb62"),
+            ("Payhip", "https://payhip.com/b/HFusT"),
+            ("Gumroad", "https://minidata.gumroad.com/l/cute-pastel-animal-deco-sticker-pack"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "움직이는 GIF 스티커 10종 ($4.99)",
+        "desc": "카톡·디스코드·슬랙에 올리는 움직이는 캐릭터 GIF 10종. 배경 투명.",
+        "price": "$4.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/29ab48f350"),
+            ("Payhip", "https://payhip.com/b/IkwZ4"),
+            ("Gumroad", "https://minidata.gumroad.com/l/animated-cute-gif-sticker-pack"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "파스텔 배경 20종 ($3.99)",
+        "desc": "블로그·인스타 카드뉴스·발표자료 배경으로 쓰는 파스텔 JPG 20장.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/a144003916"),
+            ("Payhip", "https://payhip.com/b/V0ivY"),
+            ("Gumroad", "https://minidata.gumroad.com/l/pastel-aesthetic-backgrounds"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "Gumroad",
+        "title": "빈티지 오일파스텔 PNG 팩 ($4.99)",
+        "desc": "오일파스텔 질감의 요소 PNG. 해외 구매자를 위한 영문 상세.",
+        "price": "$4.99",
+        "buy": [("Gumroad", "https://minidata.gumroad.com/l/vintage-oil-pastel-png-pack")],
+        "note": "",
+    },
+]
+
+DBA_KITS = [
+    {
+        "tag": "B안 · DBA 실무",
+        "title": "AI SQL 가드레일·평가 키트 ($9.99)",
+        "desc": "LLM이 만든 SQL을 운영에 들이기 전에 거르는 규칙 17종, 라벨 54건, 실패사례 12건과 평가 하네스. 테스트 91개.",
+        "price": "$9.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/7995483375"),
+            ("Payhip", "https://payhip.com/b/K2oik"),
+            ("Gumroad", "https://minidata.gumroad.com/l/ai-sql-guardrail-eval-kit"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "C안 · DBA 실무",
+        "title": "DBA 첫 90일 SOP·인수인계 키트 ($7.99)",
+        "desc": "SOP 20종, 야간 런북 12종, 진단 SQL 60개. 새 DB를 넘겨받는 첫 90일을 체크리스트로.",
+        "price": "$7.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/54f4ee7d41"),
+            ("Payhip", "https://payhip.com/b/Cx9Vj"),
+            ("Gumroad", "https://minidata.gumroad.com/l/dba-first-90-days-sop-handover-kit"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "Ko-fi · 실습팩",
+        "title": "DBA 실습팩 + Oracle 진단 SQL 20선",
+        "desc": "실무에서 실제로 돌리는 진단 쿼리 20개와 기대 결과, 실습용 팩. 무료 웹 도구와 같은 기준으로 정리했습니다.",
+        "price": "Ko-fi",
+        "buy": [
+            ("실습팩", "https://ko-fi.com/s/49cace8326"),
+            ("진단 SQL 20선", "https://ko-fi.com/s/8dc31f8af8"),
+        ],
+        "note": "",
+    },
+    {
+        "tag": "Payhip · 노션",
+        "title": "DBA 이직·면접 노션 템플릿 ($19.99)",
+        "desc": "이직 준비·면접·연봉 협상 트래커를 노션에 그대로 복제하는 템플릿. Payhip 스토어에서 판매 중.",
+        "price": "$19.99",
+        "buy": [("Payhip 스토어", PAYHIP)],
+        "note": "",
+    },
+]
+
+AUDIO = [
+    {
+        "tag": "Ko-fi · Payhip",
+        "title": "로파이 코딩 BGM 팩 ($4.99)",
+        "desc": "보컬 없는 인스트루멘탈 6곡 + 밤 코딩 커버. 작업용 배경음으로 바로 쓰는 WAV/MP3 팩.",
+        "price": "$4.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/0e07501ef7"),
+            ("Payhip", "https://payhip.com/b/lgnev"),
+        ],
+        "note": "유튜브에 1시간 루프 영상도 올려 두었습니다 → https://youtu.be/mCdLJpcQ8Bo",
+    },
+]
+
+FREE = [
+    {
+        "tag": "무료",
+        "title": "DBA 웹 미니툴 3종",
+        "desc": "SQL 위험 패턴 진단기 · 테이블·인덱스 용량 계산기 · 개인정보 마스킹 테스트기. 설치 없이 브라우저에서만 돌아갑니다.",
+        "price": "무료",
+        "buy": [("/tools/ 열기", "/tools/")],
+        "note": "서버로 아무것도 보내지 않습니다.",
+    },
+    {
+        "tag": "무료",
+        "title": "부업 PDF 2종 (22쪽)",
+        "desc": "직장인 AI 부업 프롬프트 10선(14쪽) + 무자본 부수입 실행 체크리스트(8쪽). 가입 없이 바로 다운로드.",
+        "price": "무료",
+        "buy": [("/lead/ 열기", "/lead/")],
+        "note": "",
+    },
+]
+
+CHANNELS = [
+    ("인스타그램", "@minidata_life", "카드뉴스·릴스로 부업 기록", INSTA),
+    ("유튜브", "@eirynic", "로파이·믹스 음악 채널", YOUTUBE),
+    ("GitHub", "@jjm14ggd-max", "db-doctor 등 공개 랩 3종", GITHUB),
+    ("피클", "초대 링크", "이 채널을 굴리는 AI 비서", PICKLE),
+]
+
+CSS = """
+<style>
+  .shop-hero{padding:34px 0 8px}
+  .shop-hero h1{margin:0 0 12px; font-size:clamp(30px,7.2vw,46px); line-height:1.16; letter-spacing:-.03em; font-weight:900}
+  .shop-hero h1 em{font-style:normal; color:var(--accent, #ffd21e)}
+  .shop-hero p{margin:0 0 18px; color:var(--muted); font-size:15.5px; line-height:1.75; max-width:44em}
+  .quick{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; padding:0; list-style:none}
+  .quick a{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:800; text-decoration:none;
+    padding:8px 12px; border-radius:99px; border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b); color:var(--fg)}
+  .quick a b{color:var(--accent, #ffd21e); font-weight:900}
+  .shop-sec{padding:26px 0 4px}
+  .shop-sec > h2{font-size:19px; letter-spacing:-.02em; margin:0 0 4px; font-weight:900}
+  .shop-sec > p.sec-sub{margin:0 0 14px; color:var(--muted); font-size:13.5px}
+  .pgrid{display:grid; grid-template-columns:1fr; gap:12px}
+  @media(min-width:720px){.pgrid{grid-template-columns:1fr 1fr}}
+  .pcard{display:flex; flex-direction:column; gap:9px; padding:16px 16px 14px; border-radius:16px;
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b)}
+  .pcard .ptag{font-size:11px; font-weight:900; letter-spacing:.06em; color:var(--accent, #ffd21e); text-transform:uppercase}
+  .pcard h3{margin:0; font-size:16.5px; line-height:1.35; letter-spacing:-.02em; font-weight:800}
+  .pcard p.d{margin:0; font-size:13.5px; line-height:1.65; color:var(--muted)}
+  .pcard .price{font-size:13px; font-weight:900; color:var(--fg)}
+  .pcard .buys{display:flex; flex-wrap:wrap; gap:7px; margin-top:2px}
+  .pcard .buys a{display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:800; text-decoration:none;
+    padding:8px 12px; border-radius:10px; background:var(--accent, #ffd21e); color:#14140f}
+  .pcard .buys a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
+  .pcard .note{margin:0; font-size:12px; line-height:1.6; color:var(--muted); opacity:.9}
+  .chans{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0; margin:0; list-style:none}
+  @media(min-width:720px){.chans{grid-template-columns:repeat(4,1fr)}}
+  .chans a{display:block; padding:13px 14px; border-radius:14px; border:1px solid var(--line, #2a2d34);
+    background:var(--surface, #15171b); text-decoration:none}
+  .chans a strong{display:block; font-size:13.5px; font-weight:900}
+  .chans a span{display:block; font-size:12px; color:var(--muted); margin-top:2px; line-height:1.5}
+  .invite{display:grid; gap:10px; grid-template-columns:1fr; margin-top:12px}
+  @media(min-width:720px){.invite{grid-template-columns:1fr 1fr}}
+  .invite div{padding:14px 15px; border-radius:14px; border:1px dashed var(--line, #2a2d34); background:transparent}
+  .invite strong{display:block; font-size:13.5px; font-weight:900; margin-bottom:3px}
+  .invite p{margin:0 0 8px; font-size:12.5px; color:var(--muted); line-height:1.6}
+  .invite a{font-size:12.5px; font-weight:800}
+  .fine{margin:22px 0 0; font-size:11.5px; color:var(--muted); line-height:1.7}
+</style>
+"""
+
+
+def _buy_links(buys, primary_count=1):
+    out = []
+    for i, (label, url) in enumerate(buys):
+        cls = "" if i < primary_count else " class=\"ghost\""
+        out.append(f'<a{cls} href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{html.escape(label)} →</a>')
+    return "".join(out)
+
+
+def _cards(items, url_path):
+    cards = []
+    for it in items:
+        note = f'<p class="note">{html.escape(it["note"])}</p>' if it.get("note") else ""
+        cards.append(
+            '<article class="pcard">'
+            f'<p class="ptag">{html.escape(it["tag"])}</p>'
+            f'<h3>{html.escape(it["title"])}</h3>'
+            f'<p class="d">{html.escape(it["desc"])}</p>'
+            f'<p class="price">{html.escape(it["price"])}</p>'
+            f'<div class="buys">{_buy_links(it["buy"])}</div>'
+            f'{note}'
+            "</article>"
+        )
+    return '<div class="pgrid">' + "".join(cards) + "</div>"
+
+
+def render_shop(page, url_path):
+    title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
+    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 21세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
+            "로파이 BGM과 무료 웹 도구까지 한 페이지에서 고르는 통합 샵.")
+    url = "https://jjm14ggd-max.github.io/shop/"
+
+    chans = "".join(
+        f'<li><a href="{html.escape(u, quote=True)}" target="_blank" rel="noopener">'
+        f'<strong>{html.escape(name)}</strong><span>{html.escape(handle)}<br>{html.escape(why)}</span></a></li>'
+        for name, handle, why, u in CHANNELS
+    )
+
+    content = f"""
+<main class="wrap">
+  <section class="shop-hero">
+    <p class="eyebrow">SHOP · 미니데이터</p>
+    <h1>캐릭터 굿즈부터 DBA 실무 키트까지,<br><em>한 페이지에서</em> 고르세요</h1>
+    <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
+       실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
+    <ul class="quick">
+      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>21세트</b></a></li>
+      <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>3종</b></a></li>
+      <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
+      <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
+      <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
+      <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>3종</b></a></li>
+    </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>캐릭터 이모티콘 · 다꾸 스티커</h2>
+    <p class="sec-sub">복돌이·말랑판다 포포·찹쌀이·도트냥까지. 메신저에 쓰는 이모티콘과, 굿노트에 붙이는 디지털 스티커.</p>
+    {_cards(STICKER_PACKS, url_path)}
+  </section>
+
+  <section class="shop-sec">
+    <h2>DBA 실무 키트</h2>
+    <p class="sec-sub">현직 DBA가 직접 재현·측정해서 만든 키트. PostgreSQL 16.2·MySQL 8.0.43에서 돌려 본 것만 넣었습니다.</p>
+    {_cards(DBA_KITS, url_path)}
+  </section>
+
+  <section class="shop-sec">
+    <h2>작업용 음악</h2>
+    <p class="sec-sub">로파이·코딩 BGM. 보컬 없는 인스트루멘탈이라 방송·작업 배경음으로 쓰기 좋습니다.</p>
+    {_cards(AUDIO, url_path)}
+  </section>
+
+  <section class="shop-sec">
+    <h2>먼저 써 보고 싶다면 (무료)</h2>
+    <p class="sec-sub">돈을 내기 전에 결과물의 수준부터 확인하세요.</p>
+    {_cards(FREE, url_path)}
+  </section>
+
+  <section class="shop-sec">
+    <h2>채널</h2>
+    <p class="sec-sub">새 상품과 할인은 이 채널들에서 먼저 알립니다.</p>
+    <ul class="chans">{chans}</ul>
+    <div class="invite">
+      <div>
+        <strong>피클 초대 링크</strong>
+        <p>이 블로그·샵·이모티콘 제작을 밤사이 돌리는 AI 비서입니다. 초대 링크로 가입을 마치면 양쪽에 한도 초기화 티켓이 들어옵니다.</p>
+        <a href="{PICKLE}" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W →</a>
+      </div>
+      <div>
+        <strong>Muse 초대 코드 {MUSE_CODE}</strong>
+        <p>메타의 개인 AI 에이전트. 가입 48시간 안에 설정에서 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</p>
+        <a href="{MUSE}" target="_blank" rel="noopener">muse.ai/join →</a>
+      </div>
+    </div>
+    <p class="fine">
+      가격·재고·배송은 각 판매처 표시가 기준입니다. 마플샵 실물 굿즈와 LINE 신작 일부는 판매 심사가 끝난 뒤 주문이 열립니다.
+      모든 상품은 미니데이터가 직접 만든 파일이며, 본명·연락처 같은 개인정보는 상품에 넣지 않습니다.
+    </p>
+  </section>
+</main>
+"""
+    return page(title, desc, url, content, "website", extra_head=CSS)

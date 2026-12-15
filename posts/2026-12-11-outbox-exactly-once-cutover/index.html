@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -209,6 +209,13 @@ RETURNING o.idempotency_key;</code></pre></div>
 <p>정리하면: <strong>아웃박스 + 멱등키 조합은 컷오버에서도 유효하다.</strong> 다만 그 조합이 실제로 작동하는지 확인하는 지점은 "발행 수 = 커밋 수, 중복 0"이라는 <strong>숫자</strong>이고, 그 숫자는 컷오버를 돌려봐야 나온다.</p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-to-aws-dms-migration/"><span>이전 글</span><strong>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</strong></a><a class="pn next" href="/posts/2026-12-11-pg-failover-rto/"><span>다음 글</span><strong>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "아웃박스로 exactly-once를 지키며 컷오버하기 — 중복 2건이 알려준 것", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "주문과 아웃박스 이벤트를 한 트랜잭션에 쓰고, 릴레이가 FOR UPDATE SKIP LOCKED로 퍼 올려 파일 싱크에 흘렸다. 정상 컷오버 5회는 발행 수와 커밋 수가 일치하고 중복 0건. 반면 읽기전용 동결을 생략한 라운드에서는 아웃박스가 2회 중복 발행됐다 — 같은 멱등키가 양쪽 프라이머리에서 읽혔기 때문이다. 멱등키가 없었다면 그 2건은 조용히 두 번 처리됐을 것이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-outbox-exactly-once-cutover/", "keywords": "PostgreSQL, CDC, 아웃박스, 무중단 전환"}</script>
 </article></main>

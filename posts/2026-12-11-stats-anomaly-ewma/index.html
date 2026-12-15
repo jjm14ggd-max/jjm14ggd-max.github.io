@@ -15,7 +15,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/style.css?v=b290a05d">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
@@ -28,7 +28,7 @@
       <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
     </a>
     <nav class="nav" aria-label="주요 메뉴">
-      <a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
     </nav>
     <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
       <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
@@ -303,6 +303,13 @@ holt_winters(db_p95_latency_seconds[1h], 0.2, 0.2)</code></pre></div>
 <p>다음 글은 마지막 탐지기다. KS 검정은 "분포가 달라졌는가"를 통계적으로 답한다. 드리프트를 가장 빨리 잡았지만(29분), 오탐이 하루 453건이었다. 왜 그런지, p-value를 어떻게 검증했는지 본다.</p>
     </div>
   </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 3종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>이전 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-ks-test/"><span>다음 글</span><strong>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
 </article></main>
