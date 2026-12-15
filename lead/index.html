@@ -68,6 +68,12 @@
     white-space:nowrap;
   }
   .top-pill i{width:6px; height:6px; border-radius:50%; background:var(--yellow); box-shadow:0 0 0 3px rgba(255,210,30,.18)}
+  /* 좁은 폰에서 새 샵 핌을 지킨다: 무료 PDF 핌은 히어로 CTA가 대신한다 */
+  @media (max-width:620px){
+    .top-pill[href="#materials"]{display:none}
+    .top-pill{padding:6px 9px; font-size:11px}
+    .brand span{display:none}
+  }
 
   /* ── hero ─────────────────────────────────────────────── */
   .hero{padding:26px 0 30px}
