@@ -13,6 +13,12 @@
   <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%20%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-personal-ai-agent-muse/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Muse/</loc><lastmod>2026-12-15</lastmod></url>
@@ -21,9 +27,7 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%9D%EC%82%B0%EC%84%B1/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/EXPLAIN%20ANALYZE/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-15</lastmod></url>
@@ -36,7 +40,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/XID%20Wraparound/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SPM/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20Plan%20Baseline/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/DBMS_SPM/</loc><lastmod>2026-12-12</lastmod></url>
@@ -51,7 +54,6 @@
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%86%B5%EA%B3%84/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-multivariate-mcv/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-join-cost-model/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8C%8C%EC%9D%B4%EC%8D%AC/</loc><lastmod>2026-12-11</lastmod></url>

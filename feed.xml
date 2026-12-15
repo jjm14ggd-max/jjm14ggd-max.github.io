@@ -8,6 +8,98 @@
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
   <lastBuildDate>Tue, 15 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
+    <title>oracle rman bct 증분백업</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</guid>
+    <pubDate>Tue, 15 Dec 2026 09:00:00 +0900</pubDate>
+    <description>운영 DB 크기가 수 TB를 넘어가면 매일 Full(Level 0) 백업을 돌리기 어렵다. 그래서 주간 1회 Level 0 + 일간 Level 1 증분 백업으로 바꾸는데, 막상 돌려 보면 백업 용량은 줄었지만 백업 소요 시간과 스토리지 Read I/O는 거의 안 줄어드는 경우가 많다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>운영 설계 노트 · Oracle RMAN · Block Change Tracking</strong><br />
+근거: Oracle Database Backup and Recovery User's Guide / Reference (<code>ALTER DATABASE ENABLE BLOCK CHANGE TRACKING</code>, <code>V$BLOCK_CHANGE_TRACKING</code>, <code>V$BACKUP_DATAFILE</code>, CTWR 백그라운드 프로세스 동작 원리).<br />
+<strong>필명</strong>: 미니데이터 (<code>minidata</code>) · 특정 환경의 실측 수치가 아니라 Oracle 공식 아키텍처와 운영 검증 절차를 정리한 노트다.</p>
+</blockquote>
+<hr />
+<h2 id="1-문제-상황-증분-백업인데-왜-디스크를-다-읽지">1. 문제 상황: "증분 백업인데 왜 디스크를 다 읽지?"</h2>
+<p>운영 DB 크기가 수 TB를 넘어가면 매일 Full(Level 0) 백업을 돌리기 어렵다. 그래서 주간 1회 Level 0 + 일간 Level 1 증분 백업으로 바꾸는데, 막상 돌려 보면 <strong>백업 용량은 줄었지만 백업 소요 시간과 스토리지 Read I/O는 거의 안 줄어드는</strong> 경우가 많다.</p>
+<p>원인은 단순하다. RMAN은 기본적으로 <strong>Block Change Tracking(BCT)이 꺼져 있으면</strong>, Level 1 증분 백업을 할 때도 <strong>모든 데이터파일의 모든 블록을 처음부터 끝까지 읽어서</strong> 블록 헤더의 SCN이 기준 Level 0(또는 직전 Level 1) SCN보다 큰지 비교하기 때문이다. 즉, 쓰는 양만 줄어들고 <strong>읽는 양은 풀 백업과 동일</strong>하다.</p>
+<hr />
+<h2 id="2-내부-동작-원리-ctwr과-8개-비트맵의-회전-구조">2. 내부 동작 원리: CTWR과 8개 비트맵의 회전 구조</h2>
+<p>BCT를 켜면 Oracle은 <code>CTWR</code>(Change Tracking Writer) 백그라운드 프로세스를 띄우고, 지정한 경로에 BCT 파일(최소 약 10MB부터 시작, 데이터파일 크기·노드 수에 비례해 증가)을 만든다.</p>
+<ol>
+<li><strong>변경 기록</strong>: 데이터 블록이 버퍼 캐시에서 변경되거나 Direct Path Write가 발생할 때, 변경된 블록의 DBA(Data Block Address)가 메모리 상의 CTWR 버퍼(Large Pool 우선 사용, 부족 시 Shared Pool)에 기록되고 <code>CTWR</code>이 BCT 파일의 비트맵에 비트를 1로 세운다.</li>
+<li><strong>8개 버전 비트맵 슬롯</strong>: BCT 파일은 데이터파일별로 <strong>최대 8개의 백업 시점 비트맵</strong>을 보관한다. Level 0 또는 Level 1 백업이 한 번 수행될 때마다 새 비트맵 슬롯이 하나 소비된다.</li>
+<li><strong>Level 1 실행 시</strong>: RMAN은 데이터파일 전체를 스캔하는 대신 BCT 비트맵을 먼저 읽어 <strong><code>1</code>로 표시된 블록만 골라서 읽는다.</strong></li>
+<li><strong>8회 초과 시 함정</strong>: 만약 Level 0 백업을 다시 받지 않은 상태에서 Level 1(또는 기타 증분 기준 백업)을 <strong>8번 넘게</strong> 돌리면, 가장 오래된 비트맵이 덮어쓰여 RMAN이 기준 시점 이후 변경분을 추적할 수 없게 되고 <strong>조용히 전체 데이터파일 스캔으로 폴백(Fallback)</strong> 한다.</li>
+</ol>
+<hr />
+<h2 id="3-실무에서-자주-터지는-운영-실수-5가지">3. 실무에서 자주 터지는 운영 실수 5가지</h2>
+<h3 id="①-bct-파일은-켰는데-vbackup_datafile에서-used_change_tracking--no">① BCT 파일은 켰는데 <code>V$BACKUP_DATAFILE</code>에서 <code>USED_CHANGE_TRACKING = NO</code></h3>
+<ul>
+<li><strong>원인</strong>: 위에서 말한 <strong>8개 비트맵 초과</strong>가 가장 흔하다. 일간 Level 1을 10일 연속 돌리거나, 수동 아카이브·테스트 백업이 기준 SCN을 쪼개 먹으면 가장 오래된 Level 0 기준 비트맵이 사라진다.</li>
+<li><strong>대응</strong>: 주간 Level 0 주기 안에 Level 1 누적 횟수가 7회를 넘지 않게 스케줄링한다(주 1회 Level 0 + 주 6회 Level 1이면 7슬롯으로 안전).</li>
+</ul>
+<h3 id="②-rac-환경에서-bct-파일을-로컬-디스크에-둔-경우">② RAC 환경에서 BCT 파일을 로컬 디스크에 둔 경우</h3>
+<ul>
+<li><strong>원인</strong>: RAC(2노드 이상)에서는 모든 노드의 <code>CTWR</code>이 <strong>동일한 단일 BCT 파일</strong>에 접근해야 한다. ASM이나 공유 클러스터 파일시스템(<code>+FRA</code> 등)이 아닌 로컬 경로에 두면 노드 2에서 변경된 블록 추적이나 마운트에 실패한다.</li>
+<li><strong>대응</strong>: 반드시 ASM 디스크 그룹 또는 모든 RAC 노드가 마운트한 공유 스토리지에 위치시킨다.</li>
+</ul>
+<h3 id="③-large-pool-부족으로-shared-pool-침범-및-ctwr-대기">③ Large Pool 부족으로 Shared Pool 침범 및 <code>CTWR</code> 대기</h3>
+<ul>
+<li><strong>원인</strong>: BCT 활성화 시 메모리 버퍼가 Large Pool에 할당되는데, <code>LARGE_POOL_SIZE</code>가 너무 작거나 <code>SGA_TARGET</code> 여유가 없으면 Shared Pool에서 메모리를 끌어다 쓰다 경합이 난다.</li>
+<li><strong>대응</strong>: BCT 활성화 전후 <code>V$SGASTAT</code>에서 <code>CTWR</code> 관련 메모리 점유와 <code>Large Pool</code> 여유 공간을 확인한다.</li>
+</ul>
+<h3 id="④-standby-dbactive-data-guard-오프로드-백업-시-라이선스설정-누락">④ Standby DB(Active Data Guard) 오프로드 백업 시 라이선스·설정 누락</h3>
+<ul>
+<li><strong>원인</strong>: Physical Standby에서 BCT를 켜고 증분 백업을 오프로드하려면 Active Data Guard 옵션 라이선스 및 Standby 쪽 별도 BCT 활성화가 필요하다.</li>
+</ul>
+<h3 id="⑤-bct-파일-손상디스크-풀-시-운영-영향-오해">⑤ BCT 파일 손상·디스크 풀 시 운영 영향 오해</h3>
+<ul>
+<li><strong>원칙</strong>: BCT 파일이 깨지거나 디스크 공간이 부족해도 <strong>DB 데이터 자체의 정합성에는 영향이 없다.</strong> 다만 <code>CTWR</code> 오류로 백업 성능이 떨어지거나 알럿 로그에 경고가 쌓이므로, 이상 시 즉시 BCT를 껐다 다시 켜서 재생성하면 된다(다음 Level 0 이후부터 다시 추적 시작).</li>
+</ul>
+<hr />
+<h2 id="4-실무-sql--rman-검증-명령">4. 실무 SQL &amp; RMAN 검증 명령</h2>
+<h3 id="①-현재-bct-상태-및-파일-위치크기-확인">① 현재 BCT 상태 및 파일 위치·크기 확인</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> status, filename, ROUND(bytes / <span class="t-num">1024</span> / <span class="t-num">1024</span>, <span class="t-num">2</span>) <span class="t-kw">AS</span> size_mb
+<span class="t-kw">FROM</span> v$block_change_tracking;</code></pre></div>
+<h3 id="②-실제-최근-백업에서-bct가-쓰였는지-확인-가장-중요">② 실제 최근 백업에서 BCT가 쓰였는지 확인 (가장 중요)</h3>
+<p><code>USED_CHANGE_TRACKING</code>이 <code>YES</code>여야 실제로 BCT 효과를 본 것이다. <code>BLOCKS_READ</code> 대비 <code>DATAFILE_BLOCKS</code> 비율로 스캔 절감률도 바로 계산할 수 있다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> file#,
+       incremental_level,
+       completion_time,
+       used_change_tracking,
+       blocks_read,
+       datafile_blocks,
+       ROUND(blocks_read / NULLIF(datafile_blocks, <span class="t-num">0</span>) * <span class="t-num">100</span>, <span class="t-num">2</span>) <span class="t-kw">AS</span> read_pct
+<span class="t-kw">FROM</span> v$backup_datafile
+<span class="t-kw">WHERE</span> incremental_level &gt; <span class="t-num">0</span>
+  <span class="t-kw">AND</span> completion_time &gt; <span class="t-kw">SYSDATE</span> - <span class="t-num">7</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> completion_time <span class="t-kw">DESC</span>, file#;</code></pre></div>
+<h3 id="③-bct-활성화--안전하게-재생성비활성화-후-재활성화">③ BCT 활성화 / 안전하게 재생성(비활성화 후 재활성화)</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- OMF(Oracle Managed Files) 또는 ASM 디스크 그룹 사용 시 권장</span>
+<span class="t-kw">ALTER</span> DATABASE <span class="t-kw">ENABLE</span> BLOCK CHANGE TRACKING
+  <span class="t-kw">USING</span> FILE <span class="t-st">'+FRA/PRODDB/changetracking/bct.dbf'</span> REUSE;
+
+<span class="t-cm">-- 문제 발생 시 즉시 비활성화 (무중단)</span>
+<span class="t-kw">ALTER</span> DATABASE <span class="t-kw">DISABLE</span> BLOCK CHANGE TRACKING;</code></pre></div>
+<hr />
+<h2 id="5-운영-적용-체크리스트">5. 운영 적용 체크리스트</h2>
+<ol>
+<li><strong>활성화 전</strong>: <code>V$SGASTAT</code> Large Pool 여유 확인 + RAC라면 반드시 <code>+FRA</code> 등 공유 경로 지정.</li>
+<li><strong>스케줄 설계</strong>: <code>Level 0</code> 주기 내 <code>Level 1</code> 횟수를 <strong>7회 이하</strong>로 제한해 8비트맵 슬롯 고갈 방지.</li>
+<li><strong>적용 후 1회차</strong>: BCT를 켠 직후 <strong>최소 1번의 <code>Level 0</code> 백업</strong>이 끝나야 그 다음 <code>Level 1</code>부터 <code>USED_CHANGE_TRACKING = YES</code>로 탄다.</li>
+<li><strong>주간 점검</strong>: <code>V$BACKUP_DATAFILE</code>에서 <code>read_pct</code>가 갑자기 <code>100%</code>로 튀고 <code>USED_CHANGE_TRACKING = NO</code>로 찍히는 파일이 없는지 확인한다.</li>
+</ol>
+<hr />
+<p><em>추천 블로그 제목 (네이버/티스토리용)</em>
+1. <code>Oracle RMAN 증분 백업이 느릴 때 — Block Change Tracking(BCT) 8슬롯 원리와 실전 점검 SQL</code>
+2. <code>RMAN Level 1인데 왜 풀스캔할까? BCT(CTWR) 장애 패턴 5가지와 확인 쿼리</code></p>
+<p><em>추천 태그</em>: <code>Oracle, RMAN, BCT, BlockChangeTracking, 증분백업, 오라클백업, DBA, 데이터베이스운영, 성능튜닝, CTWR</code></p>
+<hr />
+<blockquote>
+<p>이 내용을 포함한 Oracle·PostgreSQL 실무 진단 치트시트와 무료 웹 미니툴 5종은 <a href="/tools/">미니데이터 도구 허브</a>와 <a href="/shop/">스토어(/shop/)</a>에서도 바로 확인하실 수 있습니다.</p>
+</blockquote>]]></content:encoded>
+  </item>
+  <item>
     <title>메타 개인 AI 에이전트 Muse — 초대 코드로 토큰 10억 받고 시작하는 법</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-15-personal-ai-agent-muse/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-15-personal-ai-agent-muse/</guid>
