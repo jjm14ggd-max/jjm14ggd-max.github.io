@@ -1,22 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BB%A4%EB%B2%84%EB%A7%81%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/COUNT/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%20%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-personal-ai-agent-muse/</loc><lastmod>2026-12-15</lastmod></url>
@@ -27,12 +36,9 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%9D%EC%82%B0%EC%84%B1/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/EXPLAIN%20ANALYZE/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%ED%95%A9%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/pg_repack/</loc><lastmod>2026-12-13</lastmod></url>
@@ -45,7 +51,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/DBMS_SPM/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/ZFS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%86%A0%EB%A6%AC%EC%A7%80/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/CDC/</loc><lastmod>2026-12-11</lastmod></url>
@@ -135,7 +140,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/RCA/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-lab-checklist-retro/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%B4%ED%81%AC%EB%A6%AC%EC%8A%A4%ED%8A%B8/</loc><lastmod>2026-12-11</lastmod></url>

@@ -776,7 +776,7 @@ def shop_cta():
     """모든 글 하단에 붙는 통합 샵 CTA 밴드. 글을 다 읽은 사람을 상품으로 넘긴다."""
     return '''<div class="wrap-narrow"><a class="shop-band" href="/shop/">
   <p class="shop-kicker">SHOP · 미니데이터</p>
-  <strong>캐릭터 이모티콘 21세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <strong>캐릭터 이모티콘 28세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
   <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 5종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
   <span class="shop-btn">샵 전체 보기 →</span>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>

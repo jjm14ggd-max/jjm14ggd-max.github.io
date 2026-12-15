@@ -40,11 +40,11 @@ STICKER_PACKS = [
     },
     {
         "tag": "LINE 스토어",
-        "title": "캐릭터 이모티콘 39세트",
-        "desc": "복돌이·말랑판다 포포·치즈냥·물렁이·찹쌀떡 몽실이까지 24컷 세트. 등록 39세트 중 29세트가 판매 중이고, 2,500원부터 전 지역 판매.",
+        "title": "캐릭터 이모티콘 28세트 판매 중",
+        "desc": "복돌이·말랑판다 포포·찹쌀이·도트냥·시루까지 전부 24컷 세트. 지금 LINE 스토어에서 28세트가 판매 중이고, 2,500원부터 전 지역에서 씁니다.",
         "price": "2,500원~",
         "buy": [("LINE에서 보기", LINE_AUTHOR)],
-        "note": "카톡·라인 대화에 바로 쓰는 스티커. 신작 8세트는 심사 중이며 승인되면 같은 작가 페이지에 올라갑니다.",
+        "note": "카톡·라인 대화에 바로 쓰는 스티커. 심사가 끝난 신작은 같은 작가 페이지에 자동으로 올라갑니다.",
     },
     {
         "tag": "마플샵",
@@ -198,6 +198,20 @@ FREE = [
     },
 ]
 
+# LINE 판매 중 캐릭터 쇼케이스 (2026-12-16 작가 페이지 기준 28세트 중 대표 10종)
+SHOWCASE = [
+    ("bokdol", "복돌이", "리액션 24컷"),
+    ("chapssal", "찹쌀이", "병맛 무표정 펜낙서"),
+    ("dotnyang", "도트냥", "레트로 픽셀 고양이"),
+    ("siru", "시루", "말랑 시바견"),
+    ("mungchi", "뭉치", "낙서강아지 리액션"),
+    ("jelly", "젤리", "직장인 젤리곰"),
+    ("pogi", "포근이", "폭신폭신 아기양"),
+    ("bamtol", "밤톨이", "도토리 아기 고슴도치"),
+    ("dotori", "도토리", "아기 다람쥐"),
+    ("pengu", "펭구", "포동포동 아기펭귄"),
+]
+
 CHANNELS = [
     ("인스타그램", "@minidata_life", "카드뉴스·릴스로 부업 기록", INSTA),
     ("유튜브", "@eirynic", "로파이·믹스 음악 채널", YOUTUBE),
@@ -243,6 +257,19 @@ CSS = """
   .invite strong{display:block; font-size:13.5px; font-weight:900; margin-bottom:3px}
   .invite p{margin:0 0 8px; font-size:12.5px; color:var(--muted); line-height:1.6}
   .invite a{font-size:12.5px; font-weight:800}
+  .show{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:14px 0 0; padding:0; list-style:none}
+  @media(min-width:560px){.show{grid-template-columns:repeat(3,1fr)}}
+  @media(min-width:860px){.show{grid-template-columns:repeat(5,1fr)}}
+  .show li{margin:0}
+  .show a{display:block; text-decoration:none; border-radius:16px; overflow:hidden;
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b)}
+  .show img{display:block; width:100%; aspect-ratio:1/1; object-fit:cover; background:#fffaf2}
+  .show strong{display:block; font-size:13px; font-weight:900; padding:9px 10px 1px; color:var(--fg)}
+  .show span{display:block; font-size:11.5px; color:var(--muted); padding:0 10px 10px; line-height:1.45}
+  .show-foot{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0 0}
+  .show-foot a{display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:900; text-decoration:none;
+    padding:11px 16px; border-radius:12px; background:var(--accent, #ffd21e); color:#14140f}
+  .show-foot a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
   .fine{margin:22px 0 0; font-size:11.5px; color:var(--muted); line-height:1.7}
 </style>
 """
@@ -273,9 +300,26 @@ def _cards(items, url_path):
     return '<div class="pgrid">' + "".join(cards) + "</div>"
 
 
+def _showcase(free_url):
+    lis = "".join(
+        f'<li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">'
+        f'<img src="/shop-img/{k}.png" alt="{html.escape(n)} 이모티콘 24컷" loading="lazy" width="360" height="360">'
+        f'<strong>{html.escape(n)}</strong><span>{html.escape(d)}</span></a></li>'
+        for k, n, d in SHOWCASE
+    )
+    return ('<ul class="show">' + lis + '</ul>'
+            '<div class="show-foot">'
+            f'<a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE에서 28세트 전체 보기 →</a>'
+            '<a class="ghost" href="/tools/">무료 DBA 도구 5종</a>'
+            f'<a class="ghost" href="{free_url}">무료 $0 랩 받기</a>'
+            '</div>'
+            '<p class="sec-sub" style="margin-top:12px">위 캐릭터는 전부 직접 그린 24컷 세트입니다. '
+            '카톡에서 쓰는 건 LINE 스토어, 굿노트·다꾸에 붙이는 건 Ko-fi·Payhip의 PNG 팩($3.99)입니다.</p>')
+
+
 def render_shop(page, url_path):
     title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
-    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 39세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
+    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 28세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
             "로파이 BGM과 무료 웹 도구까지 한 페이지에서 고르는 통합 샵.")
     url = "https://jjm14ggd-max.github.io/shop/"
 
@@ -285,6 +329,7 @@ def render_shop(page, url_path):
         for name, handle, why, u in CHANNELS
     )
 
+    show = _showcase(FREE[0]["buy"][1][1])
     content = f"""
 <main class="wrap">
   <section class="shop-hero">
@@ -293,13 +338,19 @@ def render_shop(page, url_path):
     <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
        실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
     <ul class="quick">
-      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>39세트</b></a></li>
+      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>28세트</b></a></li>
       <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>5종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>지금 팔리는 캐릭터</h2>
+    <p class="sec-sub">LINE 스토어에서 판매 중인 28세트 중 대표 10종. 눌러서 실제 스티커를 보세요.</p>
+    {show}
   </section>
 
   <section class="shop-sec">

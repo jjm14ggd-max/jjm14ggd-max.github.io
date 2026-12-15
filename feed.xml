@@ -6,7 +6,375 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Tue, 15 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Wed, 16 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <item>
+    <title>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</guid>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 +0900</pubDate>
+    <description>인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>실무 튜닝 체크리스트 03 · 인덱스 미사용 진단</strong>  </p>
+<ul>
+<li><strong>대상</strong>: MySQL 8.0 InnoDB · 단일 테이블 조회 + 적은 갱신(OLTP) 워크로드  </li>
+<li><strong>환경</strong>: MySQL <strong>8.0.43</strong> Community, 4 vCPU · RAM 4GB 컨테이너, 테이블 200,000행(데이터 13.5MB · 인덱스 15.1MB)  </li>
+<li><strong>도구</strong>: <a href="/tools/sql-checker/">SQL 위험 패턴 진단기</a> · <a href="/tools/explain-analyzer/">EXPLAIN 병목 분석기</a> · <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a>  </li>
+<li><strong>함께 볼 글</strong>: <a href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">EXPLAIN ANALYZE 병목, 5분 안에 잡는 법</a> · <a href="/posts/2026-12-15-composite-index-column-order/">복합 인덱스 컬럼 순서, 무엇을 앞에 두나</a>  </li>
+<li><strong>결론부터</strong>: 풀스캔이 나오는 이유는 대부분 <strong>인덱스가 없어서가 아니라, 조건이 인덱스를 쓸 수 있는 모양이 아니어서</strong>다. 판정은 <code>EXPLAIN FORMAT=JSON</code>의 <code>access_type</code>·<code>key</code>·<code>rows_examined_per_scan</code> 세 줄로 끝난다.</li>
+</ul>
+</blockquote>
+<hr />
+<h2 id="1-문제-인덱스는-3개인데-013초가-걸린다">1. 문제: 인덱스는 3개인데 0.13초가 걸린다</h2>
+<p>주문 테이블에 인덱스를 세 개 걸어 두고, 상태별 건수를 세는 쿼리를 돌렸다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> status, <span class="t-kw">COUNT</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> status = <span class="t-st">'PAID'</span>;
+<span class="t-cm">-- 40,000행 반환, 131.57ms</span></code></pre></div>
+<p><code>status</code> 로 조회하는데 <code>status</code> 인덱스는 없다. 그런데 <code>(customer_id, status)</code> 복합 인덱스가 있으니 "두 번째 컬럼이라도 쓸 수 있지 않나" 싶지만, 옵티마이저는 그 인덱스를 <strong>아예 후보에서 뺀다</strong>. 실제 실행계획은 이랬다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">{ "access_type": "ALL", "key": null, "possible_keys": null,
+  "rows_examined_per_scan": 199304, "attached_condition": "(`lab`.`orders`.`status` = 'PAID')" }</code></pre></div>
+<p><code>key</code>가 <code>null</code>이고 <code>possible_keys</code>까지 비어 있다. <strong>인덱스가 있는데 후보에도 안 올랐다는 뜻</strong>이다. 이 글은 그 상태가 만들어지는 조건 다섯 개를 하나씩 재현한 기록이다.</p>
+<h2 id="2-실측-환경과-테이블">2. 실측 환경과 테이블</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>버전</td>
+<td>MySQL 8.0.43 (Community, 최소 tarball)</td>
+</tr>
+<tr>
+<td>컨테이너</td>
+<td>4 vCPU · RAM 4GB</td>
+</tr>
+<tr>
+<td>테이블</td>
+<td><code>orders</code> 200,000행 (고객 20,000명, 상태 5종 균등, 2026년 내 생성시각)</td>
+</tr>
+<tr>
+<td>크기</td>
+<td>데이터 13.5MB · 인덱스 15.1MB</td>
+</tr>
+<tr>
+<td>인덱스</td>
+<td>PK <code>id</code>, <code>(customer_id, status)</code>, <code>(created_at)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>200,000행을 넣는 데 3.7초, <code>ANALYZE TABLE</code> 후 통계가 잡힌 상태에서 측정했다. 상태 분포는 <code>PAID</code>·<code>READY</code>·<code>SHIPPED</code>·<code>CANCEL</code>·<code>REFUND</code> 각 40,000행으로 <strong>선택도가 나쁜 값을 일부러 넣었다</strong>(실무에서 자주 만나는 모양이다).</p>
+<h2 id="3-결과-한-표">3. 결과 한 표</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>조건</th>
+<th>access_type</th>
+<th>사용 인덱스</th>
+<th>rows_examined</th>
+<th>시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td><code>customer_id = 1 AND status = 'PAID'</code></td>
+<td><code>ref</code></td>
+<td><code>(customer_id, status)</code></td>
+<td>10</td>
+<td>0.54ms</td>
+</tr>
+<tr>
+<td>1</td>
+<td><code>DATE(created_at) = '2026-03-01'</code></td>
+<td><strong>ALL</strong></td>
+<td>없음</td>
+<td><strong>199,304</strong></td>
+<td>52.81ms</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>customer_id = '1'</code> (문자열 상수)</td>
+<td><code>ref</code></td>
+<td><code>(customer_id, status)</code></td>
+<td>10</td>
+<td>0.55ms</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>memo LIKE '%order-19%'</code></td>
+<td><strong>ALL</strong></td>
+<td>없음</td>
+<td><strong>199,304</strong></td>
+<td>94.99ms</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>customer_id = 1 OR created_at &gt;= '2026-11-01'</code></td>
+<td><code>index_merge</code></td>
+<td><code>sort_union</code></td>
+<td>14,914</td>
+<td>29.60ms</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>status = 'PAID'</code></td>
+<td><strong>ALL</strong></td>
+<td>없음</td>
+<td><strong>199,304</strong></td>
+<td>131.57ms</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>status = 'REFUND' AND memo = 'order-1234'</code></td>
+<td><strong>ALL</strong></td>
+<td>없음</td>
+<td><strong>199,304</strong></td>
+<td>50.93ms</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>status = 0</code> (문자열 컬럼에 숫자)</td>
+<td><strong>ALL</strong></td>
+<td>없음</td>
+<td><strong>199,304</strong></td>
+<td>737.20ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>같은 테이블, 같은 데이터에서 <strong>0.54ms와 737ms가 갈린다.</strong> 1,300배 차이다.</p>
+<h2 id="4-케이스별로-무슨-일이-일어났나">4. 케이스별로 무슨 일이 일어났나</h2>
+<h3 id="4-1-컬럼을-함수로-감쌌을-때--datecreated_at">4-1. 컬럼을 함수로 감쌌을 때 — <code>DATE(created_at)</code></h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WHERE</span> DATE(created_at) = <span class="t-st">'2026-03-01'</span>      <span class="t-cm">-- 풀스캔, 52.81ms</span>
+<span class="t-kw">WHERE</span> created_at &gt;= <span class="t-st">'2026-03-01'</span>
+  <span class="t-kw">AND</span> created_at &lt;  <span class="t-st">'2026-03-02'</span>            <span class="t-cm">-- range, 4.44ms</span></code></pre></div>
+<p><code>attached_condition</code>에 <code>cast(created_at as date) = '2026-03-01'</code>이 그대로 찍힌다. 인덱스는 <code>created_at</code>의 <strong>원래 값</strong>으로 정렬돼 있는데, 조건은 변환된 값으로 비교하니 순서를 쓸 수 없다. 함수를 컬럼에서 떼어내 범위 조건으로 바꾸면 같은 631행을 <strong>52.81ms → 4.44ms</strong>로 가져온다.</p>
+<p><code>WHERE YEAR(created_at) = 2026</code>, <code>WHERE UPPER(email) = ...</code>, <code>WHERE amount * 1.1 &gt; 1000</code> 도 전부 같은 이유로 인덱스를 놓친다. (예외: MySQL 8.0.13+ 의 함수 기반 인덱스는 <code>(CAST(created_at AS DATE))</code> 처럼 인덱스 쪽에 식을 걸면 다시 쓸 수 있다. 대신 쓰기 비용이 붙는다.)</p>
+<h3 id="4-2-앞자리가-고정되지-않은-like--order-19">4-2. 앞자리가 고정되지 않은 LIKE — <code>'%order-19%'</code></h3>
+<p>B-tree는 앞에서부터 비교한다. <code>%</code>로 시작하면 첫 글자가 뭐든 맞을 수 있으니 <strong>모든 리프 페이지를 봐야 한다.</strong> 199,304행을 훑어 11,111행을 반환하는 데 94.99ms.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 앞자리 고정 + 인덱스 추가</span>
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> idx_memo <span class="t-kw">ON</span> orders (memo);
+<span class="t-kw">WHERE</span> memo <span class="t-kw">LIKE</span> <span class="t-st">'order-1234%'</span>    <span class="t-cm">-- range, 111행, 1.27ms</span></code></pre></div>
+<p>전문 검색이 필요하면 LIKE가 아니라 FULLTEXT(ngram) 나 별도 검색엔진으로 가야 한다. LIKE에 인덱스를 더 붙여도 <code>%...%</code> 는 안 빨라진다.</p>
+<h3 id="4-3-왼쪽-접두-규칙-위반--두-번째-컬럼만-조건에-쓸-때">4-3. 왼쪽 접두 규칙 위반 — 두 번째 컬럼만 조건에 쓸 때</h3>
+<p><code>(customer_id, status)</code> 인덱스는 <code>customer_id</code> → <code>status</code> 순으로 정렬돼 있다. <code>status</code>만 조건에 쓰면 첫 컬럼이 비어 있어 인덱스를 못 쓴다. <code>possible_keys</code>가 비어 있는 게 그 증거다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WHERE</span> status = <span class="t-st">'REFUND'</span> <span class="t-kw">AND</span> memo = <span class="t-st">'order-1234'</span>   <span class="t-cm">-- 199,304행, 50.93ms</span></code></pre></div>
+<p>이런 조회가 실제로 잦다면 답은 "인덱스를 더 만든다"가 아니라 <strong>그 쿼리 목록을 먼저 모으는 것</strong>이다. 어떤 조건 조합이 반복되는지 세고 나서야 <code>(status, memo)</code> 를 만들지, <code>(memo)</code> 를 만들지 정할 수 있다. 컬럼 순서를 정하는 규칙은 <a href="/posts/2026-12-15-composite-index-column-order/">이전 글</a>에 정리해 두었다.</p>
+<h3 id="4-4-선택도가-낮은-값--20가-걸리는-조건">4-4. 선택도가 낮은 값 — 20%가 걸리는 조건</h3>
+<p><code>status = 'PAID'</code> 는 40,000행, <strong>전체의 20%</strong>다. 인덱스로 40,000번 랜덤 액세스를 하는 것보다, 199,304행을 순차로 읽으며 거르는 편이 싸다고 옵티마이저가 판단한다. 이 판단은 틀리지 않았다 — 실제로 131.57ms가 나왔다.</p>
+<p>이때의 정답은 "무조건 인덱스"가 아니라 <strong>읽는 양을 줄이는 것</strong>이다.</p>
+<ul>
+<li>세는 게 목적이면 커버링 인덱스로 힙 접근을 없앤다 → <code>(status, created_at)</code> 추가 후 131.57ms → <strong>6.77ms</strong> (<a href="/posts/2026-12-16-covering-index-count/">따로 정리한 글</a>)</li>
+<li>범위를 좁힐 컬럼을 함께 준다 → <code>status = 'PAID' AND created_at &gt;= ...</code></li>
+<li>20%를 세는 화면이라면, 그 화면이 정말 매번 전체를 세야 하는지 먼저 의심한다(집계 테이블·캐시)</li>
+</ul>
+<h3 id="4-5-타입이-어긋났을-때--결과까지-틀리는-유일한-케이스">4-5. 타입이 어긋났을 때 — 결과까지 틀리는 유일한 케이스</h3>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">WHERE</span> status = <span class="t-num">0</span>        <span class="t-cm">-- VARCHAR(16) 컬럼에 숫자 0</span></code></pre></div>
+<p>이건 느린 게 문제가 아니다. <strong>200,000행 전부를 반환했다.</strong> <code>'PAID'</code> 같은 문자열을 숫자로 비교하면 0으로 변환되고(경고만 남는다), 조건이 모든 행에 참이 된다. 737.20ms에 전체 행이 나왔다.</p>
+<p>문자열 컬럼에 숫자를, 숫자 컬럼에 문자열을 넣는 실수는 <strong>결과를 조용히 망친다.</strong> 실행계획에서 <code>attached_condition</code>에 <code>status = 0</code> 이 보이면 쿼리 결과를 믿기 전에 타입부터 확인해야 한다. (반대로 <code>BIGINT</code> 컬럼에 <code>'1'</code> 같은 문자열 상수를 쓰는 건 문제가 없다 — 상수를 숫자로 바꾸면 되기 때문이다. 실측에서도 <code>customer_id = '1'</code> 은 정상적으로 <code>ref</code> 를 탔다.)</p>
+<h3 id="참고-or는-생각보다-잘-처리된다">참고: OR는 생각보다 잘 처리된다</h3>
+<p><code>customer_id = 1 OR created_at &gt;= '2026-11-01'</code> 은 <code>index_merge</code>(<code>sort_union</code>)로 두 인덱스를 합쳐 14,914행만 봤다(29.60ms). "OR는 무조건 UNION으로 쪼개라"는 옛말은 MySQL 8.0에서 항상 맞지 않다. 같은 조건을 <code>UNION ALL</code> 두 갈래로 나눠 보니 이번엔 <strong>47.31ms로 더 느렸다</strong> — 한쪽이 8,291행으로 넓어서 두 번 읽는 비용이 더 컸다. 쪼개는 판단도 결국 실행계획으로 확인해야 한다.</p>
+<h2 id="5-판정-절차--explain에서-이-다섯-줄만-본다">5. 판정 절차 — EXPLAIN에서 이 다섯 줄만 본다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">EXPLAIN FORMAT=JSON SELECT ...;</code></pre></div>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>필드</th>
+<th>보는 법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>access_type</code></td>
+<td><code>ALL</code> = 풀스캔, <code>index</code> = 인덱스 풀스캔(이것도 넓게 읽는 것), <code>range</code>/<code>ref</code>/<code>eq_ref</code> = 의도대로</td>
+</tr>
+<tr>
+<td><code>key</code></td>
+<td><code>null</code> 이면 인덱스를 안 썼다</td>
+</tr>
+<tr>
+<td><code>possible_keys</code></td>
+<td><code>null</code> 이면 <strong>후보에도 안 올랐다</strong> → 조건 모양 문제</td>
+</tr>
+<tr>
+<td><code>used_key_parts</code></td>
+<td>몇 번째 컬럼까지 썼는지 (<code>['customer_id']</code> = 한 칸만)</td>
+</tr>
+<tr>
+<td><code>rows_examined_per_scan</code></td>
+<td>실제로 볼 행 수. 반환 행수와 비교해 100배 이상 차이면 의심</td>
+</tr>
+<tr>
+<td><code>attached_condition</code></td>
+<td>인덱스로 못 거르고 <strong>읽은 뒤에</strong> 거른 조건. 여기 뭐가 있으면 그 조건은 인덱스 밖이다</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 다섯 줄을 사람이 매번 읽기 번거로우면 <a href="/tools/explain-analyzer/">EXPLAIN 병목 분석기</a>에 JSON을 붙여 넣으면 된다. 브라우저 안에서만 돌고 서버로 보내지 않는다. 쿼리 자체의 위험 패턴(함수 감싸기·앞자리 <code>%</code>·타입 불일치·<code>SELECT *</code>)은 <a href="/tools/sql-checker/">SQL 위험 패턴 진단기</a>가 먼저 짚어 준다.</p>
+<h2 id="6-고치는-순서-실무에서-쓰는-순서-그대로">6. 고치는 순서 (실무에서 쓰는 순서 그대로)</h2>
+<ol>
+<li><strong>느린 쿼리 목록을 먼저 고정한다.</strong> <code>performance_schema</code> 의 digest 기준 상위 10개를 뽑는다. 인덱스를 먼저 만들면 대개 쓰이지 않는 인덱스만 늘어난다.</li>
+<li><strong>조건 모양을 고친다.</strong> 함수 제거, <code>%</code> 제거, 타입 맞추기. 이 세 가지는 인덱스를 추가하지 않고도 대부분 해결된다. (<strong>결과가 틀리는 케이스도 여기서 잡힌다.</strong>)</li>
+<li><strong>인덱스를 설계한다.</strong> 등호 → 정렬 → 범위 순, 그리고 그 인덱스를 쓰는 쿼리 목록이 실제로 있는지 확인. → <a href="/tools/index-advisor/">컬럼 순서 추천기</a></li>
+<li><strong>읽는 양을 줄인다.</strong> 커버링 인덱스, 범위 축소, 집계 테이블.</li>
+<li><strong>바꾼 뒤 같은 데이터로 다시 잰다.</strong> <code>EXPLAIN ANALYZE</code> 로 예상과 실측을 비교한다. 이 글의 모든 수치도 5단계를 거친 뒤의 값이다.</li>
+</ol>
+<blockquote>
+<p>인덱스를 하나 더 만드는 건 마지막 카드다. 쓰기 비용과 통계 갱신 비용이 같이 늘어나고, 잘못 만든 인덱스는 지우는 데도 시간이 든다.</p>
+</blockquote>
+<h2 id="7-정리">7. 정리</h2>
+<ul>
+<li>풀스캔의 원인은 <strong>인덱스 부재보다 조건 모양</strong>인 경우가 많다. <code>possible_keys: null</code> 이 그 신호다.</li>
+<li>함수·앞자리 <code>%</code>·접두 규칙 위반은 <strong>고칠 수 있는 쿼리 문제</strong>다. 인덱스를 늘리기 전에 이걸 먼저 본다.</li>
+<li>선택도가 낮은 조건은 옵티마이저 판단이 맞다. <strong>읽는 양 자체를 줄여야</strong> 한다.</li>
+<li><strong>타입 불일치는 느린 정도가 아니라 결과가 틀리는 문제</strong>다. <code>attached_condition</code> 에서 먼저 찾는다.</li>
+<li>측정은 같은 데이터로. 이 글의 200,000행 테이블과 스크립트는 재현 가능한 형태로 함께 돌렸다.</li>
+</ul>]]></content:encoded>
+  </item>
+  <item>
+    <title>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/</guid>
+    <pubDate>Wed, 16 Dec 2026 09:00:00 +0900</pubDate>
+    <description>상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>실무 튜닝 체크리스트 04 · 커버링 인덱스</strong>  </p>
+<ul>
+<li><strong>대상</strong>: MySQL 8.0 InnoDB · 20만 행 <code>orders</code> 테이블, 상태 5종 균등 분포  </li>
+<li><strong>환경</strong>: MySQL <strong>8.0.43</strong> Community, 4 vCPU · RAM 4GB 컨테이너, 데이터 13.5MB · 인덱스 15.1MB  </li>
+<li><strong>도구</strong>: <a href="/tools/explain-analyzer/">EXPLAIN 병목 분석기</a> · <a href="/tools/db-size-calc/">테이블·인덱스 용량 계산기</a> · <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a>  </li>
+<li><strong>함께 볼 글</strong>: <a href="/posts/2026-12-16-mysql-index-not-used-5-cases/">인덱스가 있는데 왜 풀스캔일까 — 5가지 실측</a>  </li>
+<li><strong>결론부터</strong>: 세는 쿼리는 <strong>인덱스만 읽고 끝낼 수 있다</strong>. <code>using_index: true</code> 가 뜨게 만들면 힙(데이터 페이지) 접근이 사라지고, 이 실측에서는 <strong>27.2ms → 6.2ms</strong>(반복 기준), 첫 실행 <strong>138.6ms → 6.9ms</strong>가 됐다.</li>
+</ul>
+</blockquote>
+<hr />
+<h2 id="1-상태별-건수-세는-쿼리-27ms가-아깝다">1. 상태별 건수 세는 쿼리, 27ms가 아깝다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> status, <span class="t-kw">COUNT</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> status = <span class="t-st">'PAID'</span>;</code></pre></div>
+<p>40,000행을 세는 쿼리다. 인덱스는 <code>(customer_id, status)</code> 와 <code>(created_at)</code> 이 있었고, <code>status</code> 단독 인덱스는 없었다. 실행계획을 보니 이랬다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">{ "access_type": "index", "key": "idx_customer_status",
+  "rows_examined_per_scan": 199304, "using_index": true }</code></pre></div>
+<p><code>ALL</code>(테이블 풀스캔)이 아니라 <strong><code>index</code>(인덱스 풀스캔)</strong> 다. <code>(customer_id, status)</code> 인덱스에는 <code>status</code> 값이 들어 있으니, 테이블 전체를 읽는 대신 <strong>인덱스 전체를 처음부터 끝까지</strong> 읽은 것이다. 행 수는 똑같이 199,304. 20%짜리 값 하나를 세려고 인덱스 20만 행을 다 읽는 셈이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>access_type</th>
+<th>key</th>
+<th>using_index</th>
+<th>rows_examined</th>
+<th>반복 실행(5회)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이전</td>
+<td><code>index</code> (인덱스 풀스캔)</td>
+<td><code>idx_customer_status</code></td>
+<td>true</td>
+<td>199,304</td>
+<td>27.13 ~ 27.79ms</td>
+</tr>
+<tr>
+<td>이후</td>
+<td><code>ref</code></td>
+<td><code>idx_status_created</code></td>
+<td>true</td>
+<td>77,872 (추정)</td>
+<td>6.14 ~ 6.27ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>첫 실행은 <strong>138.59ms → 6.91ms</strong>였다. 콜드 상태에서 데이터 페이지를 처음 읽는 비용이 빠진 영향이 크다.</p>
+<h2 id="2-바꾼-것은-한-줄">2. 바꾼 것은 한 줄</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> idx_status_created <span class="t-kw">ON</span> orders (status, created_at);
+<span class="t-kw">ANALYZE</span> <span class="t-kw">TABLE</span> orders;</code></pre></div>
+<p><code>WHERE status = 'PAID'</code> 에 <code>COUNT(*)</code> 만 필요하니, <strong>조건 컬럼(status)을 앞에</strong> 두고 <strong>인덱스에 함께 담긴 다른 컬럼</strong>을 하나 붙였다. 이제 필요한 값이 인덱스 안에 다 있다 — <code>status</code> 도, 행 수를 세는 데 필요한 나머지도. MySQL은 데이터 페이지를 열지 않고 인덱스만 읽는다(<code>using_index: true</code>).</p>
+<p><code>using_index: true</code> 는 "쿼리를 인덱스만으로 처리했다"는 표시다. 이걸 <strong>커버링 인덱스</strong>라고 부른다. <code>EXPLAIN</code>(표 형식)에서는 <code>Extra: Using index</code> 로 나온다.</p>
+<h2 id="3-왜-빨라지나--힙-접근이-사라지기-때문">3. 왜 빨라지나 — 힙 접근이 사라지기 때문</h2>
+<p>InnoDB는 인덱스 리프에 <strong>PK 값</strong>만 들고 있고, 실제 컬럼 값은 클러스터드 인덱스(PK 순서로 쌓인 데이터 페이지)에 있다.</p>
+<ol>
+<li>보조 인덱스에서 조건에 맞는 항목을 찾는다</li>
+<li><strong>PK로 데이터 페이지를 찾아간다(랜덤 I/O)</strong> ← 비싼 부분</li>
+<li>값을 읽어서 거르고 센다</li>
+</ol>
+<p>커버링 인덱스는 2번을 없앤다. 필요한 컬럼이 인덱스에 다 있으니 <strong>1번만 하고 끝난다.</strong> 순차 읽기만 남으니 20만 행을 읽어도 6ms대가 나온다.</p>
+<p>이 원리는 세는 쿼리 말고도 그대로 통한다.</p>
+<ul>
+<li><code>SELECT status, COUNT(*) ... GROUP BY status</code> → <code>(status)</code> 인덱스만으로 정렬·집계</li>
+<li><code>SELECT customer_id, status FROM orders WHERE customer_id = ?</code> → <code>(customer_id, status)</code> 로 이미 커버링</li>
+<li>목록 화면에서 <strong>인덱스에 있는 컬럼 몇 개만</strong> 보여줄 때 (<code>id, created_at, status</code>) → <code>(created_at, id, status)</code> 같은 순서로 커버링 가능</li>
+</ul>
+<h2 id="4-커버링이-안-되는-흔한-경우">4. 커버링이 안 되는 흔한 경우</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>이유</th>
+<th>대안</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT *</code></td>
+<td>모든 컬럼을 인덱스에 넣을 수 없다</td>
+<td>화면에 필요한 컬럼만 명시</td>
+</tr>
+<tr>
+<td><code>SELECT body FROM posts WHERE ...</code> 같은 긴 텍스트</td>
+<td>TEXT/BLOB은 인덱스에 못 넣는다</td>
+<td>PK만 커버링으로 뽑고 2차 조회(지연 조인)</td>
+</tr>
+<tr>
+<td><code>WHERE status = ? ORDER BY created_at DESC</code> 에 <code>(status)</code> 만</td>
+<td>정렬 컬럼이 인덱스 밖</td>
+<td><code>(status, created_at)</code> 로 정렬까지 커버</td>
+</tr>
+<tr>
+<td>인덱스에 없는 집계 함수 (<code>SUM(amount)</code>)</td>
+<td><code>amount</code> 가 인덱스에 없음</td>
+<td><code>(status, amount)</code> 또는 집계 테이블</td>
+</tr>
+<tr>
+<td>조건이 여러 개인데 각각 다른 컬럼</td>
+<td>하나의 인덱스로 다 못 담음</td>
+<td>쿼리 목록 보고 인덱스 1~2개로 압축</td>
+</tr>
+</tbody>
+</table></div>
+<p>특히 <code>SELECT *</code> 는 커버링을 <strong>구조적으로 불가능하게</strong> 만든다. 세는 쿼리·존재 확인(<code>EXISTS</code>)·목록 첫 페이지는 컬럼을 명시하는 것만으로도 커버링이 열린다.</p>
+<h2 id="5-주의-통계-추정치는-실제와-다르다">5. 주의: 통계 추정치는 실제와 다르다</h2>
+<p>이후 실행계획의 <code>rows_examined_per_scan</code> 은 <strong>77,872</strong>인데 실제로는 40,000행이다. InnoDB의 인덱스 통계는 페이지 샘플링으로 만들기 때문에, 값 분포가 고를수록 추정이 어긋난다.</p>
+<ul>
+<li>이 숫자는 <strong>비용 계산용 추정</strong>이지 실제 읽은 행 수가 아니다. 실제 값은 <code>EXPLAIN ANALYZE</code> 의 <code>actual rows</code> 로 본다.</li>
+<li>추정이 크게 틀리면 옵티마이저가 다른(더 나쁜) 계획을 고를 수 있다. <code>ANALYZE TABLE</code> 로 통계를 갱신하고, 그래도 틀리면 히스토그램(<code>ANALYZE TABLE ... UPDATE HISTOGRAM ON status</code>)을 쓴다.</li>
+</ul>
+<h2 id="6-커버링-인덱스의-값과-비용">6. 커버링 인덱스의 값과 비용</h2>
+<p><strong>얻는 것</strong></p>
+<ul>
+<li>세는 쿼리·목록 조회에서 랜덤 I/O 제거 (이 실측에서 반복 4.4배, 콜드 20배)</li>
+<li>읽는 페이지 수 감소 → 버퍼 풀에 다른 데이터가 남는다</li>
+</ul>
+<p><strong>내는 것</strong></p>
+<ul>
+<li>인덱스가 하나 늘면 <strong>INSERT/UPDATE/DELETE 마다 그 인덱스도 갱신</strong>된다. 쓰기 많은 테이블에 커버링용 인덱스를 여러 개 만들면 쓰기가 느려진다.</li>
+<li>인덱스 크기만큼 디스크·버퍼 풀을 먹는다. 위 실측 테이블은 데이터 13.5MB · 인덱스 15.1MB로 <strong>인덱스가 데이터보다 크다</strong>. 컬럼을 더 넣으면 더 커진다.</li>
+<li>컬럼을 추가할 때는 <a href="/tools/db-size-calc/">용량 계산기</a>로 늘어날 크기를 먼저 재 본다.</li>
+</ul>
+<p>그래서 순서는 항상 이렇다: <strong>자주 도는 쿼리 목록 → 필요한 컬럼만 → 인덱스 1~2개 → 바꾼 뒤 같은 데이터로 재측정.</strong></p>
+<h2 id="7-재현용-체크리스트">7. 재현용 체크리스트</h2>
+<ol>
+<li>대상 쿼리를 <code>performance_schema</code> digest 기준으로 고정한다 (상위 10개).</li>
+<li><code>EXPLAIN FORMAT=JSON</code> 에서 <code>access_type</code> 이 <code>ALL</code>/<code>index</code> 인지 본다. 둘 다 넓게 읽는 것이다.</li>
+<li><code>using_index</code> 가 <code>false</code> 면 힙 접근이 있다는 뜻 — 필요한 컬럼을 모아 커버링 후보를 만든다.</li>
+<li><code>SELECT *</code> 를 컬럼 명시로 바꾼다.</li>
+<li>인덱스 추가 → <code>ANALYZE TABLE</code> → <strong>같은 데이터로 5회 반복 측정</strong>한다(첫 실행과 반복 실행을 나눠 기록).</li>
+<li>쓰기 부하가 있는 테이블이면 인덱스 추가 전후의 INSERT 지연도 같이 잰다.</li>
+</ol>
+<blockquote>
+<p>이 글의 수치는 2026-12-16에 같은 컨테이너에서 <code>DROP INDEX</code> → 5회 측정 → <code>CREATE INDEX</code> → 5회 측정 순으로 잰 값이다. 절대 시간은 장비에 따라 달라지지만, <strong>읽는 행 수(199,304 → 77,872 추정)와 <code>using_index</code> 변화</strong>는 장비와 무관하게 재현된다.</p>
+</blockquote>]]></content:encoded>
+  </item>
   <item>
     <title>oracle rman bct 증분백업</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</link>

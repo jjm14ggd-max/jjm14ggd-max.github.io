@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#DBA — 미니데이터</title>
-<meta name="description" content="DBA 태그의 글 28편">
+<meta name="description" content="DBA 태그의 글 30편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#DBA — 미니데이터">
-<meta property="og:description" content="DBA 태그의 글 28편">
+<meta property="og:description" content="DBA 태그의 글 30편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/DBA/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -40,10 +40,36 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#DBA</h1>
-  <p class="lede">28편의 글</p>
+  <p class="lede">30편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|EXPLAIN ANALYZE|DBA|장애대응">
+  <div class="cards"><article class="card" data-tags="MySQL|인덱스|실행계획|SQL 튜닝|DBA|성능">
+  <a class="card-hit" href="/posts/2026-12-16-mysql-index-not-used-5-cases/">
+    <div class="card-top">
+      <time datetime="2026-12-16">2026.12.16</time>
+      <span class="dot"></span>
+      <span>10분</span>
+      <span class="series">실무 튜닝 체크리스트 03 · 인덱스 미사용 진단</span>
+    </div>
+    <h2>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</h2>
+    <p class="card-desc">인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.</p>
+    <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#인덱스</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span><span class="tag">#성능</span></div>
+  </a>
+</article>
+<article class="card" data-tags="MySQL|커버링 인덱스|COUNT|실행계획|SQL 튜닝|DBA">
+  <a class="card-hit" href="/posts/2026-12-16-covering-index-count/">
+    <div class="card-top">
+      <time datetime="2026-12-16">2026.12.16</time>
+      <span class="dot"></span>
+      <span>6분</span>
+      <span class="series">실무 튜닝 체크리스트 04 · 커버링 인덱스</span>
+    </div>
+    <h2>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)</h2>
+    <p class="card-desc">상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.</p>
+    <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#커버링 인덱스</span><span class="tag">#COUNT</span><span class="tag">#실행계획</span><span class="tag">#SQL 튜닝</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|실행계획|SQL 튜닝|EXPLAIN ANALYZE|DBA|장애대응">
   <a class="card-hit" href="/posts/2026-12-15-explain-analyze-5min-bottleneck/">
     <div class="card-top">
       <time datetime="2026-12-15">2026.12.15</time>

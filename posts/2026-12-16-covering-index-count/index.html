@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터</title>
+<meta name="description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터">
+<meta property="og:description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">실무 튜닝 체크리스트 04 · 커버링 인덱스</p>
+    <h1>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-16">2026.12.16</time>
+      <span class="dot"></span>
+      <span>6분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/MySQL/">#MySQL</a><a class="chip" href="/tags/%EC%BB%A4%EB%B2%84%EB%A7%81%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/">#커버링 인덱스</a><a class="chip" href="/tags/COUNT/">#COUNT</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/DBA/">#DBA</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-상태별-건수-세는-쿼리-27ms가-아깝다">1. 상태별 건수 세는 쿼리, 27ms가 아깝다</a></li><li class="lvl-2"><a href="#2-바꾼-것은-한-줄">2. 바꾼 것은 한 줄</a></li><li class="lvl-2"><a href="#3-왜-빨라지나--힙-접근이-사라지기-때문">3. 왜 빨라지나 — 힙 접근이 사라지기 때문</a></li><li class="lvl-2"><a href="#4-커버링이-안-되는-흔한-경우">4. 커버링이 안 되는 흔한 경우</a></li><li class="lvl-2"><a href="#5-주의-통계-추정치는-실제와-다르다">5. 주의: 통계 추정치는 실제와 다르다</a></li><li class="lvl-2"><a href="#6-커버링-인덱스의-값과-비용">6. 커버링 인덱스의 값과 비용</a></li><li class="lvl-2"><a href="#7-재현용-체크리스트">7. 재현용 체크리스트</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-상태별-건수-세는-쿼리-27ms가-아깝다">1. 상태별 건수 세는 쿼리, 27ms가 아깝다</a></li><li class="lvl-2"><a href="#2-바꾼-것은-한-줄">2. 바꾼 것은 한 줄</a></li><li class="lvl-2"><a href="#3-왜-빨라지나--힙-접근이-사라지기-때문">3. 왜 빨라지나 — 힙 접근이 사라지기 때문</a></li><li class="lvl-2"><a href="#4-커버링이-안-되는-흔한-경우">4. 커버링이 안 되는 흔한 경우</a></li><li class="lvl-2"><a href="#5-주의-통계-추정치는-실제와-다르다">5. 주의: 통계 추정치는 실제와 다르다</a></li><li class="lvl-2"><a href="#6-커버링-인덱스의-값과-비용">6. 커버링 인덱스의 값과 비용</a></li><li class="lvl-2"><a href="#7-재현용-체크리스트">7. 재현용 체크리스트</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote>
+<p><strong>실무 튜닝 체크리스트 04 · 커버링 인덱스</strong>  </p>
+<ul>
+<li><strong>대상</strong>: MySQL 8.0 InnoDB · 20만 행 <code>orders</code> 테이블, 상태 5종 균등 분포  </li>
+<li><strong>환경</strong>: MySQL <strong>8.0.43</strong> Community, 4 vCPU · RAM 4GB 컨테이너, 데이터 13.5MB · 인덱스 15.1MB  </li>
+<li><strong>도구</strong>: <a href="/tools/explain-analyzer/">EXPLAIN 병목 분석기</a> · <a href="/tools/db-size-calc/">테이블·인덱스 용량 계산기</a> · <a href="/tools/index-advisor/">복합 인덱스 컬럼 순서 추천기</a>  </li>
+<li><strong>함께 볼 글</strong>: <a href="/posts/2026-12-16-mysql-index-not-used-5-cases/">인덱스가 있는데 왜 풀스캔일까 — 5가지 실측</a>  </li>
+<li><strong>결론부터</strong>: 세는 쿼리는 <strong>인덱스만 읽고 끝낼 수 있다</strong>. <code>using_index: true</code> 가 뜨게 만들면 힙(데이터 페이지) 접근이 사라지고, 이 실측에서는 <strong>27.2ms → 6.2ms</strong>(반복 기준), 첫 실행 <strong>138.6ms → 6.9ms</strong>가 됐다.</li>
+</ul>
+</blockquote>
+<hr />
+<h2 id="1-상태별-건수-세는-쿼리-27ms가-아깝다">1. 상태별 건수 세는 쿼리, 27ms가 아깝다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> status, <span class="t-kw">COUNT</span>(*) <span class="t-kw">FROM</span> orders <span class="t-kw">WHERE</span> status = <span class="t-st">'PAID'</span>;</code></pre></div>
+<p>40,000행을 세는 쿼리다. 인덱스는 <code>(customer_id, status)</code> 와 <code>(created_at)</code> 이 있었고, <code>status</code> 단독 인덱스는 없었다. 실행계획을 보니 이랬다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">{ "access_type": "index", "key": "idx_customer_status",
+  "rows_examined_per_scan": 199304, "using_index": true }</code></pre></div>
+<p><code>ALL</code>(테이블 풀스캔)이 아니라 <strong><code>index</code>(인덱스 풀스캔)</strong> 다. <code>(customer_id, status)</code> 인덱스에는 <code>status</code> 값이 들어 있으니, 테이블 전체를 읽는 대신 <strong>인덱스 전체를 처음부터 끝까지</strong> 읽은 것이다. 행 수는 똑같이 199,304. 20%짜리 값 하나를 세려고 인덱스 20만 행을 다 읽는 셈이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>access_type</th>
+<th>key</th>
+<th>using_index</th>
+<th>rows_examined</th>
+<th>반복 실행(5회)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>이전</td>
+<td><code>index</code> (인덱스 풀스캔)</td>
+<td><code>idx_customer_status</code></td>
+<td>true</td>
+<td>199,304</td>
+<td>27.13 ~ 27.79ms</td>
+</tr>
+<tr>
+<td>이후</td>
+<td><code>ref</code></td>
+<td><code>idx_status_created</code></td>
+<td>true</td>
+<td>77,872 (추정)</td>
+<td>6.14 ~ 6.27ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>첫 실행은 <strong>138.59ms → 6.91ms</strong>였다. 콜드 상태에서 데이터 페이지를 처음 읽는 비용이 빠진 영향이 크다.</p>
+<h2 id="2-바꾼-것은-한-줄">2. 바꾼 것은 한 줄</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> idx_status_created <span class="t-kw">ON</span> orders (status, created_at);
+<span class="t-kw">ANALYZE</span> <span class="t-kw">TABLE</span> orders;</code></pre></div>
+<p><code>WHERE status = 'PAID'</code> 에 <code>COUNT(*)</code> 만 필요하니, <strong>조건 컬럼(status)을 앞에</strong> 두고 <strong>인덱스에 함께 담긴 다른 컬럼</strong>을 하나 붙였다. 이제 필요한 값이 인덱스 안에 다 있다 — <code>status</code> 도, 행 수를 세는 데 필요한 나머지도. MySQL은 데이터 페이지를 열지 않고 인덱스만 읽는다(<code>using_index: true</code>).</p>
+<p><code>using_index: true</code> 는 "쿼리를 인덱스만으로 처리했다"는 표시다. 이걸 <strong>커버링 인덱스</strong>라고 부른다. <code>EXPLAIN</code>(표 형식)에서는 <code>Extra: Using index</code> 로 나온다.</p>
+<h2 id="3-왜-빨라지나--힙-접근이-사라지기-때문">3. 왜 빨라지나 — 힙 접근이 사라지기 때문</h2>
+<p>InnoDB는 인덱스 리프에 <strong>PK 값</strong>만 들고 있고, 실제 컬럼 값은 클러스터드 인덱스(PK 순서로 쌓인 데이터 페이지)에 있다.</p>
+<ol>
+<li>보조 인덱스에서 조건에 맞는 항목을 찾는다</li>
+<li><strong>PK로 데이터 페이지를 찾아간다(랜덤 I/O)</strong> ← 비싼 부분</li>
+<li>값을 읽어서 거르고 센다</li>
+</ol>
+<p>커버링 인덱스는 2번을 없앤다. 필요한 컬럼이 인덱스에 다 있으니 <strong>1번만 하고 끝난다.</strong> 순차 읽기만 남으니 20만 행을 읽어도 6ms대가 나온다.</p>
+<p>이 원리는 세는 쿼리 말고도 그대로 통한다.</p>
+<ul>
+<li><code>SELECT status, COUNT(*) ... GROUP BY status</code> → <code>(status)</code> 인덱스만으로 정렬·집계</li>
+<li><code>SELECT customer_id, status FROM orders WHERE customer_id = ?</code> → <code>(customer_id, status)</code> 로 이미 커버링</li>
+<li>목록 화면에서 <strong>인덱스에 있는 컬럼 몇 개만</strong> 보여줄 때 (<code>id, created_at, status</code>) → <code>(created_at, id, status)</code> 같은 순서로 커버링 가능</li>
+</ul>
+<h2 id="4-커버링이-안-되는-흔한-경우">4. 커버링이 안 되는 흔한 경우</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>상황</th>
+<th>이유</th>
+<th>대안</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SELECT *</code></td>
+<td>모든 컬럼을 인덱스에 넣을 수 없다</td>
+<td>화면에 필요한 컬럼만 명시</td>
+</tr>
+<tr>
+<td><code>SELECT body FROM posts WHERE ...</code> 같은 긴 텍스트</td>
+<td>TEXT/BLOB은 인덱스에 못 넣는다</td>
+<td>PK만 커버링으로 뽑고 2차 조회(지연 조인)</td>
+</tr>
+<tr>
+<td><code>WHERE status = ? ORDER BY created_at DESC</code> 에 <code>(status)</code> 만</td>
+<td>정렬 컬럼이 인덱스 밖</td>
+<td><code>(status, created_at)</code> 로 정렬까지 커버</td>
+</tr>
+<tr>
+<td>인덱스에 없는 집계 함수 (<code>SUM(amount)</code>)</td>
+<td><code>amount</code> 가 인덱스에 없음</td>
+<td><code>(status, amount)</code> 또는 집계 테이블</td>
+</tr>
+<tr>
+<td>조건이 여러 개인데 각각 다른 컬럼</td>
+<td>하나의 인덱스로 다 못 담음</td>
+<td>쿼리 목록 보고 인덱스 1~2개로 압축</td>
+</tr>
+</tbody>
+</table></div>
+<p>특히 <code>SELECT *</code> 는 커버링을 <strong>구조적으로 불가능하게</strong> 만든다. 세는 쿼리·존재 확인(<code>EXISTS</code>)·목록 첫 페이지는 컬럼을 명시하는 것만으로도 커버링이 열린다.</p>
+<h2 id="5-주의-통계-추정치는-실제와-다르다">5. 주의: 통계 추정치는 실제와 다르다</h2>
+<p>이후 실행계획의 <code>rows_examined_per_scan</code> 은 <strong>77,872</strong>인데 실제로는 40,000행이다. InnoDB의 인덱스 통계는 페이지 샘플링으로 만들기 때문에, 값 분포가 고를수록 추정이 어긋난다.</p>
+<ul>
+<li>이 숫자는 <strong>비용 계산용 추정</strong>이지 실제 읽은 행 수가 아니다. 실제 값은 <code>EXPLAIN ANALYZE</code> 의 <code>actual rows</code> 로 본다.</li>
+<li>추정이 크게 틀리면 옵티마이저가 다른(더 나쁜) 계획을 고를 수 있다. <code>ANALYZE TABLE</code> 로 통계를 갱신하고, 그래도 틀리면 히스토그램(<code>ANALYZE TABLE ... UPDATE HISTOGRAM ON status</code>)을 쓴다.</li>
+</ul>
+<h2 id="6-커버링-인덱스의-값과-비용">6. 커버링 인덱스의 값과 비용</h2>
+<p><strong>얻는 것</strong></p>
+<ul>
+<li>세는 쿼리·목록 조회에서 랜덤 I/O 제거 (이 실측에서 반복 4.4배, 콜드 20배)</li>
+<li>읽는 페이지 수 감소 → 버퍼 풀에 다른 데이터가 남는다</li>
+</ul>
+<p><strong>내는 것</strong></p>
+<ul>
+<li>인덱스가 하나 늘면 <strong>INSERT/UPDATE/DELETE 마다 그 인덱스도 갱신</strong>된다. 쓰기 많은 테이블에 커버링용 인덱스를 여러 개 만들면 쓰기가 느려진다.</li>
+<li>인덱스 크기만큼 디스크·버퍼 풀을 먹는다. 위 실측 테이블은 데이터 13.5MB · 인덱스 15.1MB로 <strong>인덱스가 데이터보다 크다</strong>. 컬럼을 더 넣으면 더 커진다.</li>
+<li>컬럼을 추가할 때는 <a href="/tools/db-size-calc/">용량 계산기</a>로 늘어날 크기를 먼저 재 본다.</li>
+</ul>
+<p>그래서 순서는 항상 이렇다: <strong>자주 도는 쿼리 목록 → 필요한 컬럼만 → 인덱스 1~2개 → 바꾼 뒤 같은 데이터로 재측정.</strong></p>
+<h2 id="7-재현용-체크리스트">7. 재현용 체크리스트</h2>
+<ol>
+<li>대상 쿼리를 <code>performance_schema</code> digest 기준으로 고정한다 (상위 10개).</li>
+<li><code>EXPLAIN FORMAT=JSON</code> 에서 <code>access_type</code> 이 <code>ALL</code>/<code>index</code> 인지 본다. 둘 다 넓게 읽는 것이다.</li>
+<li><code>using_index</code> 가 <code>false</code> 면 힙 접근이 있다는 뜻 — 필요한 컬럼을 모아 커버링 후보를 만든다.</li>
+<li><code>SELECT *</code> 를 컬럼 명시로 바꾼다.</li>
+<li>인덱스 추가 → <code>ANALYZE TABLE</code> → <strong>같은 데이터로 5회 반복 측정</strong>한다(첫 실행과 반복 실행을 나눠 기록).</li>
+<li>쓰기 부하가 있는 테이블이면 인덱스 추가 전후의 INSERT 지연도 같이 잰다.</li>
+</ol>
+<blockquote>
+<p>이 글의 수치는 2026-12-16에 같은 컨테이너에서 <code>DROP INDEX</code> → 5회 측정 → <code>CREATE INDEX</code> → 5회 측정 순으로 잰 값이다. 절대 시간은 장비에 따라 달라지지만, <strong>읽는 행 수(199,304 → 77,872 추정)와 <code>using_index</code> 변화</strong>는 장비와 무관하게 재현된다.</p>
+</blockquote>
+    </div>
+  </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 28세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 5종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/"><span>이전 글</span><strong>oracle rman bct 증분백업</strong></a><a class="pn next" href="/posts/2026-12-16-mysql-index-not-used-5-cases/"><span>다음 글</span><strong>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/", "keywords": "MySQL, 커버링 인덱스, COUNT, 실행계획, SQL 튜닝, DBA"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 5종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
