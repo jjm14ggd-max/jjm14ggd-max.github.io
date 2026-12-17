@@ -9,7 +9,7 @@ summary: "부업 파이프라인을 개인 AI 비서 피클에게 12일 맡기�
 > **기록 · AI 도구 활용기 · 필명 미니데이터**
 > 환경: 피클(Pickle) 개인 AI 비서 + 백그라운드 작업 슬롯
 > 요약: 무엇을 맡겼고 무엇이 실제로 돌아왔는지만 적었습니다. 도구 소개가 아니라 12일치 작업 일지입니다.
-> 초대: 피클 **선착순 5명 한정 · 대기 없이 바로 시작** → [pickle.com/i/8558R5LFKW5W](https://pickle.com/i/8558R5LFKW5W) · 네이버 버드 → [bird.naver.com/invite/BIRD-N3SNJBWG](https://bird.naver.com/invite/BIRD-N3SNJBWG)
+> 초대: 피클 **선착순 5명 한정 · 대기 없이 바로 시작** → [pickle.com/i/8558R5LFKW5W](https://pickle.com/i/8558R5LFKW5W) · 네이버 버드 새 초대 링크 → [bird.naver.com/invite/BIRD-H2P3R764](https://bird.naver.com/invite/BIRD-H2P3R764) · [bird.naver.com/invite/BIRD-N3SNJBWG](https://bird.naver.com/invite/BIRD-N3SNJBWG)
 
 ---
 
@@ -73,9 +73,11 @@ summary: "부업 파이프라인을 개인 AI 비서 피클에게 12일 맡기�
 
 같은 방식으로 초대 링크를 받는 도구가 하나 더 있습니다. 네이버의 개인형 AI 에이전트 **버드(Bird)** 입니다. 링크로 들어가면 대기 없이 시작할 수 있다고 안내되고, 만 19세 이상 본인인증을 마친 네이버 계정이 필요합니다. 1회용 링크라 한 사람이 쓰면 닫힙니다.
 
-> 네이버 버드 초대 링크: [https://bird.naver.com/invite/BIRD-N3SNJBWG](https://bird.naver.com/invite/BIRD-N3SNJBWG)
+> 네이버 버드 새 초대 링크(1회용): [https://bird.naver.com/invite/BIRD-H2P3R764](https://bird.naver.com/invite/BIRD-H2P3R764)
+>
+> 네이버 버드 이전 초대 링크(1회용): [https://bird.naver.com/invite/BIRD-N3SNJBWG](https://bird.naver.com/invite/BIRD-N3SNJBWG)
 
-**대가성 안내:** 이 링크로 가입이 완료되면 저도 이용량 초기화 혜택을 받습니다. 가입하시는 분께 비용이 드는 것은 없습니다.
+**대가성 안내:** 이 링크로 가입이 완료되면 링크 공유자(저)에게도 이용량 초기화 혜택이 지급됩니다. 가입하시는 분께 비용이 드는 것은 없습니다.
 
 버드는 쇼핑·예약·지도·일정처럼 국내 서비스에 붙은 일을 대화로 처리하는 쪽에 강하고, 피클처럼 파일·코드·브라우저를 직접 다루는 작업은 이 블로그의 글들이 다루는 영역입니다. 두 도구를 같은 일에 겹쳐 쓰기보다, 국내 예약·쇼핑은 버드에, 제작·배포·등록은 피클에 두는 식으로 나눠 쓰고 있습니다.
 
