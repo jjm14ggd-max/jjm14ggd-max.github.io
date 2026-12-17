@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>#PostgreSQL — 미니데이터</title>
-<meta name="description" content="PostgreSQL 태그의 글 39편">
+<meta name="description" content="PostgreSQL 태그의 글 40편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#PostgreSQL — 미니데이터">
-<meta property="og:description" content="PostgreSQL 태그의 글 39편">
+<meta property="og:description" content="PostgreSQL 태그의 글 40편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/PostgreSQL/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -40,10 +40,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#PostgreSQL</h1>
-  <p class="lede">39편의 글</p>
+  <p class="lede">40편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Oracle|PostgreSQL|SQL 튜닝|장애 대응|데이터 모델링">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|autovacuum|VACUUM|bloat|실행계획|DBA">
+  <a class="card-hit" href="/posts/2026-12-17-pg-autovacuum-threshold-tuning/">
+    <div class="card-top">
+      <time datetime="2026-12-17">2026.12.17</time>
+      <span class="dot"></span>
+      <span>7분</span>
+      <span class="series">실무 튜닝 체크리스트 05 · autovacuum 임계값</span>
+    </div>
+    <h2>autovacuum이 3만 건을 그냥 두고 간 이유 — 임계값 50 + 0.2×N 실측 (PostgreSQL 16.2)</h2>
+    <p class="card-desc">20만 행 테이블에서 15%(3만 건)를 지웠는데 autovacuum이 60초 동안 아무것도 하지 않았다. 이유는 기본 임계값 공식(50 + 0.2 × reltuples = 40,050건)이다. 테이블별 scale_factor를 0.02로 낮춰 20초 만에 30,000건을 회수한 기록, 그리고 임계값을 낮춰도 안 지워질 때의 진짜 원인(긴 트랜잭션의 xmin)을 6회 연속 무효 배큠 로그로 확인한 실측.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#autovacuum</span><span class="tag">#VACUUM</span><span class="tag">#bloat</span><span class="tag">#실행계획</span><span class="tag">#DBA</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|PostgreSQL|SQL 튜닝|장애 대응|데이터 모델링">
   <a class="card-hit" href="/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/">
     <div class="card-top">
       <time datetime="2026-12-15">2026.12.15</time>

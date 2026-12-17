@@ -88,8 +88,8 @@ STICKER_PACKS = [
     },
     {
         "tag": "LINE 스토어",
-        "title": "캐릭터 이모티콘 28세트 판매 중",
-        "desc": "복돌이·말랑판다 포포·찹쌀이·도트냥·시루까지 전부 24컷 세트. 지금 LINE 스토어에서 28세트가 판매 중이고, 2,500원부터 전 지역에서 씁니다. 신작 아기 고양이 '말랑이'는 심사 중입니다.",
+        "title": "캐릭터 이모티콘 32세트 공개 중",
+        "desc": "복돌이·말랑판다 포포·찹쌀이·도트냥·시루까지 전부 24컷 세트. 지금 LINE 스토어에 32세트가 공개돼 있고(등록은 42세트, 신작은 순차 반영), 2,500원부터 전 지역에서 씁니다. 신작 아기 고양이 '말랑이'는 심사 중입니다.",
         "price": "2,500원~",
         "buy": [("LINE에서 보기", LINE_AUTHOR)],
         "note": "카톡·라인 대화에 바로 쓰는 스티커. 심사가 끝난 신작은 같은 작가 페이지에 자동으로 올라갑니다.",
@@ -247,7 +247,7 @@ FREE = [
     },
 ]
 
-# LINE 판매 중 캐릭터 쇼케이스 (2026-12-16 작가 페이지 기준 28세트 중 대표 10종)
+# LINE 판매 중 캐릭터 쇼케이스 (2026-12-17 작가 페이지 기준 32세트 중 대표 10종)
 SHOWCASE = [
     ("bokdol", "복돌이", "리액션 24컷"),
     ("chapssal", "찹쌀이", "병맛 무표정 펜낙서"),
@@ -358,7 +358,7 @@ def _showcase(free_url):
     )
     return ('<ul class="show">' + lis + '</ul>'
             '<div class="show-foot">'
-            f'<a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE에서 28세트 전체 보기 →</a>'
+            f'<a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE에서 32세트 전체 보기 →</a>'
             '<a class="ghost" href="/tools/">무료 DBA 도구 5종</a>'
             f'<a class="ghost" href="{free_url}">무료 $0 랩 받기</a>'
             '</div>'
@@ -368,7 +368,7 @@ def _showcase(free_url):
 
 def render_shop(page, url_path):
     title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
-    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 28세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
+    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 32세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
             "로파이 BGM과 무료 웹 도구까지 한 페이지에서 고르는 통합 샵.")
     url = "https://jjm14ggd-max.github.io/shop/"
 
@@ -387,7 +387,7 @@ def render_shop(page, url_path):
     <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
        실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
     <ul class="quick">
-      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>28세트</b></a></li>
+      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>32세트</b></a></li>
       <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
@@ -398,7 +398,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec">
     <h2>지금 팔리는 캐릭터</h2>
-    <p class="sec-sub">LINE 스토어에서 판매 중인 28세트 중 대표 10종. 눌러서 실제 스티커를 보세요.</p>
+    <p class="sec-sub">LINE 스토어에 공개된 32세트 중 대표 10종. 눌러서 실제 스티커를 보세요.</p>
     {show}
   </section>
 
