@@ -115,6 +115,10 @@
       add("critical", "XID 경고 구간(남은 4천만 미만)",
         "age " + fmtInt(xidAge) + " — 경고 임계값을 지났습니다. anti-wraparound vacuum 이 따라오지 못하고 있습니다.",
         "pg_stat_activity 의 idle in transaction, pg_prepared_xacts, 복제 슬롯, standby 피드백에서 horizon 을 잡는 대상을 먼저 제거하세요.");
+    } else if (pctFreeze >= 100) {
+      add("critical", "XID 나이가 강제 vacuum 지점을 넘었습니다 (" + pct(pctFreeze) + ")",
+        "age " + fmtInt(xidAge) + " 가 autovacuum_freeze_max_age " + fmtInt(freezeMax) + " 를 넘었습니다. 지금쯤 anti-wraparound vacuum 이 강제로 떠 있어야 하고, 큰 테이블에서는 그 자체가 부하가 됩니다.",
+        "pg_stat_progress_vacuum 과 워커 수를 확인하고, horizon 을 잡는 세션(idle in transaction·prepared xact·복제 슬롯)을 먼저 정리하세요.");
     } else if (pctFreeze >= 80) {
       add("warn", "XID 나이가 autovacuum_freeze_max_age 의 " + pct(pctFreeze),
         "age " + fmtInt(xidAge) + " / " + fmtInt(freezeMax) + ". 이 값을 넘기면 autovacuum 이 강제로 anti-wraparound vacuum 을 띄웁니다(부하가 큰 테이블에서는 그 자체가 장애가 됩니다).",

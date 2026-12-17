@@ -1065,12 +1065,9 @@ def render_vacuum(page, url_path):
           <label class="fld"><span class="fld-label">analyze scale factor</span>
             <input type="number" id="vb-anascale" min="0" max="1" step="0.01" value="0.05" aria-label="테이블 analyze scale factor">
           </label>
-        </div>
-        <div class="row3" style="margin-top:10px">
           <label class="fld"><span class="fld-label">analyze threshold</span>
             <input type="number" id="vb-anath" min="0" step="100" value="500" aria-label="테이블 analyze threshold">
           </label>
-          <div class="fld"></div><div class="fld"></div>
         </div>
 
         <details class="calc" style="margin-top:14px">
