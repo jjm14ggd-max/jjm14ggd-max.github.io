@@ -231,7 +231,7 @@ def cta_block():
   <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
   <div class="cta-grid">{cards_html}</div>
   <p style="margin-top:12px;font-size:13px;color:var(--muted)">
-    카톡에 쓰는 캐릭터 이모티콘 <b>28세트</b> — <a href="https://store.line.me/stickershop/author/6897645" target="_blank" rel="noopener">LINE 스토어 '미니데이터'</a><br>
+    카톡에 쓰는 캐릭터 이모티콘 <b>40여 세트</b> — <a href="https://store.line.me/stickershop/author/6897645" target="_blank" rel="noopener">LINE 스토어 '미니데이터'</a><br>
     캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a> ·
     <a href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener">무료 $0 실습 랩 받기</a><br>
     Ko-fi 상점 — <a href="{attr(shop_url)}" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a> ·
