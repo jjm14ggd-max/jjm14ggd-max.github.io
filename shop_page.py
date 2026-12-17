@@ -267,6 +267,20 @@ KMONG_KITS = [
     },
 ]
 
+PLAYBOOK = [
+    {
+        "tag": "새 자료 · PDF 62쪽",
+        "title": "AI 비서와 8일, 무자본 디지털 부업 5개 파이프라인 ($9.99)",
+        "desc": "초기 자본 0원에서 8일 동안 실제로 세운 다섯 트랙(이모티콘·다꾸 PNG·로파이 BGM·크몽 전자책·체험단 구매평)의 규격·심사·한도 우회 기록. 본문 62쪽에 LINE 24컷 규격, Payhip 99% 멈춤의 분할 기준, Gumroad 하루 10개·크몽 하루 5건 한도, 크몽 3단 가격 실수령 계산까지. 부록으로 프롬프트 20선, 플랫폼 마스터 시트(CSV·XLSX), 7일 런칭 체크리스트를 함께 드립니다.",
+        "price": "$9.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/ec291fcc26"),
+            ("Payhip", "https://payhip.com/b/XeSDy"),
+        ],
+        "note": "매출 0원에서 쓴 책이라 수익 인증은 없습니다. 수수료·규격·한도는 2026년 12월 확인 값이고 본문에 확인일을 적었습니다. 크몽 3단(19,000/39,000/59,000원)은 등록 준비 중입니다.",
+    },
+]
+
 DBA_KITS = [
     {
         "tag": "B안 · DBA 실무",
@@ -557,6 +571,12 @@ def render_shop(page, url_path):
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>새 자료 — AI 비서와 8일, 부업 5개 파이프라인</h2>
+    <p class="sec-sub">8일 동안 직접 부딪힌 규격·심사·한도 기록을 출판사 에디션 PDF 62쪽으로 묶었습니다. 프롬프트 20선과 플랫폼 마스터 시트, 7일 체크리스트가 함께 들어 있습니다.</p>
+    {_cards(PLAYBOOK, url_path)}
   </section>
 
   <section class="shop-sec">
