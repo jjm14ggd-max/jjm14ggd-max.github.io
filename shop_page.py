@@ -40,6 +40,42 @@ STICKER_PACKS = [
     },
     {
         "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "아기 돼지 '단추' 굿노트 스티커 24종 ($3.99)",
+        "desc": "통통한 아기 돼지 단추 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 매일 쓰는 표정 24컷.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/feb8d94622"),
+            ("Payhip", "https://payhip.com/b/1Ioew"),
+            ("Gumroad", "https://minidata.gumroad.com/l/danchu-baby-pig-goodnotes-stickers"),
+        ],
+        "note": "둥근 콩눈·볼터치·작은 버튼 코. 포근한 파스텔 핑크 손그림 세트입니다.",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "아기 공룡 '몽룡이' 굿노트 스티커 24종 ($3.99)",
+        "desc": "말랑말랑 민트빛 아기 공룡 몽룡이 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 대사 6컷.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/c52540281e"),
+            ("Payhip", "https://payhip.com/b/OWVZn"),
+            ("Gumroad", "https://minidata.gumroad.com/l/mongryongi-baby-dino-goodnotes-stickers"),
+        ],
+        "note": "안녕! · 힝.. · 잘자 · 냠냠 · 고마워 · 퇴근! 6컷 대사와 무대사 리액션 18컷.",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "Y2K 홀로그램 스티커 PNG 20종 ($3.99)",
+        "desc": "크롬 별·홀로그램 나비·플립폰·디스코볼·무표정 달걀 캐릭터까지 Y2K 감성 투명 PNG 20장(짧은 축 1000px·150dpi).",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/f2ab317ca0"),
+            ("Payhip", "https://payhip.com/b/pKjCl"),
+            ("Gumroad", "https://minidata.gumroad.com/l/y2k-holographic-sticker-png-pack"),
+        ],
+        "note": "다꾸·굿노트·인스타 스토리·썸네일에 그대로 쓰는 홀로그램 클립아트 20종(3개 ZIP 분할).",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "테크·생산성 아이콘 PNG 20종 ($4.99)",
         "desc": "서버·클라우드·DB·API·보안·대시보드·로켓·팀워크까지 1500px 투명 PNG 20장. 발표자료·노션·피치덱에 바로.",
         "price": "$4.99",
@@ -189,6 +225,7 @@ FREE = [
         "buy": [
             ("Ko-fi에서 받기", "https://ko-fi.com/s/d5a2a67d9c"),
             ("Payhip에서 받기", "https://payhip.com/b/Maopr"),
+            ("Gumroad에서 받기", "https://minidata.gumroad.com/l/free-postgresql-vacuum-mini-lab"),
         ],
         "note": "가입 없이 내려받습니다. 자료 본문은 한국어, 코드·SQL·CLI는 영문입니다.",
     },
