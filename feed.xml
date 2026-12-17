@@ -6,7 +6,7 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Wed, 16 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Thu, 17 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
     <title>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</link>
