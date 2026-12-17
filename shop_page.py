@@ -28,6 +28,18 @@ MUSE_CODE = "GFS97W"
 STICKER_PACKS = [
     {
         "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "아기 토끼 '뭉실이' 굿노트 스티커 24종 + A4 시트 ($3.99)",
+        "desc": "찹쌀떡처럼 동글동글한 크림빛 아기 토끼 뭉실이 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 대사 8컷.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/7ed7add5b0"),
+            ("Payhip", "https://payhip.com/b/FyY5W"),
+            ("Gumroad", "https://minidata.gumroad.com/l/moongsil-baby-bunny-goodnotes-stickers"),
+        ],
+        "note": "망그러진 곰 화풍 신작. 안녕! · 좋아해 · 힝.. · 화이팅! · 잘자 · 냠냠 · 고마워 · 퇴근! 8컷 대사와 무대사 리액션 16컷.",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "말랑이 굿노트 스티커 24종 + A4 시트 ($3.99)",
         "desc": "버터크림빛 아기 고양이 말랑이 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 짧은 대사 6컷.",
         "price": "$3.99",
