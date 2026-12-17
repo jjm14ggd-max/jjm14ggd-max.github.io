@@ -228,6 +228,30 @@ DBA_KITS = [
 
 AUDIO = [
     {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "겨울 벽난로 로파이 BGM Vol.3 — 10곡 ($4.99)",
+        "desc": "벽난로와 눈 내리는 카페의 겨울 로파이 10곡(약 20분). 보컬 없는 인스트루멘탈·로열티프리 MP3 ZIP — 공부·코딩·작업 배경음용.",
+        "price": "$4.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/9d753b33c7"),
+            ("Payhip", "https://payhip.com/b/awDql"),
+            ("Gumroad", "https://minidata.gumroad.com/l/cozy-winter-fireplace-lofi-bgm-pack"),
+        ],
+        "note": "유튜브 1시간 루프 영상 → https://youtu.be/VwdcSx9I690",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "비 오는 밤 로파이 BGM Vol.2 — 6곡 ($4.99)",
+        "desc": "빗소리 카페 창가의 로파이 6곡(약 12분). 보컬 없는 인스트루멘탈·로열티프리 MP3 ZIP — 집중·공부·야간 작업용.",
+        "price": "$4.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/08e12acc5f"),
+            ("Payhip", "https://payhip.com/b/ZgxB1"),
+            ("Gumroad", "https://minidata.gumroad.com/l/rainy-night-lofi-bgm-pack"),
+        ],
+        "note": "유튜브 1시간 루프 영상 → https://youtu.be/-CADV2GXwcA",
+    },
+    {
         "tag": "Ko-fi · Payhip",
         "title": "로파이 코딩 BGM 팩 ($4.99)",
         "desc": "보컬 없는 인스트루멘탈 6곡 + 밤 코딩 커버. 작업용 배경음으로 바로 쓰는 WAV/MP3 팩.",
@@ -237,6 +261,17 @@ AUDIO = [
             ("Payhip", "https://payhip.com/b/lgnev"),
         ],
         "note": "유튜브에 1시간 루프 영상도 올려 두었습니다 → https://youtu.be/mCdLJpcQ8Bo",
+    },
+    {
+        "tag": "Ko-fi · Payhip · 번들",
+        "title": "로파이 BGM 번들 Vol.1 + Vol.2 — 12곡 ($7.99)",
+        "desc": "Vol.1 코딩 BGM 6곡 + Vol.2 비 오는 밤 6곡, 총 12곡(약 24분). 두 팩을 한 번에 받는 로열티프리 번들.",
+        "price": "$7.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/b805fb49ab"),
+            ("Payhip", "https://payhip.com/b/K7IcX"),
+        ],
+        "note": "Vol.1·Vol.2를 따로 사면 $9.98 — 번들로 $2 절약.",
     },
 ]
 
