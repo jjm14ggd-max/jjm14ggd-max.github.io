@@ -318,8 +318,11 @@ FREE = [
     },
 ]
 
-# LINE 판매 중 캐릭터 쇼케이스 (2026-12-17 작가 페이지 기준 40세트 중 대표 10종)
+# LINE 판매 중 캐릭터 쇼케이스 (2026-12-17 작가 페이지 기준 40세트 중 대표 13종)
 SHOWCASE = [
+    ("ttotto", "또또", "찹쌀떡 아기 판다"),
+    ("moongsil", "뭉실이", "몽글 아기 토끼"),
+    ("mallangi", "말랑이", "버터크림 아기 고양이"),
     ("bokdol", "복돌이", "리액션 24컷"),
     ("chapssal", "찹쌀이", "병맛 무표정 펜낙서"),
     ("dotnyang", "도트냥", "레트로 픽셀 고양이"),
@@ -463,13 +466,14 @@ def render_shop(page, url_path):
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
+      <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
   </section>
 
   <section class="shop-sec">
     <h2>지금 팔리는 캐릭터</h2>
-    <p class="sec-sub">LINE 스토어에 공개된 40세트 중 대표 10종. 눌러서 실제 스티커를 보세요.</p>
+    <p class="sec-sub">LINE 스토어에 공개된 40세트 중 대표 13종. 신작은 맨 앞에 있습니다. 눌러서 실제 스티커를 보세요.</p>
     {show}
   </section>
 
