@@ -254,7 +254,7 @@ index scan needed: 3000 pages from table (60.00% of total) had 30000 dead item i
   <span class="shop-btn">샵 전체 보기 →</span>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-17-muse-daily-sidework-automation/"><span>이전 글</span><strong>메타 Muse로 일상·부업 자동화 시작하기 — 무엇을 맡기면 끝나고, 어디서 내가 눌러야 하나</strong></a><a class="pn next" href="/posts/2026-12-18-pickle-sidework-12days/"><span>다음 글</span><strong>AI 비서에게 부업을 맡긴 12일 — 돌아온 것, 내가 누른 것, 못 하는 것</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-17-muse-daily-sidework-automation/"><span>이전 글</span><strong>메타 Muse로 일상·부업 자동화 시작하기 — 무엇을 맡기면 끝나고, 어디서 내가 눌러야 하나</strong></a><a class="pn next" href="/posts/2026-12-18-first-5-minutes-db-incident/"><span>다음 글</span><strong>새벽 3시 DB 장애, 첫 5분에 무엇을 보는가 — 진단 SQL 9개와 판단 기준</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "autovacuum이 3만 건을 그냥 두고 간 이유 — 임계값 50 + 0.2×N 실측 (PostgreSQL 16.2)", "datePublished": "2026-12-17", "dateModified": "2026-12-17", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "20만 행 테이블에서 15%(3만 건)를 지웠는데 autovacuum이 60초 동안 아무것도 하지 않았다. 이유는 기본 임계값 공식(50 + 0.2 × reltuples = 40,050건)이다. 테이블별 scale_factor를 0.02로 낮춰 20초 만에 30,000건을 회수한 기록, 그리고 임계값을 낮춰도 안 지워질 때의 진짜 원인(긴 트랜잭션의 xmin)을 6회 연속 무효 배큠 로그로 확인한 실측.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/", "keywords": "PostgreSQL, autovacuum, VACUUM, bloat, 실행계획, DBA"}</script>
 </article></main>
 <footer class="site-foot">

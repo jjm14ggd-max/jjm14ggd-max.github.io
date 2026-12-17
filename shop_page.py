@@ -16,6 +16,13 @@ GUMROAD = "https://minidata.gumroad.com"
 MARPPLE = "https://marpple.shop/kr/minidata"
 REDBUBBLE = "https://www.redbubble.com/people/minidata/shop"
 
+# 크몽 — 2026-12-17 승인·판매중 4종 (공개 판매 페이지, 2026-12-18 200 확인)
+KMONG_AUTHOR = "https://kmong.com/@minidata"
+KMONG_911 = "https://kmong.com/gig/907215"
+KMONG_CAREER = "https://kmong.com/gig/907635"
+KMONG_SQL = "https://kmong.com/gig/907649"
+KMONG_REVIEW = "https://kmong.com/gig/908773"
+
 INSTA = "https://www.instagram.com/minidata_life/"
 YOUTUBE = "https://www.youtube.com/@eirynic"
 GITHUB = "https://github.com/jjm14ggd-max"
@@ -211,6 +218,41 @@ STICKER_PACKS = [
         "price": "$4.99",
         "buy": [("Gumroad", "https://minidata.gumroad.com/l/vintage-oil-pastel-png-pack")],
         "note": "",
+    },
+]
+
+KMONG_KITS = [
+    {
+        "tag": "크몽 · 판매중 · PDF 4권 85쪽",
+        "title": "새벽 DB 장애 감으로 찍지 마세요 (85쪽)",
+        "desc": "새벽 3시에 문자가 왔을 때 '어디를 먼저 볼지'의 순서를 담은 4권. Vol.1 실무 SQL 튜닝·장애 대응(22쪽), Vol.2 Oracle AWR·옵티마이저(22쪽), Vol.3 MySQL·PostgreSQL MVCC·락·Vacuum(23쪽), Vol.4 벡터·RAG·Text-to-SQL(18쪽). 권마다 진단 SQL 치트시트와 체크리스트 부록.",
+        "price": "19,000원~ (3단)",
+        "buy": [("크몽에서 구매", KMONG_911)],
+        "note": "STANDARD 19,000원 Vol.1 단권 · DELUXE 39,000원 Vol.1~3 · PREMIUM 49,000원 Vol.1~4 풀세트.",
+    },
+    {
+        "tag": "크몽 · 판매중 · SQL 170",
+        "title": "현직 DBA가 쓰는 DB 장애 진단 SQL 170",
+        "desc": "PostgreSQL 13~16에서 99개, MySQL 8.0에서 71개 SELECT. 락·세션 진단, 미사용·중복 인덱스, bloat·청크 삭제, 실행계획·통계, 긴급장애 런북 5개 주제를 두 DBMS 문법으로. 섹션마다 [무엇] [읽는 법] [조치] 세 블록과 양호/주의/위험 임계값 표.",
+        "price": "14,000원~ (3단)",
+        "buy": [("크몽에서 구매", KMONG_SQL)],
+        "note": "STANDARD 14,000원 진단 SQL 팩 v2.0 · DELUXE 24,000원 팩+실습 세트(더미 DB 생성 스크립트·실습 SQL 1,785줄) · PREMIUM 39,000원 팩+전자책 85쪽.",
+    },
+    {
+        "tag": "크몽 · 판매중 · 이직",
+        "title": "현직 DBA가 쓴 DB 직무 이직 바이블",
+        "desc": "DBA 직무로 옮기거나 처음 뽑히는 사람을 위해 A4 127쪽으로 정리한 이직 자료. 직무기술서에 실제로 쓰이는 표현, 면접에서 나오는 DB 질문 유형, 연봉 협상에서 근거로 쓸 수 있는 실무 지표를 부록 2종과 함께 담았습니다.",
+        "price": "29,000원~ (3단)",
+        "buy": [("크몽에서 구매", KMONG_CAREER)],
+        "note": "STANDARD 29,000원 · DELUXE 39,000원 · PREMIUM 59,000원 구성은 상품 페이지 참조.",
+    },
+    {
+        "tag": "크몽 · 판매중 · 부업",
+        "title": "SNS 없이 체험단 구매평 부수입 하루 30분 시스템",
+        "desc": "블로그·인스타 없이 구매평형(선결제 후 캐시백) 캠페인만으로 돌리는 루틴. 본문 41쪽에 7일 세팅, 하루 30분 3블록 신청 루틴, 선정 후 72시간 처리, 월 결산 지표, 세금·건강보험·겸업 주의까지. 부록 A~D 체크리스트·문구 템플릿·프롬프트 12종.",
+        "price": "19,000원~ (3단)",
+        "buy": [("크몽에서 구매", KMONG_REVIEW)],
+        "note": "STANDARD 19,000원 PDF 41쪽 · DELUXE 29,000원 PDF+엑셀 트래커 5시트 · PREMIUM 49,000원 +AI 프롬프트 12종. 수익·선정을 보장하지 않는다고 상품에 명시했습니다.",
     },
 ]
 
@@ -495,6 +537,7 @@ def render_shop(page, url_path):
     <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
        실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
     <ul class="quick">
+      <li><a href="{KMONG_SQL}" target="_blank" rel="noopener">크몽 <b>승인 4종</b></a></li>
       <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>40세트</b></a></li>
       <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
@@ -503,6 +546,12 @@ def render_shop(page, url_path):
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>크몽에서 막 판매를 시작했습니다 (승인 4종)</h2>
+    <p class="sec-sub">2026년 12월 17일자로 크몽 심사를 통과해 판매중입니다. 아래 버튼은 각 상품의 실제 크몽 판매 페이지로 바로 갑니다. 크몽은 3단 구성(STANDARD·DELUXE·PREMIUM)으로 열려 있고, 표시된 가격은 가장 낮은 단계 기준입니다.</p>
+    {_cards(KMONG_KITS, url_path)}
   </section>
 
   <section class="shop-sec">

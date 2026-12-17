@@ -23,6 +23,12 @@ MUSE = "https://muse.ai/join"
 MUSE_CODE = "GFS97W"
 PAYHIP = "https://payhip.com/minidata"
 
+# 크몽 판매중 4종 (2026-12-17 승인, 2026-12-18 공개 페이지 200 확인)
+KMONG_SQL = "https://kmong.com/gig/907649"
+KMONG_PDF = "https://kmong.com/gig/907215"
+KMONG_CAREER = "https://kmong.com/gig/907635"
+KMONG_REVIEW = "https://kmong.com/gig/908773"
+
 TOOLS = [
     {
         "slug": "sql-checker",
@@ -158,6 +164,22 @@ def cta_block():
     """모든 도구 페이지 하단의 수익화·유입 동선."""
     cards = [
         (
+            "크몽 · 진단 SQL 170",
+            "DB 장애 진단 SQL 170 (PostgreSQL 99 · MySQL 71)",
+            "여기 도구들이 검사하는 항목을 실제 진단 SQL로 옮긴 팩. 락·인덱스·bloat·실행계획·긴급 런북 + 임계값 치트시트.",
+            "14,000원~",
+            KMONG_SQL,
+            "크몽에서 보기",
+        ),
+        (
+            "크몽 · 새벽 장애 85쪽",
+            "새벽 DB 장애 감으로 찍지 마세요 (PDF 4권)",
+            "장애 첫 5분 런북과 증상별 플레이북을 포함한 4권 세트. Oracle·MySQL·PostgreSQL·AI/벡터 편.",
+            "19,000원~",
+            KMONG_PDF,
+            "크몽에서 보기",
+        ),
+        (
             "KO-FI · DBA 실습팩",
             "MiniData DBA Practice Bundle",
             "정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.",
@@ -231,6 +253,10 @@ def cta_block():
   <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
   <div class="cta-grid">{cards_html}</div>
   <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    크몽 판매중 4종 — <a href="{KMONG_SQL}" target="_blank" rel="noopener">진단 SQL 170</a> ·
+    <a href="{KMONG_PDF}" target="_blank" rel="noopener">새벽 장애 85쪽</a> ·
+    <a href="{KMONG_CAREER}" target="_blank" rel="noopener">DB 이직 바이블</a> ·
+    <a href="{KMONG_REVIEW}" target="_blank" rel="noopener">체험단 구매평 시스템</a><br>
     카톡에 쓰는 캐릭터 이모티콘 <b>40여 세트</b> — <a href="https://store.line.me/stickershop/author/6897645" target="_blank" rel="noopener">LINE 스토어 '미니데이터'</a><br>
     캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a> ·
     <a href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener">무료 $0 실습 랩 받기</a><br>

@@ -22,13 +22,17 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EB%8C%80%20%EC%BD%94%EB%93%9C/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-first-5-minutes-db-incident/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/VACUUM/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/bloat/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-muse-daily-sidework-automation/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Muse/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%9D%EC%82%B0%EC%84%B1/</loc><lastmod>2026-12-17</lastmod></url>
@@ -41,7 +45,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%86%A1/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/LINE/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-16</lastmod></url>
@@ -56,7 +59,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A9%94%ED%83%80/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/EXPLAIN%20ANALYZE/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%ED%95%A9%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</loc><lastmod>2026-12-13</lastmod></url>
@@ -116,7 +118,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/RAG/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Text-to-SQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</loc><lastmod>2026-12-11</lastmod></url>
