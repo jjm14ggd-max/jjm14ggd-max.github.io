@@ -28,6 +28,18 @@ MUSE_CODE = "GFS97W"
 STICKER_PACKS = [
     {
         "tag": "Ko-fi · Payhip · Gumroad",
+        "title": "말랑이 굿노트 스티커 24종 + A4 시트 ($3.99)",
+        "desc": "버터크림빛 아기 고양이 말랑이 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 짧은 대사 6컷.",
+        "price": "$3.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/7b3bb67d4c"),
+            ("Payhip", "https://payhip.com/b/M3rBe"),
+            ("Gumroad", "https://minidata.gumroad.com/l/mallangi-baby-cat-goodnotes-stickers"),
+        ],
+        "note": "망그러진 곰 화풍의 몽글몽글 신작. GoodNotes·Notability에 바로 붙이는 리액션 스티커입니다.",
+    },
+    {
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "테크·생산성 아이콘 PNG 20종 ($4.99)",
         "desc": "서버·클라우드·DB·API·보안·대시보드·로켓·팀워크까지 1500px 투명 PNG 20장. 발표자료·노션·피치덱에 바로.",
         "price": "$4.99",
@@ -41,7 +53,7 @@ STICKER_PACKS = [
     {
         "tag": "LINE 스토어",
         "title": "캐릭터 이모티콘 28세트 판매 중",
-        "desc": "복돌이·말랑판다 포포·찹쌀이·도트냥·시루까지 전부 24컷 세트. 지금 LINE 스토어에서 28세트가 판매 중이고, 2,500원부터 전 지역에서 씁니다.",
+        "desc": "복돌이·말랑판다 포포·찹쌀이·도트냥·시루까지 전부 24컷 세트. 지금 LINE 스토어에서 28세트가 판매 중이고, 2,500원부터 전 지역에서 씁니다. 신작 아기 고양이 '말랑이'는 심사 중입니다.",
         "price": "2,500원~",
         "buy": [("LINE에서 보기", LINE_AUTHOR)],
         "note": "카톡·라인 대화에 바로 쓰는 스티커. 심사가 끝난 신작은 같은 작가 페이지에 자동으로 올라갑니다.",
