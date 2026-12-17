@@ -240,6 +240,18 @@ DBA_KITS = [
 
 AUDIO = [
     {
+        "tag": "Ko-fi · Payhip · Gumroad · 번들",
+        "title": "로파이 BGM 3팩 번들 Vol.1+2+3 — 22곡 ($9.99)",
+        "desc": "Vol.1 나이트 데스크 6곡 + Vol.2 비 오는 밤 6곡 + Vol.3 겨울 벽난로 10곡, 총 22곡(44분). 세 팩을 한 번에 받는 로열티프리 MP3 번들 — 커버·곡목록·라이선스 README 포함.",
+        "price": "$9.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/6c57d457b1"),
+            ("Payhip", "https://payhip.com/b/xlC2b"),
+            ("Gumroad", "https://minidata.gumroad.com/l/lofi-bgm-bundle-vol1-2-3"),
+        ],
+        "note": "따로 사면 $14.97 — 번들로 $4.98 절약. Vol.3 1시간 루프 영상 → https://youtu.be/VwdcSx9I690",
+    },
+    {
         "tag": "Ko-fi · Payhip · Gumroad",
         "title": "겨울 벽난로 로파이 BGM Vol.3 — 10곡 ($4.99)",
         "desc": "벽난로와 눈 내리는 카페의 겨울 로파이 10곡(약 20분). 보컬 없는 인스트루멘탈·로열티프리 MP3 ZIP — 공부·코딩·작업 배경음용.",
