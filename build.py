@@ -42,6 +42,8 @@ SITE_URL = "https://jjm14ggd-max.github.io"
 PICKLE_INVITE = "https://pickle.com/i/8558R5LFKW5W"
 MUSE_INVITE = "https://muse.ai/join"
 MUSE_CODE = "GFS97W"
+BIRD_INVITE = "https://bird.naver.com/invite/BIRD-N3SNJBWG"
+BIRD_CODE = "BIRD-N3SNJBWG"
 AUTHOR = "미니데이터"
 LANG = "ko"
 
@@ -614,6 +616,7 @@ FOOT = """</main>
   <div class="wrap foot-inner">
     <div class="foot-brand"><strong>{site_title}</strong><span>{tagline}</span></div>
     <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
+    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="{pickle_url}" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="{bird_url}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code}</a></p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© {year} {site_title}. Built with a plain-Python static generator.</p>
   </div>
@@ -649,6 +652,9 @@ def page(title, desc, url, content, og_type="website", og_image="", extra_head="
         tagline=esc(SITE_TAGLINE),
         year=dt.date.today().year,
         js_hash=JS_HASH,
+        pickle_url=PICKLE_INVITE,
+        bird_url=BIRD_INVITE,
+        bird_code=BIRD_CODE,
     )
     return head + content + foot
 

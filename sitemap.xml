@@ -1,20 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/lock-diag/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-17</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/lock-diag/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-pickle-sidework-12days/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%BC%ED%81%B4/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/Pickle/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EB%8C%80%20%EC%BD%94%EB%93%9C/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-17</lastmod></url>
@@ -24,11 +31,7 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-muse-daily-sidework-automation/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Muse/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%9D%EC%82%B0%EC%84%B1/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EB%8C%80%20%EC%BD%94%EB%93%9C/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-moongle-sticker-24-guide/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%BF%EB%85%B8%ED%8A%B8/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8B%A4%EA%BE%B8/</loc><lastmod>2026-12-17</lastmod></url>
@@ -175,6 +178,5 @@
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-db-guardrail-rag-measure/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EB%93%9C%EB%A0%88%EC%9D%BC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%BC%ED%81%B4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%9C%EB%B0%9C%EC%9E%90%20%EC%9D%BC%EC%83%81/</loc><lastmod>2026-12-11</lastmod></url>
 </urlset>

@@ -254,13 +254,14 @@ index scan needed: 3000 pages from table (60.00% of total) had 30000 dead item i
   <span class="shop-btn">샵 전체 보기 →</span>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-17-muse-daily-sidework-automation/"><span>이전 글</span><strong>메타 Muse로 일상·부업 자동화 시작하기 — 무엇을 맡기면 끝나고, 어디서 내가 눌러야 하나</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-17-muse-daily-sidework-automation/"><span>이전 글</span><strong>메타 Muse로 일상·부업 자동화 시작하기 — 무엇을 맡기면 끝나고, 어디서 내가 눌러야 하나</strong></a><a class="pn next" href="/posts/2026-12-18-pickle-sidework-12days/"><span>다음 글</span><strong>AI 비서에게 부업을 맡긴 12일 — 돌아온 것, 내가 누른 것, 못 하는 것</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "autovacuum이 3만 건을 그냥 두고 간 이유 — 임계값 50 + 0.2×N 실측 (PostgreSQL 16.2)", "datePublished": "2026-12-17", "dateModified": "2026-12-17", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "20만 행 테이블에서 15%(3만 건)를 지웠는데 autovacuum이 60초 동안 아무것도 하지 않았다. 이유는 기본 임계값 공식(50 + 0.2 × reltuples = 40,050건)이다. 테이블별 scale_factor를 0.02로 낮춰 20초 만에 30,000건을 회수한 기록, 그리고 임계값을 낮춰도 안 지워질 때의 진짜 원인(긴 트랜잭션의 xmin)을 6회 연속 무효 배큠 로그로 확인한 실측.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/", "keywords": "PostgreSQL, autovacuum, VACUUM, bloat, 실행계획, DBA"}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">
     <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
     <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
+    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="https://bird.naver.com/invite/BIRD-N3SNJBWG" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-N3SNJBWG</a></p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
   </div>
