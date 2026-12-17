@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PostgreSQL Autovacuum 임계값 · Bloat 계산기 — 무료 | 미니데이터</title>
+<meta name="description" content="행 수·크기·갱신량으로 autovacuum 발동 지점과 주기, 테이블 bloat 추정, XID 랩어라운드까지 남은 시간을 계산합니다. 테이블별 설정안과 ALTER 문까지 브라우저에서.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PostgreSQL Autovacuum 임계값 · Bloat 계산기 — 무료 | 미니데이터">
+<meta property="og:description" content="행 수·크기·갱신량으로 autovacuum 발동 지점과 주기, 테이블 bloat 추정, XID 랩어라운드까지 남은 시간을 계산합니다. 테이블별 설정안과 ALTER 문까지 브라우저에서.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+<link rel="stylesheet" href="/assets/tools/tools.css?v=c1510c96">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<header class="tp-hero">
+  <div class="wrap">
+    <p class="tp-crumb"><a href="/tools/">도구</a> / <span>06</span></p>
+    <h1><span class="tp-no">06</span>PostgreSQL Autovacuum 임계값 · Bloat 계산기</h1>
+    <p class="tp-lede">행 수·테이블 크기·갱신량을 넣으면 autovacuum 이 언제 발동하는지, 파일이 얼마나 부풀었는지, XID 시계가 얼마나 남았는지를 한 화면에서 계산합니다. 테이블별로 어떤 설정을 줄지까지 비교합니다.</p>
+    <ul class="tp-badges"><li>발동 지점 계산</li><li>bloat 추정</li><li>XID 시계</li><li>테이블별 설정안</li></ul>
+  </div>
+</header><div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>테이블 상태 입력</h2><span class="hint">값을 바꾸면 바로 다시 계산</span></div>
+      <div class="panel-body">
+        <div class="row3">
+          <label class="fld"><span class="fld-label">행 수 <span class="sub">reltuples</span></span>
+            <input type="number" id="vb-rows" min="0" step="1000" value="2000000" aria-label="행 수">
+          </label>
+          <label class="fld"><span class="fld-label">테이블 크기 MB <span class="sub">pg_relation_size</span></span>
+            <input type="number" id="vb-size" min="0" step="10" value="480" aria-label="테이블 크기 MB">
+          </label>
+          <label class="fld"><span class="fld-label">평균 행 폭 B <span class="sub">pg_stats avg_width 합</span></span>
+            <input type="number" id="vb-rowwidth" min="1" step="8" value="118" aria-label="평균 행 폭 바이트">
+          </label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="fld-label">지금 dead tuple <span class="sub">n_dead_tup</span></span>
+            <input type="number" id="vb-dead" min="0" step="1000" value="320000" aria-label="dead tuple 수">
+          </label>
+          <label class="fld"><span class="fld-label">하루 UPDATE+DELETE 행 <span class="sub">갱신량</span></span>
+            <input type="number" id="vb-churn" min="0" step="1000" value="180000" aria-label="하루 갱신 행 수">
+          </label>
+          <label class="fld"><span class="fld-label">초당 트랜잭션 <span class="sub">XID 소비 속도</span></span>
+            <input type="number" id="vb-tps" min="0" step="10" value="420" aria-label="초당 트랜잭션">
+          </label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="fld-label">XID 나이 <span class="sub">age(datfrozenxid)</span></span>
+            <input type="number" id="vb-xidage" min="0" step="1000000" value="141000000" aria-label="XID 나이">
+          </label>
+          <label class="fld"><span class="fld-label">테이블 이름 <span class="sub">ALTER 문에 그대로 씁니다</span></span>
+            <input type="text" id="vb-table" value="public.orders" aria-label="테이블 이름" spellcheck="false">
+          </label>
+          <div class="fld"><span class="fld-label">도구</span>
+            <div class="tp-bar">
+              <button class="btn btn-ghost btn-sm" id="vb-sample" type="button">예시 불러오기</button>
+              <button class="btn btn-ghost btn-sm" id="vb-clear" type="button">지우기</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="pii-opt" style="margin-top:6px"><input type="checkbox" id="vb-use-table"> 테이블별 storage parameter 를 직접 지정</label>
+        <div class="row3" id="vb-table-opts" hidden style="margin-top:10px">
+          <label class="fld"><span class="fld-label">vacuum threshold</span>
+            <input type="number" id="vb-th" min="0" step="50" value="1000" aria-label="테이블 vacuum threshold">
+          </label>
+          <label class="fld"><span class="fld-label">vacuum scale factor</span>
+            <input type="number" id="vb-scale" min="0" max="1" step="0.01" value="0.05" aria-label="테이블 vacuum scale factor">
+          </label>
+          <label class="fld"><span class="fld-label">analyze scale factor</span>
+            <input type="number" id="vb-anascale" min="0" max="1" step="0.01" value="0.05" aria-label="테이블 analyze scale factor">
+          </label>
+        </div>
+        <div class="row3" style="margin-top:10px">
+          <label class="fld"><span class="fld-label">analyze threshold</span>
+            <input type="number" id="vb-anath" min="0" step="100" value="500" aria-label="테이블 analyze threshold">
+          </label>
+          <div class="fld"></div><div class="fld"></div>
+        </div>
+
+        <details class="calc" style="margin-top:14px">
+          <summary>전역 autovacuum 설정 (기본값 그대로 두어도 됩니다)</summary>
+          <div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">vacuum_threshold</span>
+                <input type="number" id="vb-g-th" min="0" step="50" value="50" aria-label="autovacuum_vacuum_threshold">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_scale_factor</span>
+                <input type="number" id="vb-g-scale" min="0" max="1" step="0.01" value="0.2" aria-label="autovacuum_vacuum_scale_factor">
+              </label>
+              <label class="fld"><span class="fld-label">analyze_threshold</span>
+                <input type="number" id="vb-g-anath" min="0" step="50" value="50" aria-label="autovacuum_analyze_threshold">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">analyze_scale_factor</span>
+                <input type="number" id="vb-g-anascale" min="0" max="1" step="0.01" value="0.1" aria-label="autovacuum_analyze_scale_factor">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_insert_threshold</span>
+                <input type="number" id="vb-g-insth" min="0" step="500" value="1000" aria-label="autovacuum_vacuum_insert_threshold">
+              </label>
+              <label class="fld"><span class="fld-label">insert_scale_factor</span>
+                <input type="number" id="vb-g-insscale" min="0" max="1" step="0.01" value="0.2" aria-label="autovacuum_vacuum_insert_scale_factor">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">freeze_max_age</span>
+                <input type="number" id="vb-freeze" min="1000000" step="10000000" value="200000000" aria-label="autovacuum_freeze_max_age">
+              </label>
+              <label class="fld"><span class="fld-label">naptime (초)</span>
+                <input type="number" id="vb-naptime" min="1" step="10" value="60" aria-label="autovacuum_naptime">
+              </label>
+              <label class="fld"><span class="fld-label">max_workers</span>
+                <input type="number" id="vb-workers" min="1" step="1" value="3" aria-label="autovacuum_max_workers">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">vacuum_cost_delay (ms)</span>
+                <input type="number" id="vb-costdelay" min="0" step="1" value="2" aria-label="autovacuum_vacuum_cost_delay">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_cost_limit</span>
+                <input type="number" id="vb-costlimit" min="1" step="50" value="200" aria-label="autovacuum_vacuum_cost_limit">
+              </label>
+              <div class="fld"></div>
+            </div>
+            <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">이 값들은 계산에만 쓰고 저장하지 않습니다. 실제 값은 <code>SHOW autovacuum_vacuum_scale_factor;</code> 처럼 확인하세요.</p>
+          </div>
+        </details>
+      </div>
+      <div class="panel-foot">입력은 브라우저 메모리에서만 처리 · 서버 전송 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>계산 결과</h2><span class="hint">발동 지점 · bloat · XID</span></div>
+      <div class="panel-body">
+        <div id="vb-out">
+          <div class="res-empty">행 수와 테이블 크기를 넣으면 autovacuum 발동 지점과<br>bloat 추정이 여기에 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">bloat 는 행 폭 기반 추정 · 확정은 pgstattuple_approx</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>이 계산이 답하는 세 가지</h2>
+    <p>운영에서 “용량이 왜 안 줄지”와 “언제 vacuum 이 돌지”는 다른 질문입니다. 도구는 그 두 질문과 XID 시계를 분리해서 계산합니다.</p>
+    <div class="cards2">
+      <div class="mini"><h3>1. 언제 autovacuum 이 깨어나는가</h3><p>발동 조건은 <code>threshold + scale_factor × reltuples</code> 입니다. 행이 100만이면 기본값에서 dead tuple 20만 개가 쌓여야 시작합니다. 하루 갱신량을 넣으면 “며칠마다 한 번”인지 나옵니다.</p></div>
+      <div class="mini"><h3>2. 파일이 얼마나 부풀었는가</h3><p>행 폭과 행 수로 “정상이면 이 크기”를 만들고 실제 파일과 비교합니다. VACUUM 은 이 공간을 재사용할 뿐 파일을 줄이지 않으므로, 줄이려면 pg_repack·VACUUM FULL 이 필요합니다.</p></div>
+      <div class="mini"><h3>3. XID 시계는 얼마나 남았는가</h3><p>XID 나이는 테이블 크기와 무관하게 흐릅니다. 강제 vacuum 지점(<code>autovacuum_freeze_max_age</code>), 경고(남은 4천만), 차단(남은 300만)까지를 지금 트랜잭션 속도로 환산합니다.</p></div>
+      <div class="mini"><h3>4. 그래서 무엇을 바꿀까</h3><p>같은 테이블에 대해 기본값·OLTP·핫 테이블·배치 네 가지 설정안의 발동 지점과 주기를 나란히 보여 주고, 그대로 쓰는 <code>ALTER TABLE … SET</code> 문을 만들어 줍니다.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>계산식과 가정</h2>
+    <details class="calc" open>
+      <summary>발동 지점 · bloat · XID 계산식</summary>
+      <div>
+        <ul>
+          <li><b>발동 지점</b> — <code>autovacuum_vacuum_threshold + autovacuum_vacuum_scale_factor × reltuples</code>. 테이블에 저장소 파라미터가 걸려 있으면 그 값이 전역값을 덮어씁니다(도구의 “테이블별 옵션” 체크).</li>
+          <li><b>발동 주기</b> — 발동 지점 ÷ 하루 갱신 행 수. 실제로는 naptime(기본 60초)마다 검사하므로 그보다 촘촘하지 않습니다.</li>
+          <li><b>bloat</b> — 행당 바이트 = 정렬(24 + 평균 행 폭, 8바이트) + 아이템 포인터 4B. 정상 크기 = 행 수 × 행당 바이트. bloat = 실제 파일 − 정상 크기(0 미만은 0).</li>
+          <li><b>XID</b> — age 가 <code>autovacuum_freeze_max_age</code>(기본 2억)에 닿으면 강제 anti-wraparound vacuum, 남은 XID 4천만 미만이면 경고 로그, 300만 미만이면 새 트랜잭션 차단입니다(한계값 2<sup>31</sup> = 2,147,483,648).</li>
+          <li><b>계산하지 않는 것</b> — 인덱스 크기, TOAST, fillfactor, 페이지 채움률, 동시성·I/O 속도. 그래서 bloat 는 ±20% 수준의 추정이고, 발동 주기도 “이 속도가 유지될 때”의 값입니다.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>입력값을 뽑는 SQL (PostgreSQL)</summary>
+      <div>
+        <pre class="code">-- 테이블별: 행 수 · 힙 크기 · 평균 행 폭 · dead tuple · 마지막 vacuum
+SELECT c.relname,
+       c.reltuples::bigint                                     AS est_rows,
+       round(pg_relation_size(c.oid) / 1024.0 / 1024.0, 1)     AS heap_mb,
+       (SELECT round(sum((1 - s.null_frac) * s.avg_width))::int
+          FROM pg_stats s
+         WHERE s.schemaname = n.nspname AND s.tablename = c.relname) AS avg_row_bytes,
+       st.n_live_tup, st.n_dead_tup,
+       st.last_autovacuum, st.last_autoanalyze,
+       age(c.relfrozenxid)                                     AS xid_age_pf
+FROM   pg_class c
+JOIN   pg_namespace n ON n.oid = c.relnamespace
+LEFT   JOIN pg_stat_user_tables st ON st.relid = c.oid
+WHERE  c.relkind = 'r'
+  AND  n.nspname NOT IN ('pg_catalog', 'information_schema')
+ORDER  BY pg_relation_size(c.oid) DESC
+LIMIT  20;
+
+-- DB 전체 XID 나이 (테이블별보다 이걸 먼저 본다)
+SELECT datname,
+       age(datfrozenxid)                        AS xid_age,
+       current_setting('autovacuum_freeze_max_age') AS freeze_max
+FROM   pg_database
+ORDER  BY 2 DESC;
+
+-- 하루 갱신량: 60초 간격으로 두 번 실행해 n_tup_upd + n_tup_del 차이 × 1440
+SELECT relname, n_tup_upd + n_tup_del AS churn_total
+FROM   pg_stat_user_tables
+WHERE  relid = 'public.orders'::regclass;</pre>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--text-soft)">bloat 를 확정하려면 <code>CREATE EXTENSION pgstattuple;</code> 뒤 <code>SELECT * FROM pgstattuple_approx('public.orders');</code> 의 <code>dead_tuple_percent</code>·<code>free_percent</code> 를 보세요.</p>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>추정과 확정을 섞지 마세요</b> — 이 도구의 bloat 는 “행 폭으로 본 어림값”입니다. 20~30% 는 정상 범위에서도 나옵니다.
+      교체(pg_repack)를 결정하기 전에 <code>pgstattuple_approx</code> 로 확정하고, 판단 순서는
+      <a href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">bloat·XID 운영 설계 노트</a>에 정리해 두었습니다.
+      실측으로 bloat 를 직접 만들어 보려면 아래 무료 랩(ZIP)을 쓰세요.
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>무료 VACUUM 미니 랩으로 직접 재현하기</h2>
+    <p>계산값이 맞는지 확인하는 가장 빠른 방법은 직접 bloat 를 만드는 것입니다. 20만 행에 12패스 UPDATE 를 돌려 bloat 를 만들고, 기본 autovacuum 과 튜닝한 autovacuum 을 같은 부하로 비교하는 랩을 $0 으로 열어 두었습니다.</p>
+    <div class="tp-bar">
+      <a class="btn" href="https://minidata.gumroad.com/l/free-postgresql-vacuum-mini-lab" target="_blank" rel="noopener">Gumroad 에서 무료로 받기</a>
+      <a class="btn btn-ghost" href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener">Ko-fi 에서 받기</a>
+      <a class="btn btn-ghost" href="https://payhip.com/b/Maopr" target="_blank" rel="noopener">Payhip 에서 받기</a>
+      <a class="btn btn-ghost" href="/shop/">/shop/ 전체 보기</a>
+    </div>
+    <div class="note" style="margin-top:12px">
+      랩 구성 — <code>docker compose up</code> 한 번으로 PostgreSQL 16.2, 20만 행 적재, 12패스 UPDATE, autovacuum 설정 A/B, 결과 CSV·로그·차트 스크립트.
+      가입 없이 내려받고, 자료 본문은 한국어·코드는 영문입니다.
+    </div>
+  </section>
+
+  <section class="tp-sec"><h2>다른 도구</h2><div class="tool-cards"><a class="tool-card" href="/tools/sql-checker/"><span class="tc-no">01</span><h3>SQL 포맷터 &amp; 위험 패턴 진단기</h3><p>붙여넣으면 서식이 정리되고, SELECT *·좌변 가공·WHERE 누락 같은 위험 패턴을 바로 짚어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/db-size-calc/"><span class="tc-no">02</span><h3>DB 테이블·인덱스 용량 계산기</h3><p>컬럼 타입과 행 수로 테이블·인덱스 크기와 권장 디스크를 계산합니다. 엔진 3종 지원.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/pii-masker/"><span class="tc-no">03</span><h3>개인정보 마스킹(TDM)·정규식 테스트기</h3><p>로그에서 개인정보를 찾아 마스킹·가명처리합니다. 체크섬으로 오탐을 줄였습니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/index-advisor/"><span class="tc-no">04</span><h3>복합 인덱스 컬럼 순서 추천기</h3><p>쿼리 조건을 넣으면 복합 인덱스 열 순서와 이유, CREATE INDEX 문을 만들어 줍니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/explain-analyzer/"><span class="tc-no">05</span><h3>PostgreSQL 실행계획 병목 분석기</h3><p>EXPLAIN ANALYZE 를 붙여넣으면 병목 노드와 추정 오차, work_mem 부족을 표시합니다.</p><span class="tc-go">열기 →</span></a><a class="tool-card" href="/tools/lock-diag/"><span class="tc-no">07</span><h3>락 · 데드락 대기 체인 진단기</h3><p>락 대기 쿼리를 엔진별로 만들고, 결과를 붙여넣으면 대기 체인과 최종 블로커를 짚습니다.</p><span class="tc-go">열기 →</span></a></div></section>
+  <section class="tp-cta" aria-label="자료와 초대">
+  <h2>더 깊이 쓰려면</h2>
+  <p>도구는 무료로 계속 열어 둡니다. 실습팩·치트시트·무료 PDF 는 아래에 모아 두었습니다.</p>
+  <div class="cta-grid"><a class="cta-card" href="https://ko-fi.com/s/49cace8326" target="_blank" rel="noopener"><span class="kicker">KO-FI · DBA 실습팩</span><strong>MiniData DBA Practice Bundle</strong><span class="body">정산 트래커 + DBA 체크리스트 + 진단 SQL 치트시트, 3종 묶음.</span><span class="price">$24</span><span class="go">실습팩 보기 →</span></a><a class="cta-card" href="https://ko-fi.com/s/8dc31f8af8" target="_blank" rel="noopener"><span class="kicker">KO-FI · 진단 SQL</span><strong>Oracle DBA 진단 SQL 20선</strong><span class="body">실무에서 실제로 돌리는 20개 쿼리와 기대 결과를 담은 PDF.</span><span class="price">$9</span><span class="go">치트시트 보기 →</span></a><a class="cta-card" href="/lead/"><span class="kicker">무료 PDF</span><strong>이직·이관 프롬프트 10선 + 실행 체크리스트</strong><span class="body">블로그 무료 자료 페이지에서 PDF 두 종을 바로 받을 수 있습니다.</span><span class="go">무료 PDF 받기 →</span></a><a class="cta-card" href="https://minidata.gumroad.com/l/free-postgresql-vacuum-mini-lab" target="_blank" rel="noopener"><span class="kicker">무료 랩 · $0</span><strong>PostgreSQL VACUUM 미니 랩 (ZIP)</strong><span class="body">docker compose 한 번으로 20만 행 bloat 를 만들고 autovacuum 튜닝 전후를 같은 부하로 비교합니다. 원자료 CSV·로그 포함.</span><span class="price">$0</span><span class="go">무료로 받기 →</span></a><a class="cta-card" href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener"><span class="kicker">초대장</span><strong>AI 비서 '피클' 초대 링크</strong><span class="body">이 블로그의 글·도구·배포를 함께 굴리는 도구. 초대 링크로 시작하면 양쪽에 한도 티켓이 들어옵니다.</span><span class="go">초대장 받기 →</span></a><a class="cta-card" href="https://muse.ai/join" target="_blank" rel="noopener"><span class="kicker">MUSE 초대 코드</span><strong>메타 개인 AI 에이전트 Muse</strong><span class="body">가입 48시간 안에 코드를 넣으면 양쪽에 토큰 10억 개가 들어옵니다.</span><span class="code-chip">코드 GFS97W</span><span class="go">Muse 시작하기 →</span></a></div>
+  <p style="margin-top:12px;font-size:13px;color:var(--muted)">
+    카톡에 쓰는 캐릭터 이모티콘 <b>28세트</b> — <a href="https://store.line.me/stickershop/author/6897645" target="_blank" rel="noopener">LINE 스토어 '미니데이터'</a><br>
+    캐릭터 이모티콘·다꾸 팩·DBA 키트 전체 — <a href="/shop/">jjm14ggd-max.github.io/shop</a> ·
+    <a href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener">무료 $0 실습 랩 받기</a><br>
+    Ko-fi 상점 — <a href="https://ko-fi.com/minidata/shop" target="_blank" rel="noopener">ko-fi.com/minidata/shop</a> ·
+    Payhip — <a href="https://payhip.com/minidata" target="_blank" rel="noopener">payhip.com/minidata</a>
+  </p>
+</section>
+</div><script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "PostgreSQL Autovacuum 임계값 · Bloat 계산기", "description": "행 수·테이블 크기·갱신량으로 autovacuum 발동 지점과 발동 주기, 테이블 bloat 추정, XID 랩어라운드까지 남은 시간을 계산하고 테이블별 설정안을 제시합니다.", "url": "https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any (browser)", "browserRequirements": "JavaScript", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "author": {"@type": "Person", "name": "미니데이터"}, "inLanguage": "ko"}</script><script src="/assets/tools/vacuum-bloat-calc.js?v=ff99d566" defer></script></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>

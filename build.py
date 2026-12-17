@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT))
 import roadmap_page  # noqa: E402  (/roadmap/ 노선도 페이지)
 import summary_page  # noqa: E402  (/portfolio/summary/ 1장 요약)
 import shop_page  # noqa: E402  (/shop/ 통합 샵 허브)
-import tools_page  # noqa: E402  (/tools/ 무료 미니툴 5종)
+import tools_page  # noqa: E402  (/tools/ 무료 미니툴 7종)
 
 SITE_TITLE = "미니데이터"
 SITE_TAGLINE = "DB & AI Engineering Notes"
@@ -613,7 +613,7 @@ FOOT = """</main>
 <footer class="site-foot">
   <div class="wrap foot-inner">
     <div class="foot-brand"><strong>{site_title}</strong><span>{tagline}</span></div>
-    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 5종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석</p>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© {year} {site_title}. Built with a plain-Python static generator.</p>
   </div>
@@ -697,7 +697,7 @@ def render_index(posts):
     <p class="lede">Oracle·PostgreSQL·MySQL 튜닝과 장애 대응, 벡터 검색과 Text-to-SQL까지.
     직접 재현하고 숫자로 확인한 것만 적습니다.</p>
     <p class="hero-cta"><a class="btn" href="/portfolio/">포트폴리오 · 프로젝트 {len(PF_PROJECTS)}종</a>
-      <a class="btn btn-ghost" href="/tools/">무료 도구 5종</a>
+      <a class="btn btn-ghost" href="/tools/">무료 도구 7종</a>
       <a class="btn btn-ghost" href="/roadmap/">커리어 노선도</a>
       <a class="btn btn-ghost" href="/portfolio/summary/">1장 요약</a></p>
     <div class="hero-meta">
@@ -777,7 +777,7 @@ def shop_cta():
     return '''<div class="wrap-narrow"><a class="shop-band" href="/shop/">
   <p class="shop-kicker">SHOP · 미니데이터</p>
   <strong>캐릭터 이모티콘 28세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
-  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 5종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 7종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
   <span class="shop-btn">샵 전체 보기 →</span>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>'''
@@ -1444,6 +1444,8 @@ def render_sitemap(posts):
         (SITE_URL + "/tools/pii-masker/", dt.date.today()),
         (SITE_URL + "/tools/index-advisor/", dt.date.today()),
         (SITE_URL + "/tools/explain-analyzer/", dt.date.today()),
+        (SITE_URL + "/tools/vacuum-bloat-calc/", dt.date.today()),
+        (SITE_URL + "/tools/lock-diag/", dt.date.today()),
         (SITE_URL + "/study/", dt.date.today()),
         (SITE_URL + "/tags/", dt.date.today()),
     ]

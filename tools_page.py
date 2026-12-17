@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""/tools/ — 무료 DBA 미니툴 5종 페이지.
+"""/tools/ — 무료 DBA 미니툴 7종 페이지.
 
 build.py 가 page()/url_path() 를 넘겨 준다(순환 import 를 피하려고 인자로 받는다).
 각 도구의 계산·진단 로직은 assets/tools/*.js 에 있고, 이 모듈은 HTML 만 만든다.
@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets" / "tools"
 
 KO_FI_SHOP = "https://ko-fi.com/minidata/shop"
+GUMROAD_VACUUM_LAB = "https://minidata.gumroad.com/l/free-postgresql-vacuum-mini-lab"
 KO_FI_BUNDLE = "https://ko-fi.com/s/49cace8326"
 KO_FI_CHEAT = "https://ko-fi.com/s/8dc31f8af8"
 LEAD = "/lead/"
@@ -77,6 +78,28 @@ TOOLS = [
         "card": "EXPLAIN ANALYZE 를 붙여넣으면 병목 노드와 추정 오차, work_mem 부족을 표시합니다.",
         "js": "explain-analyzer.js",
         "badges": ["Seq Scan 탐지", "추정 오차 배수", "work_mem·반복 조인", "계획 트리"],
+    },
+    {
+        "slug": "vacuum-bloat-calc",
+        "no": "06",
+        "name": "PostgreSQL Autovacuum 임계값 · Bloat 계산기",
+        "short": "autovacuum 계산기",
+        "lede": "행 수·테이블 크기·갱신량을 넣으면 autovacuum 이 언제 발동하는지, 파일이 얼마나 부풀었는지, "
+                "XID 시계가 얼마나 남았는지를 한 화면에서 계산합니다. 테이블별로 어떤 설정을 줄지까지 비교합니다.",
+        "card": "행 수와 갱신량으로 autovacuum 발동 지점·발동 주기, bloat 추정, XID 랩어라운드까지 계산합니다.",
+        "js": "vacuum-bloat-calc.js",
+        "badges": ["발동 지점 계산", "bloat 추정", "XID 시계", "테이블별 설정안"],
+    },
+    {
+        "slug": "lock-diag",
+        "no": "07",
+        "name": "락 · 데드락 대기 체인 진단기",
+        "short": "락 체인 진단",
+        "lede": "Oracle·PostgreSQL·MySQL 에서 '지금 누가 누구를 막고 있는지' 뽑는 쿼리를 만들어 주고, "
+                "그 결과를 붙여넣으면 대기 체인과 최종 블로커, 조치 명령까지 정리합니다. 데드락 이력 확인 쿼리도 함께.",
+        "card": "락 대기 쿼리를 엔진별로 만들고, 결과를 붙여넣으면 대기 체인과 최종 블로커를 짚습니다.",
+        "js": "lock-diag.js",
+        "badges": ["엔진 3종", "대기 체인", "최종 블로커", "조치 명령"],
     },
 ]
 
@@ -157,6 +180,14 @@ def cta_block():
             "",
             LEAD,
             "무료 PDF 받기",
+        ),
+        (
+            "무료 랩 · $0",
+            "PostgreSQL VACUUM 미니 랩 (ZIP)",
+            "docker compose 한 번으로 20만 행 bloat 를 만들고 autovacuum 튜닝 전후를 같은 부하로 비교합니다. 원자료 CSV·로그 포함.",
+            "$0",
+            GUMROAD_VACUUM_LAB,
+            "무료로 받기",
         ),
         (
             "초대장",
@@ -241,7 +272,7 @@ def _hero(no, title, lede, badges, muted=()):
 
 def render_hub(page, url_path):
     cards = ""
-    for t in TOOLS:  # 5종 전체를 허브에 노출한다.
+    for t in TOOLS:  # 7종 전체를 허브에 노출한다.
         cards += (
             '<a class="tool-card" href="/tools/%s/">'
             '<span class="tc-no">%s</span><h3>%s</h3><p>%s</p>'
@@ -251,9 +282,9 @@ def render_hub(page, url_path):
     content = (
         _hero(
             "",
-            "무료 DBA 미니툴 5종",
-            "SQL 진단, 용량 산정, 개인정보 마스킹, 복합 인덱스 설계, 실행계획 병목 분석 — "
-            "운영에서 매주 쓰는 다섯 가지를 브라우저 도구로 만들었습니다. "
+            "무료 DBA 미니툴 7종",
+            "SQL 진단, 용량 산정, 개인정보 마스킹, 복합 인덱스 설계, 실행계획 병목 분석, autovacuum·bloat 계산, "
+            "락 대기 체인 진단 — 운영에서 매주 쓰는 일곱 가지를 브라우저 도구로 만들었습니다. "
             "설치도 가입도 서버도 없고, 붙여넣은 SQL·스키마·로그·실행계획은 어디로도 전송되지 않습니다.",
             ["서버 없음", "가입 없음", "무료", "입력은 브라우저에서만"],
         )
@@ -268,7 +299,7 @@ def render_hub(page, url_path):
     <h2>왜 무료인가</h2>
     <div class="cards2">
       <div class="mini"><h3>도구는 글의 요약입니다</h3><p>규칙 하나하나가 실측 글에서 나왔습니다. 도구로 먼저 확인하고, 왜 그런지는 글에서 실행 계획과 수치로 확인하실 수 있습니다.</p></div>
-      <div class="mini"><h3>서버가 없으니 안전합니다</h3><p>다섯 도구 모두 클라이언트 사이드 JavaScript 로만 동작합니다. SQL·스키마·로그·실행계획이 네트워크로 나가는 경로 자체가 없습니다.</p></div>
+      <div class="mini"><h3>서버가 없으니 안전합니다</h3><p>일곱 도구 모두 클라이언트 사이드 JavaScript 로만 동작합니다. SQL·스키마·로그·실행계획·락 조회 결과가 네트워크로 나가는 경로 자체가 없습니다.</p></div>
       <div class="mini"><h3>유료는 실습 자료로</h3><p>도구는 계속 무료입니다. 실습팩·치트시트·무료 PDF 는 아래 Ko-fi 상점과 무료 자료 페이지에 모아 두었습니다.</p></div>
       <div class="mini"><h3>오픈소스 근거</h3><p>같은 기준을 CLI·랩으로 옮긴 저장소도 공개했습니다 — <a href="https://github.com/jjm14ggd-max/db-doctor" target="_blank" rel="noopener">db-doctor</a>, <a href="https://github.com/jjm14ggd-max/ha-failover-lab" target="_blank" rel="noopener">ha-failover-lab</a>.</p></div>
     </div>
@@ -276,7 +307,7 @@ def render_hub(page, url_path):
 
   <section class="tp-sec">
     <h2>자주 묻는 것</h2>
-    <details class="calc"><summary>입력한 SQL·스키마·로그가 저장되나요?</summary><div>아니요. 다섯 도구는 모두 브라우저 메모리에서만 계산합니다. 입력을 서버로 보내는 코드가 없고, 쿠키나 저장소에도 남기지 않습니다. 새로고침하면 사라집니다.</div></details>
+    <details class="calc"><summary>입력한 SQL·스키마·로그가 저장되나요?</summary><div>아니요. 일곱 도구는 모두 브라우저 메모리에서만 계산합니다. 입력을 서버로 보내는 코드가 없고, 쿠키나 저장소에도 남기지 않습니다. 새로고침하면 사라집니다.</div></details>
     <details class="calc"><summary>진단 결과가 실행 계획과 같은 건가요?</summary><div>아닙니다. 진단기는 정적 패턴 검사입니다. 인덱스 사용 여부·행 수 추정은 실제 통계와 데이터 분포에 달려 있으므로, 실행 전에는 반드시 <code>EXPLAIN</code>(PostgreSQL·MySQL) 또는 <code>DBMS_XPLAN</code>(Oracle)으로 확인하세요.</div></details>
     <details class="calc"><summary>사내 교육·리뷰에 써도 되나요?</summary><div>네. 출처 표기 없이 사내 리뷰·교육 자료에 쓰셔도 됩니다. 다만 계산 결과는 구조 상수를 이용한 <b>추정</b>이므로, 실제 용량은 운영 DB에서 확인한 값과 함께 비교하시길 권합니다.</div></details>
   </section>
@@ -285,13 +316,13 @@ def render_hub(page, url_path):
 </div>"""
         + _jsonld(
             "미니데이터 무료 DBA 미니툴",
-            "SQL 위험 패턴 진단기, DB 테이블·인덱스 용량 계산기, 개인정보 마스킹 테스트기, 복합 인덱스 컬럼 순서 추천기, PostgreSQL 실행계획 병목 분석기 — 서버 없이 브라우저에서 도는 무료 DBA 도구 5종.",
+            "SQL 위험 패턴 진단기, DB 테이블·인덱스 용량 계산기, 개인정보 마스킹 테스트기, 복합 인덱스 컬럼 순서 추천기, PostgreSQL 실행계획 병목 분석기, autovacuum·bloat 계산기, 락 대기 체인 진단기 — 서버 없이 브라우저에서 도는 무료 DBA 도구 7종.",
             "/tools/",
         )
     )
     return page(
-        "무료 DBA 미니툴 5종 — SQL 진단기·용량 계산기·마스킹·인덱스 추천·실행계획 분석 | 미니데이터",
-        "서버 없이 브라우저에서 도는 무료 DBA 도구 5종. SQL 위험 패턴 진단, PostgreSQL·MySQL·Oracle 용량 계산, 개인정보 마스킹, 복합 인덱스 열 순서 추천, EXPLAIN ANALYZE 병목 분석을 설치 없이 씁니다.",
+        "무료 DBA 미니툴 7종 — SQL 진단기·용량 계산기·마스킹·인덱스 추천·실행계획 분석·autovacuum·락 진단 | 미니데이터",
+        "서버 없이 브라우저에서 도는 무료 DBA 도구 7종. SQL 위험 패턴 진단, PostgreSQL·MySQL·Oracle 용량 계산, 개인정보 마스킹, 복합 인덱스 열 순서 추천, EXPLAIN ANALYZE 병목 분석, autovacuum 발동 지점·bloat 계산, 락·데드락 대기 체인 진단을 설치 없이 씁니다.",
         "https://jjm14ggd-max.github.io/tools/",
         content,
         extra_head=extra_head(),
@@ -977,12 +1008,427 @@ LIMIT  10;</pre>
     )
 
 
+def render_vacuum(page, url_path):
+    tool = TOOL_BY_SLUG["vacuum-bloat-calc"]
+    content = (
+        _hero(tool["no"], tool["name"], tool["lede"], tool["badges"])
+        + f"""<div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>테이블 상태 입력</h2><span class="hint">값을 바꾸면 바로 다시 계산</span></div>
+      <div class="panel-body">
+        <div class="row3">
+          <label class="fld"><span class="fld-label">행 수 <span class="sub">reltuples</span></span>
+            <input type="number" id="vb-rows" min="0" step="1000" value="2000000" aria-label="행 수">
+          </label>
+          <label class="fld"><span class="fld-label">테이블 크기 MB <span class="sub">pg_relation_size</span></span>
+            <input type="number" id="vb-size" min="0" step="10" value="480" aria-label="테이블 크기 MB">
+          </label>
+          <label class="fld"><span class="fld-label">평균 행 폭 B <span class="sub">pg_stats avg_width 합</span></span>
+            <input type="number" id="vb-rowwidth" min="1" step="8" value="118" aria-label="평균 행 폭 바이트">
+          </label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="fld-label">지금 dead tuple <span class="sub">n_dead_tup</span></span>
+            <input type="number" id="vb-dead" min="0" step="1000" value="320000" aria-label="dead tuple 수">
+          </label>
+          <label class="fld"><span class="fld-label">하루 UPDATE+DELETE 행 <span class="sub">갱신량</span></span>
+            <input type="number" id="vb-churn" min="0" step="1000" value="180000" aria-label="하루 갱신 행 수">
+          </label>
+          <label class="fld"><span class="fld-label">초당 트랜잭션 <span class="sub">XID 소비 속도</span></span>
+            <input type="number" id="vb-tps" min="0" step="10" value="420" aria-label="초당 트랜잭션">
+          </label>
+        </div>
+        <div class="row3">
+          <label class="fld"><span class="fld-label">XID 나이 <span class="sub">age(datfrozenxid)</span></span>
+            <input type="number" id="vb-xidage" min="0" step="1000000" value="141000000" aria-label="XID 나이">
+          </label>
+          <label class="fld"><span class="fld-label">테이블 이름 <span class="sub">ALTER 문에 그대로 씁니다</span></span>
+            <input type="text" id="vb-table" value="public.orders" aria-label="테이블 이름" spellcheck="false">
+          </label>
+          <div class="fld"><span class="fld-label">도구</span>
+            <div class="tp-bar">
+              <button class="btn btn-ghost btn-sm" id="vb-sample" type="button">예시 불러오기</button>
+              <button class="btn btn-ghost btn-sm" id="vb-clear" type="button">지우기</button>
+            </div>
+          </div>
+        </div>
+
+        <label class="pii-opt" style="margin-top:6px"><input type="checkbox" id="vb-use-table"> 테이블별 storage parameter 를 직접 지정</label>
+        <div class="row3" id="vb-table-opts" hidden style="margin-top:10px">
+          <label class="fld"><span class="fld-label">vacuum threshold</span>
+            <input type="number" id="vb-th" min="0" step="50" value="1000" aria-label="테이블 vacuum threshold">
+          </label>
+          <label class="fld"><span class="fld-label">vacuum scale factor</span>
+            <input type="number" id="vb-scale" min="0" max="1" step="0.01" value="0.05" aria-label="테이블 vacuum scale factor">
+          </label>
+          <label class="fld"><span class="fld-label">analyze scale factor</span>
+            <input type="number" id="vb-anascale" min="0" max="1" step="0.01" value="0.05" aria-label="테이블 analyze scale factor">
+          </label>
+        </div>
+        <div class="row3" style="margin-top:10px">
+          <label class="fld"><span class="fld-label">analyze threshold</span>
+            <input type="number" id="vb-anath" min="0" step="100" value="500" aria-label="테이블 analyze threshold">
+          </label>
+          <div class="fld"></div><div class="fld"></div>
+        </div>
+
+        <details class="calc" style="margin-top:14px">
+          <summary>전역 autovacuum 설정 (기본값 그대로 두어도 됩니다)</summary>
+          <div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">vacuum_threshold</span>
+                <input type="number" id="vb-g-th" min="0" step="50" value="50" aria-label="autovacuum_vacuum_threshold">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_scale_factor</span>
+                <input type="number" id="vb-g-scale" min="0" max="1" step="0.01" value="0.2" aria-label="autovacuum_vacuum_scale_factor">
+              </label>
+              <label class="fld"><span class="fld-label">analyze_threshold</span>
+                <input type="number" id="vb-g-anath" min="0" step="50" value="50" aria-label="autovacuum_analyze_threshold">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">analyze_scale_factor</span>
+                <input type="number" id="vb-g-anascale" min="0" max="1" step="0.01" value="0.1" aria-label="autovacuum_analyze_scale_factor">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_insert_threshold</span>
+                <input type="number" id="vb-g-insth" min="0" step="500" value="1000" aria-label="autovacuum_vacuum_insert_threshold">
+              </label>
+              <label class="fld"><span class="fld-label">insert_scale_factor</span>
+                <input type="number" id="vb-g-insscale" min="0" max="1" step="0.01" value="0.2" aria-label="autovacuum_vacuum_insert_scale_factor">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">freeze_max_age</span>
+                <input type="number" id="vb-freeze" min="1000000" step="10000000" value="200000000" aria-label="autovacuum_freeze_max_age">
+              </label>
+              <label class="fld"><span class="fld-label">naptime (초)</span>
+                <input type="number" id="vb-naptime" min="1" step="10" value="60" aria-label="autovacuum_naptime">
+              </label>
+              <label class="fld"><span class="fld-label">max_workers</span>
+                <input type="number" id="vb-workers" min="1" step="1" value="3" aria-label="autovacuum_max_workers">
+              </label>
+            </div>
+            <div class="row3">
+              <label class="fld"><span class="fld-label">vacuum_cost_delay (ms)</span>
+                <input type="number" id="vb-costdelay" min="0" step="1" value="2" aria-label="autovacuum_vacuum_cost_delay">
+              </label>
+              <label class="fld"><span class="fld-label">vacuum_cost_limit</span>
+                <input type="number" id="vb-costlimit" min="1" step="50" value="200" aria-label="autovacuum_vacuum_cost_limit">
+              </label>
+              <div class="fld"></div>
+            </div>
+            <p style="margin:8px 0 0;font-size:12.5px;color:var(--muted)">이 값들은 계산에만 쓰고 저장하지 않습니다. 실제 값은 <code>SHOW autovacuum_vacuum_scale_factor;</code> 처럼 확인하세요.</p>
+          </div>
+        </details>
+      </div>
+      <div class="panel-foot">입력은 브라우저 메모리에서만 처리 · 서버 전송 없음</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>계산 결과</h2><span class="hint">발동 지점 · bloat · XID</span></div>
+      <div class="panel-body">
+        <div id="vb-out">
+          <div class="res-empty">행 수와 테이블 크기를 넣으면 autovacuum 발동 지점과<br>bloat 추정이 여기에 나옵니다.</div>
+        </div>
+      </div>
+      <div class="panel-foot">bloat 는 행 폭 기반 추정 · 확정은 pgstattuple_approx</div>
+    </section>
+  </div>
+
+  <section class="tp-sec">
+    <h2>이 계산이 답하는 세 가지</h2>
+    <p>운영에서 “용량이 왜 안 줄지”와 “언제 vacuum 이 돌지”는 다른 질문입니다. 도구는 그 두 질문과 XID 시계를 분리해서 계산합니다.</p>
+    <div class="cards2">
+      <div class="mini"><h3>1. 언제 autovacuum 이 깨어나는가</h3><p>발동 조건은 <code>threshold + scale_factor × reltuples</code> 입니다. 행이 100만이면 기본값에서 dead tuple 20만 개가 쌓여야 시작합니다. 하루 갱신량을 넣으면 “며칠마다 한 번”인지 나옵니다.</p></div>
+      <div class="mini"><h3>2. 파일이 얼마나 부풀었는가</h3><p>행 폭과 행 수로 “정상이면 이 크기”를 만들고 실제 파일과 비교합니다. VACUUM 은 이 공간을 재사용할 뿐 파일을 줄이지 않으므로, 줄이려면 pg_repack·VACUUM FULL 이 필요합니다.</p></div>
+      <div class="mini"><h3>3. XID 시계는 얼마나 남았는가</h3><p>XID 나이는 테이블 크기와 무관하게 흐릅니다. 강제 vacuum 지점(<code>autovacuum_freeze_max_age</code>), 경고(남은 4천만), 차단(남은 300만)까지를 지금 트랜잭션 속도로 환산합니다.</p></div>
+      <div class="mini"><h3>4. 그래서 무엇을 바꿀까</h3><p>같은 테이블에 대해 기본값·OLTP·핫 테이블·배치 네 가지 설정안의 발동 지점과 주기를 나란히 보여 주고, 그대로 쓰는 <code>ALTER TABLE … SET</code> 문을 만들어 줍니다.</p></div>
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>계산식과 가정</h2>
+    <details class="calc" open>
+      <summary>발동 지점 · bloat · XID 계산식</summary>
+      <div>
+        <ul>
+          <li><b>발동 지점</b> — <code>autovacuum_vacuum_threshold + autovacuum_vacuum_scale_factor × reltuples</code>. 테이블에 저장소 파라미터가 걸려 있으면 그 값이 전역값을 덮어씁니다(도구의 “테이블별 옵션” 체크).</li>
+          <li><b>발동 주기</b> — 발동 지점 ÷ 하루 갱신 행 수. 실제로는 naptime(기본 60초)마다 검사하므로 그보다 촘촘하지 않습니다.</li>
+          <li><b>bloat</b> — 행당 바이트 = 정렬(24 + 평균 행 폭, 8바이트) + 아이템 포인터 4B. 정상 크기 = 행 수 × 행당 바이트. bloat = 실제 파일 − 정상 크기(0 미만은 0).</li>
+          <li><b>XID</b> — age 가 <code>autovacuum_freeze_max_age</code>(기본 2억)에 닿으면 강제 anti-wraparound vacuum, 남은 XID 4천만 미만이면 경고 로그, 300만 미만이면 새 트랜잭션 차단입니다(한계값 2<sup>31</sup> = 2,147,483,648).</li>
+          <li><b>계산하지 않는 것</b> — 인덱스 크기, TOAST, fillfactor, 페이지 채움률, 동시성·I/O 속도. 그래서 bloat 는 ±20% 수준의 추정이고, 발동 주기도 “이 속도가 유지될 때”의 값입니다.</li>
+        </ul>
+      </div>
+    </details>
+    <details class="calc">
+      <summary>입력값을 뽑는 SQL (PostgreSQL)</summary>
+      <div>
+        <pre class="code">-- 테이블별: 행 수 · 힙 크기 · 평균 행 폭 · dead tuple · 마지막 vacuum
+SELECT c.relname,
+       c.reltuples::bigint                                     AS est_rows,
+       round(pg_relation_size(c.oid) / 1024.0 / 1024.0, 1)     AS heap_mb,
+       (SELECT round(sum((1 - s.null_frac) * s.avg_width))::int
+          FROM pg_stats s
+         WHERE s.schemaname = n.nspname AND s.tablename = c.relname) AS avg_row_bytes,
+       st.n_live_tup, st.n_dead_tup,
+       st.last_autovacuum, st.last_autoanalyze,
+       age(c.relfrozenxid)                                     AS xid_age_pf
+FROM   pg_class c
+JOIN   pg_namespace n ON n.oid = c.relnamespace
+LEFT   JOIN pg_stat_user_tables st ON st.relid = c.oid
+WHERE  c.relkind = 'r'
+  AND  n.nspname NOT IN ('pg_catalog', 'information_schema')
+ORDER  BY pg_relation_size(c.oid) DESC
+LIMIT  20;
+
+-- DB 전체 XID 나이 (테이블별보다 이걸 먼저 본다)
+SELECT datname,
+       age(datfrozenxid)                        AS xid_age,
+       current_setting('autovacuum_freeze_max_age') AS freeze_max
+FROM   pg_database
+ORDER  BY 2 DESC;
+
+-- 하루 갱신량: 60초 간격으로 두 번 실행해 n_tup_upd + n_tup_del 차이 × 1440
+SELECT relname, n_tup_upd + n_tup_del AS churn_total
+FROM   pg_stat_user_tables
+WHERE  relid = 'public.orders'::regclass;</pre>
+        <p style="margin:8px 0 0;font-size:13px;color:var(--text-soft)">bloat 를 확정하려면 <code>CREATE EXTENSION pgstattuple;</code> 뒤 <code>SELECT * FROM pgstattuple_approx('public.orders');</code> 의 <code>dead_tuple_percent</code>·<code>free_percent</code> 를 보세요.</p>
+      </div>
+    </details>
+    <div class="note" style="margin-top:14px">
+      <b>추정과 확정을 섞지 마세요</b> — 이 도구의 bloat 는 “행 폭으로 본 어림값”입니다. 20~30% 는 정상 범위에서도 나옵니다.
+      교체(pg_repack)를 결정하기 전에 <code>pgstattuple_approx</code> 로 확정하고, 판단 순서는
+      <a href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">bloat·XID 운영 설계 노트</a>에 정리해 두었습니다.
+      실측으로 bloat 를 직접 만들어 보려면 아래 무료 랩(ZIP)을 쓰세요.
+    </div>
+  </section>
+
+  <section class="tp-sec">
+    <h2>무료 VACUUM 미니 랩으로 직접 재현하기</h2>
+    <p>계산값이 맞는지 확인하는 가장 빠른 방법은 직접 bloat 를 만드는 것입니다. 20만 행에 12패스 UPDATE 를 돌려 bloat 를 만들고, 기본 autovacuum 과 튜닝한 autovacuum 을 같은 부하로 비교하는 랩을 $0 으로 열어 두었습니다.</p>
+    <div class="tp-bar">
+      <a class="btn" href="{GUMROAD_VACUUM_LAB}" target="_blank" rel="noopener">Gumroad 에서 무료로 받기</a>
+      <a class="btn btn-ghost" href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener">Ko-fi 에서 받기</a>
+      <a class="btn btn-ghost" href="https://payhip.com/b/Maopr" target="_blank" rel="noopener">Payhip 에서 받기</a>
+      <a class="btn btn-ghost" href="/shop/">/shop/ 전체 보기</a>
+    </div>
+    <div class="note" style="margin-top:12px">
+      랩 구성 — <code>docker compose up</code> 한 번으로 PostgreSQL 16.2, 20만 행 적재, 12패스 UPDATE, autovacuum 설정 A/B, 결과 CSV·로그·차트 스크립트.
+      가입 없이 내려받고, 자료 본문은 한국어·코드는 영문입니다.
+    </div>
+  </section>
+
+  {other_tools("vacuum-bloat-calc")}
+  {cta_block()}
+</div>"""
+        + _jsonld(
+            "PostgreSQL Autovacuum 임계값 · Bloat 계산기",
+            "행 수·테이블 크기·갱신량으로 autovacuum 발동 지점과 발동 주기, 테이블 bloat 추정, XID 랩어라운드까지 남은 시간을 계산하고 테이블별 설정안을 제시합니다.",
+            "/tools/vacuum-bloat-calc/",
+        )
+        + '<script src="/assets/tools/vacuum-bloat-calc.js?v=%s" defer></script>' % _hash(tool["js"])
+    )
+    return page(
+        "PostgreSQL Autovacuum 임계값 · Bloat 계산기 — 무료 | 미니데이터",
+        "행 수·크기·갱신량으로 autovacuum 발동 지점과 주기, 테이블 bloat 추정, XID 랩어라운드까지 남은 시간을 계산합니다. 테이블별 설정안과 ALTER 문까지 브라우저에서.",
+        "https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/",
+        content,
+        extra_head=extra_head(),
+    )
+
+
+def render_lock(page, url_path):
+    tool = TOOL_BY_SLUG["lock-diag"]
+    events = [
+        ("PostgreSQL", "Lock:transactionid", "같은 행을 다른 트랜잭션이 갱신 중", "블로커의 트랜잭션 길이·갱신 순서 확인"),
+        ("PostgreSQL", "Lock:relation", "DDL·TRUNCATE·VACUUM FULL 이 테이블 전체를 잡음", "온라인 DDL(CONCURRENTLY)로 전환"),
+        ("PostgreSQL", "Lock:tuple", "같은 행에 대한 FOR UPDATE / UPDATE 경합", "조건을 좁혀 잡는 행 수를 줄임"),
+        ("Oracle", "enq: TX - row lock contention", "같은 행을 두 세션이 갱신", "커밋 주기가 긴 쪽(배치·수동) 확인"),
+        ("Oracle", "enq: TM - contention", "DDL·FK 검증이 테이블 락을 잡음", "DDL 시간대 분리, FK 인덱스 확인"),
+        ("Oracle", "library cache lock/pin", "DDL·파싱 경합", "DDL 시간대와 커서 공유 확인"),
+        ("MySQL", "waiting_lock_mode = X", "배타 락(갱신) 대기", "트랜잭션 범위·인덱스 확인"),
+        ("MySQL", "waiting_lock_mode = S", "공유 락(SELECT … FOR SHARE) 대기", "불필요한 공유 락 제거"),
+    ]
+    ev_rows = "".join(
+        '<tr><td><span class="sev sev-info">%s</span></td><td class="mono">%s</td><td>%s</td><td>%s</td></tr>'
+        % (esc(a), esc(b), esc(c), esc(d))
+        for a, b, c, d in events
+    )
+
+    content = (
+        _hero(tool["no"], tool["name"], tool["lede"], tool["badges"])
+        + f"""<div class="wrap tp-body">
+  <div class="tp-grid wide-left">
+    <section class="panel">
+      <div class="panel-head"><h2>1단계 · 지금 대기 상태 뽑기</h2><span class="hint">엔진을 고르면 쿼리가 바뀝니다</span></div>
+      <div class="panel-body">
+        <div class="row2">
+          <label class="fld"><span class="fld-label">DB 엔진</span>
+            <select id="lk-engine" aria-label="DB 엔진">
+              <option value="pg">PostgreSQL</option>
+              <option value="oracle">Oracle</option>
+              <option value="mysql">MySQL 8</option>
+            </select>
+          </label>
+          <div class="fld"><span class="fld-label">무엇을 뽑을까</span>
+            <div class="pii-opts">
+              <label class="pii-opt"><input type="radio" name="lk-mode" value="chain" checked> 지금 대기 체인</label>
+              <label class="pii-opt"><input type="radio" name="lk-mode" value="detail"> 잠금 상세</label>
+              <label class="pii-opt"><input type="radio" name="lk-mode" value="deadlock"> 데드락 이력</label>
+            </div>
+          </div>
+        </div>
+        <div class="out-head" style="margin-top:12px">
+          <strong>실행할 쿼리</strong>
+          <button class="btn btn-ghost btn-sm" id="lk-copy" type="button">쿼리 복사</button>
+        </div>
+        <pre class="code" id="lk-sql" style="max-height:280px"></pre>
+        <p id="lk-hint" style="margin:8px 0 0;font-size:12.5px;color:var(--muted)"></p>
+      </div>
+      <div class="panel-foot">쿼리는 읽기 전용입니다 · 여기서 DB 로 접속하지 않습니다</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><h2>2단계 · 결과 붙여넣기</h2><span class="hint">머리글 포함 · 탭/파이프 구분</span></div>
+      <div class="panel-body">
+        <label class="fld" for="lk-in">
+          <span class="fld-label">쿼리 결과 <span class="sub">— 표를 그대로 복사해 붙여넣으세요</span></span>
+          <textarea id="lk-in" spellcheck="false" aria-label="락 조회 결과"
+            placeholder="wait_pid	wait_event	wait_sec	blocker_pid	blocker_state&#10;48211	Lock:transactionid	92	48202	idle in transaction"
+            style="min-height:200px"></textarea>
+        </label>
+        <div class="tp-bar">
+          <button class="btn" id="lk-run" type="button">체인 분석</button>
+          <button class="btn btn-ghost" id="lk-sample" type="button">예시 불러오기</button>
+          <button class="btn btn-ghost" id="lk-clear" type="button">지우기</button>
+        </div>
+      </div>
+      <div class="panel-foot">붙여넣은 내용은 브라우저 메모리에서만 분석 · 전송 없음</div>
+    </section>
+  </div>
+
+    <section class="tp-sec">
+      <h2>분석 결과</h2>
+      <div class="panel" style="margin-top:8px">
+        <div class="panel-body">
+          <div id="lk-out">
+            <div class="res-empty">위 쿼리 결과를 붙여넣고 「체인 분석」을 누르면<br>누가 누구를 막고 있는지, 무엇부터 풀어야 하는지 나옵니다.</div>
+          </div>
+        </div>
+        <div class="panel-foot">뿌리 블로커만 정리하면 뒤 세션은 연쇄로 풀립니다</div>
+      </div>
+    </section>
+
+    <section class="tp-sec">
+      <h2>대기 체인을 읽는 순서</h2>
+      <p>락 대기는 그래프입니다. 세션 목록을 눈으로 훑는 대신 “뿌리 → 잎”으로 따라가면 원인이 한 세션으로 좁혀집니다.</p>
+      <div class="cards2">
+        <div class="mini"><h3>1. 뿌리를 찾는다</h3><p>아무도 기다리지 않으면서 남을 막고 있는 세션이 뿌리입니다. 이 도구는 <code>blocker</code> 로만 등장하는 세션을 뿌리로 잡습니다. 뿌리를 풀면 그 아래는 순서대로 풀립니다.</p></div>
+        <div class="mini"><h3>2. 뿌리의 상태를 본다</h3><p><code>idle in transaction</code>(PG)·<code>INACTIVE</code>(Oracle)는 “쿼리는 안 도는데 트랜잭션은 열려 있다”는 뜻입니다. 대개 커넥션 풀 누수·자동커밋 꺼짐·예외 후 롤백 누락입니다.</p></div>
+        <div class="mini"><h3>3. 이벤트로 종류를 가른다</h3><p>행 락인지 테이블 락인지에 따라 처방이 다릅니다. 아래 표가 엔진별로 자주 보는 이벤트입니다.</p></div>
+        <div class="mini"><h3>4. 조치는 가장 약한 것부터</h3><p>세션 종료는 롤백을 남깁니다. PostgreSQL 은 <code>pg_cancel_backend</code>, MySQL 은 <code>KILL QUERY</code> 로 쿼리만 끊는 것이 먼저입니다.</p></div>
+      </div>
+      <div class="tbl-wrap" style="margin-top:14px">
+        <table class="tbl">
+          <thead><tr><th>엔진</th><th>대기 이벤트 / 모드</th><th>뜻</th><th>먼저 볼 것</th></tr></thead>
+          <tbody>{ev_rows}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tp-sec">
+      <h2>데드락은 ‘이미 지나간 일’을 봐야 한다</h2>
+      <p>데드락은 DB 가 한쪽을 죽여서 해소하므로, 순간을 잡는 조회로는 보이지 않습니다. 이력이 남는 곳을 봐야 합니다.</p>
+      <details class="calc" open>
+        <summary>PostgreSQL</summary>
+        <div>
+          <pre class="code">-- 누적 데드락 수
+SELECT datname, deadlocks, xact_commit, xact_rollback
+FROM   pg_stat_database
+WHERE  datname IS NOT NULL
+ORDER  BY deadlocks DESC;
+
+-- 원문은 서버 로그에 남는다
+--   log_lock_waits = on, log_min_duration_statement = '1s' 권장
+--   grep -A 25 'deadlock detected' /var/log/postgresql/postgresql-*.log</pre>
+        </div>
+      </details>
+      <details class="calc">
+        <summary>Oracle</summary>
+        <div>
+          <pre class="code">-- alert log 에 ORA-00060, trace 에 DEADLOCK DETECTED 블록이 남는다
+-- grep -n 'ORA-00060' $ORACLE_BASE/diag/rdbms/*/*/trace/alert_*.log | tail
+-- grep -l 'DEADLOCK DETECTED' $ORACLE_BASE/diag/rdbms/*/*/trace/*.trc | tail
+
+-- 행 락 대기 패턴 (Diagnostic Pack 라이선스 필요)
+SELECT event, blocking_session, COUNT(*) AS waits
+FROM   dba_hist_active_sess_history
+WHERE  event LIKE 'enq: TX%'
+  AND  sample_time > SYSDATE - 7
+GROUP  BY event, blocking_session
+ORDER  BY waits DESC
+FETCH FIRST 20 ROWS ONLY;</pre>
+        </div>
+      </details>
+      <details class="calc">
+        <summary>MySQL</summary>
+        <div>
+          <pre class="code">-- 마지막 데드락 원문 (LATEST DETECTED DEADLOCK 블록)
+SHOW ENGINE INNODB STATUS\\G
+
+-- 누적 카운터
+SELECT NAME, COUNT FROM information_schema.INNODB_METRICS
+WHERE  NAME IN ('lock_deadlocks', 'lock_timeouts');
+
+-- 모든 데드락을 에러 로그에 남기기
+SET GLOBAL innodb_print_all_deadlocks = ON;</pre>
+        </div>
+      </details>
+    </section>
+
+    <section class="tp-sec">
+      <h2>같은 일이 반복되지 않게</h2>
+      <div class="cards2">
+        <div class="mini"><h3>기다리지 않게 만든다</h3><p>PostgreSQL 은 <code>lock_timeout</code>·<code>statement_timeout</code>, MySQL 은 <code>innodb_lock_wait_timeout</code>, Oracle 은 <code>RESOURCE_MANAGER</code>·<code>event='enq: TX'</code> 알림으로 무한 대기를 끊습니다. 실패를 빨리 돌려주는 편이 장애 범위가 작습니다.</p></div>
+        <div class="mini"><h3>트랜잭션을 짧게</h3><p>가장 흔한 원인은 “열어 두고 노는 트랜잭션”입니다. PostgreSQL <code>idle_in_transaction_session_timeout</code>, 애플리케이션의 자동커밋·예외 롤백 누락을 함께 봐야 합니다.</p></div>
+        <div class="mini"><h3>갱신 순서를 통일</h3><p>여러 행을 갱신할 때 순서를 정렬하면 순환 대기(데드락)가 줄어듭니다. 애플리케이션에서 <code>ORDER BY id</code> 로 잡고 갱신하는 방식이 대표적입니다.</p></div>
+        <div class="mini"><h3>인덱스로 범위를 좁힌다</h3><p>인덱스가 없는 조건으로 갱신하면 스캔한 행을 전부 잠급니다. 외래키 자식 컬럼 인덱스 누락도 부모 갱신 시 락 범위를 넓히는 단골 원인입니다.</p></div>
+      </div>
+      <div class="note privacy" style="margin-top:14px">
+        <b>한계</b> — 이 도구는 붙여넣은 <b>텍스트</b>만 해석합니다. 조회 시점의 스냅샷이라 그 사이 풀렸을 수 있고,
+        PostgreSQL <code>pg_blocking_pids()</code> 는 병렬 워커·prepared transaction 을 별도로 표시하지 않습니다.
+        또 3단계 이상 체인은 엔진별 뷰 차이로 일부만 보일 수 있으니, 조치 전에 대상 세션의 쿼리를 한 번 더 확인하세요.
+      </div>
+    </section>
+
+    {other_tools("lock-diag")}
+    {cta_block()}
+</div>"""
+        + _jsonld(
+            "락 · 데드락 대기 체인 진단기",
+            "Oracle·PostgreSQL·MySQL 에서 락 대기 체인을 뽑는 쿼리를 만들고, 결과를 붙여넣으면 최종 블로커·대기 시간·조치 명령을 정리합니다.",
+            "/tools/lock-diag/",
+        )
+        + '<script src="/assets/tools/lock-diag.js?v=%s" defer></script>' % _hash(tool["js"])
+    )
+    return page(
+        "락 · 데드락 대기 체인 진단기 — PostgreSQL·Oracle·MySQL | 미니데이터",
+        "락 대기 쿼리를 엔진별로 만들고, 조회 결과를 붙여넣으면 대기 체인과 최종 블로커, 대기 시간, 조치 명령을 정리합니다. 데드락 이력 확인 쿼리 포함, 브라우저에서만 동작.",
+        "https://jjm14ggd-max.github.io/tools/lock-diag/",
+        content,
+        extra_head=extra_head(),
+    )
+
+
 RENDERERS = {
     "sql-checker": render_sql_checker,
     "db-size-calc": render_db_size,
     "pii-masker": render_pii,
     "index-advisor": render_index_advisor,
     "explain-analyzer": render_explain,
+    "vacuum-bloat-calc": render_vacuum,
+    "lock-diag": render_lock,
 }
 
 
