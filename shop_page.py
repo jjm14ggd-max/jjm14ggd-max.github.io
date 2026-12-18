@@ -67,13 +67,14 @@ STICKER_PACKS = [
         "note": "망그러진 곰 화풍 신작. 크림 배에 콩눈·발그레 볼, 조개·물방울 소품. 안녕! · 힝.. · 화이팅! · 잘자 · 냠냠 · 고마워 · 퇴근! 7컷 대사와 무대사 리액션 17컷. LINE 이모티콘은 심사 중입니다.",
     },
     {
-        "tag": "Ko-fi · Payhip",
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "몽글 다꾸 데코 PNG 20종 + A4 시트 2종 ($3.99)",
         "desc": "하트·별·리본·커피·포스트잇·마스킹테이프·새싹 화분·케이크·구름·무지개·체크·말풍선·달력·편지·도넛·딸기·연필·음표·폴라로이드·우유팩 20종. 1500px 투명 PNG(150dpi) + 점선 재단선이 들어간 A4 스티커 시트 2종(300dpi).",
         "price": "$3.99",
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/fad58571a7"),
             ("Payhip", "https://payhip.com/b/ubRnY"),
+            ("Gumroad", "https://minidata.gumroad.com/l/monggeul-journal-deco-sticker-png-pack"),
         ],
         "note": "망그러진 곰 화풍 신작. 파스텔 크레용 손그림에 크림색 다이컷 여백 — 어떤 배경 위에도 흰 박스 없이 붙습니다. 5개 ZIP 분할 + 인쇄용 A4 시트.",
     },
