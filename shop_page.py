@@ -34,13 +34,14 @@ MUSE_CODE = "GFS97W"
 # buy: (판매처 라벨, URL)
 STICKER_PACKS = [
     {
-        "tag": "Ko-fi · Payhip",
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "2026 몽글 굿노트 플래너 38페이지 + 스티커 20종 ($6.99)",
         "desc": "2026년 신년 하이퍼링크 굿노트 플래너. 1024×1366pt 38페이지에 월간 12개월·주간 12주·연간/월간 습관 트래커·무드·가계부·독서·공부·버킷리스트·메모, 2026 공휴일 표시. 목차에서 달 이름을 누르면 그 달로 이동합니다. 보너스로 몽글 스티커 20종 투명 PNG + A4 시트(300dpi). Payhip은 740px 경량본.",
         "price": "$6.99",
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/942fd9b7f2"),
             ("Payhip", "https://payhip.com/b/lsi2U"),
+            ("Gumroad", "https://minidata.gumroad.com/l/2026-monggeul-goodnotes-planner"),
         ],
         "note": "표지부터 12월까지 전 페이지 하이퍼링크. 주간 페이지는 달마다 1주씩 들어 있고 복제해서 주 수만큼 늘려 씁니다. 파스텔 크림 톤에 몽룡이·두부·보리·달콩이 스티커를 얹었습니다.",
     },
