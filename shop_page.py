@@ -668,6 +668,17 @@ CSS = """
     padding:11px 16px; border-radius:12px; background:var(--accent, #ffd21e); color:#14140f}
   .show-foot a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
   .fine{margin:22px 0 0; font-size:11.5px; color:var(--muted); line-height:1.7}
+  .start{display:grid; grid-template-columns:1fr; gap:10px; margin:10px 0 0}
+  @media(min-width:640px){.start{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:1000px){.start{grid-template-columns:repeat(4,1fr)}}
+  .start a{display:block; padding:14px 15px 13px; border-radius:16px; text-decoration:none;
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b); transition:transform .22s ease, border-color .22s ease}
+  @media (hover:hover){.start a:hover{transform:translateY(-2px); border-color:var(--accent-line, #2a2d34)}}
+  .start .k{display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--accent, #ffd21e); margin-bottom:6px}
+  .start strong{display:block; font-size:14.5px; font-weight:900; line-height:1.35; color:var(--fg)}
+  .start .p{display:block; font-size:12.5px; font-weight:800; color:var(--fg); margin-top:6px}
+  .start .n{display:block; font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.5}
 </style>
 """
 
@@ -727,6 +738,32 @@ def _showcase(free_url):
             '카톡에서 쓰는 건 LINE 스토어, 굿노트·다꾸에 붙이는 건 Ko-fi·Payhip의 PNG 팩($3.99)입니다.</p>')
 
 
+START_ITEMS = [
+    ("입문 1위", "아기 북극곰 '솜이' 굿노트 스티커 24종 + A4 시트", "$3.99 · 즉시 다운로드", "투명 PNG 24종 + A4 시트 2종", "https://ko-fi.com/s/1e26280d81"),
+    ("베스트", "2026 월급·생활비·자산관리 자동 가계부 엑셀 대시보드", "$5.99 · 즉시 다운로드", "엑셀 5시트 + 사용설명 PDF 10쪽", "https://ko-fi.com/s/378704c275"),
+    ("신작", "AI 실무 프롬프트 150선 + 엑셀 라이브러리", "$5.99 · 즉시 다운로드", "PDF 74쪽 + 엑셀 5시트 + 노션 CSV", "https://ko-fi.com/s/b3229c6970"),
+    ("할인 번들", "로파이 BGM 3팩 번들 Vol.1+2+3 — 22곡", "$9.99 · 따로 사면 $14.97", "$4.98 절약 · 44분 로열티프리", "https://ko-fi.com/s/6c57d457b1"),
+    ("무료 체험", "부업 PDF 2종 (22쪽) 무료 다운로드", "무료 · 가입 없이", "AI 부업 프롬프트 10선 + 실행 체크리스트", "/lead/"),
+    ("무료 도구", "DBA 웹 미니툴 7종 — 브라우저에서 바로", "무료", "SQL 진단·용량·bloat·락 진단기", "/tools/"),
+    ("무료 $0", "PostgreSQL VACUUM 미니 랩 (무료 ZIP)", "$0 · 즉시 다운로드", "docker compose로 16.2에서 바로 재현", "https://ko-fi.com/s/d5a2a67d9c"),
+]
+
+
+def _start_strip():
+    cards = []
+    for kind, title, price, note, url in START_ITEMS:
+        ext = ' target="_blank" rel="noopener"' if url.startswith("http") else ""
+        cards.append(
+            f'<a href="{html.escape(url, quote=True)}"{ext}>'
+            f'<span class="k">{html.escape(kind)}</span>'
+            f'<strong>{html.escape(title)}</strong>'
+            f'<span class="p">{html.escape(price)}</span>'
+            f'<span class="n">{html.escape(note)}</span>'
+            "</a>"
+        )
+    return '<div class="start">' + "".join(cards) + "</div>"
+
+
 def render_shop(page, url_path):
     title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
     desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 44세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
@@ -740,6 +777,7 @@ def render_shop(page, url_path):
     )
 
     show = _showcase(FREE[0]["buy"][1][1])
+    start = _start_strip()
     content = f"""
 <main class="wrap">
   <section class="shop-hero">
@@ -757,6 +795,12 @@ def render_shop(page, url_path):
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>빠른 시작 — 입문·베스트·할인·무료 체험</h2>
+    <p class="sec-sub">처음 오셨다면 위에서부터: $3.99 입문 스티커 → $5.99 베스트 템플릿 → 번들 할인 → 무료 체험판·무료 도구.</p>
+    {start}
   </section>
 
   <section class="shop-sec">

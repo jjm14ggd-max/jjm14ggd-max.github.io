@@ -78,6 +78,17 @@
     padding:11px 16px; border-radius:12px; background:var(--accent, #ffd21e); color:#14140f}
   .show-foot a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
   .fine{margin:22px 0 0; font-size:11.5px; color:var(--muted); line-height:1.7}
+  .start{display:grid; grid-template-columns:1fr; gap:10px; margin:10px 0 0}
+  @media(min-width:640px){.start{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:1000px){.start{grid-template-columns:repeat(4,1fr)}}
+  .start a{display:block; padding:14px 15px 13px; border-radius:16px; text-decoration:none;
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b); transition:transform .22s ease, border-color .22s ease}
+  @media (hover:hover){.start a:hover{transform:translateY(-2px); border-color:var(--accent-line, #2a2d34)}}
+  .start .k{display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--accent, #ffd21e); margin-bottom:6px}
+  .start strong{display:block; font-size:14.5px; font-weight:900; line-height:1.35; color:var(--fg)}
+  .start .p{display:block; font-size:12.5px; font-weight:800; color:var(--fg); margin-top:6px}
+  .start .n{display:block; font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.5}
 </style>
 
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
@@ -118,6 +129,12 @@
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec">
+    <h2>빠른 시작 — 입문·베스트·할인·무료 체험</h2>
+    <p class="sec-sub">처음 오셨다면 위에서부터: $3.99 입문 스티커 → $5.99 베스트 템플릿 → 번들 할인 → 무료 체험판·무료 도구.</p>
+    <div class="start"><a href="https://ko-fi.com/s/1e26280d81" target="_blank" rel="noopener"><span class="k">입문 1위</span><strong>아기 북극곰 &#x27;솜이&#x27; 굿노트 스티커 24종 + A4 시트</strong><span class="p">$3.99 · 즉시 다운로드</span><span class="n">투명 PNG 24종 + A4 시트 2종</span></a><a href="https://ko-fi.com/s/378704c275" target="_blank" rel="noopener"><span class="k">베스트</span><strong>2026 월급·생활비·자산관리 자동 가계부 엑셀 대시보드</strong><span class="p">$5.99 · 즉시 다운로드</span><span class="n">엑셀 5시트 + 사용설명 PDF 10쪽</span></a><a href="https://ko-fi.com/s/b3229c6970" target="_blank" rel="noopener"><span class="k">신작</span><strong>AI 실무 프롬프트 150선 + 엑셀 라이브러리</strong><span class="p">$5.99 · 즉시 다운로드</span><span class="n">PDF 74쪽 + 엑셀 5시트 + 노션 CSV</span></a><a href="https://ko-fi.com/s/6c57d457b1" target="_blank" rel="noopener"><span class="k">할인 번들</span><strong>로파이 BGM 3팩 번들 Vol.1+2+3 — 22곡</strong><span class="p">$9.99 · 따로 사면 $14.97</span><span class="n">$4.98 절약 · 44분 로열티프리</span></a><a href="/lead/"><span class="k">무료 체험</span><strong>부업 PDF 2종 (22쪽) 무료 다운로드</strong><span class="p">무료 · 가입 없이</span><span class="n">AI 부업 프롬프트 10선 + 실행 체크리스트</span></a><a href="/tools/"><span class="k">무료 도구</span><strong>DBA 웹 미니툴 7종 — 브라우저에서 바로</strong><span class="p">무료</span><span class="n">SQL 진단·용량·bloat·락 진단기</span></a><a href="https://ko-fi.com/s/d5a2a67d9c" target="_blank" rel="noopener"><span class="k">무료 $0</span><strong>PostgreSQL VACUUM 미니 랩 (무료 ZIP)</strong><span class="p">$0 · 즉시 다운로드</span><span class="n">docker compose로 16.2에서 바로 재현</span></a></div>
   </section>
 
   <section class="shop-sec">
