@@ -552,6 +552,18 @@ AUDIO = [
 
 FREE = [
     {
+        "tag": "무료 · $0 · 2027 체험판",
+        "title": "2027 무료 체험판 3종 — 캘린더 1월·습관 트래커·미니 가계부",
+        "desc": "2027년 1월 아기자기 몽글 캘린더(A4 1p, 실제 2027 달력·신정·음력) + 무료 전용 목표 스티커 4종 PNG + 1월 습관 트래커 XLSX(8습관·달성률 자동) + 미니 가계부 XLSX(1월 50행·수입/지출/이체/환불·저축률 자동). 각 파일에 유료판 비교표와 구매 링크 포함.",
+        "price": "$0",
+        "img": "/shop-img/cover-free-samples-2027.jpg",
+        "buy": [
+            ("Ko-fi에서 받기", "https://ko-fi.com/s/82ee2e4316"),
+            ("Payhip에서 받기", "https://payhip.com/b/oGqBR"),
+        ],
+        "note": "가입 없이 내려받습니다. 유료 풀버전(각 $5.99)은 파일 안 링크와 Payhip 30% 쿠폰 LAUNCH30으로 이어집니다. 캘린더 캐릭터는 AI 생성 이미지를 기반으로 직접 편집·조판했습니다.",
+    },
+    {
         "tag": "무료 · $0",
         "title": "PostgreSQL VACUUM 미니 랩 (무료 ZIP)",
         "desc": "docker compose up 한 번으로 PostgreSQL 16.2를 띄우고, 20만 행에 12패스 UPDATE를 돌려 진짜 bloat를 만든 뒤 기본·튜닝 autovacuum을 같은 부하로 비교합니다. 원자료 CSV·로그·차트 스크립트·참조 실행 결과까지 ZIP 하나에.",
@@ -745,6 +757,7 @@ START_ITEMS = [
     ("할인 번들", "로파이 BGM 3팩 번들 Vol.1+2+3 — 22곡", "$9.99 · 따로 사면 $14.97", "$4.98 절약 · 44분 로열티프리", "https://ko-fi.com/s/6c57d457b1"),
     ("무료 체험", "부업 PDF 2종 (22쪽) 무료 다운로드", "무료 · 가입 없이", "AI 부업 프롬프트 10선 + 실행 체크리스트", "/lead/"),
     ("무료 도구", "DBA 웹 미니툴 7종 — 브라우저에서 바로", "무료", "SQL 진단·용량·bloat·락 진단기", "/tools/"),
+    ("무료 체험판", "2027 무료 체험판 3종 — 가계부·캘린더·습관 트래커", "$0 · 즉시 다운로드", "PDF 1p + XLSX 2종 + 스티커 PNG 4종", "https://ko-fi.com/s/82ee2e4316"),
     ("무료 $0", "PostgreSQL VACUUM 미니 랩 (무료 ZIP)", "$0 · 즉시 다운로드", "docker compose로 16.2에서 바로 재현", "https://ko-fi.com/s/d5a2a67d9c"),
 ]
 
@@ -776,7 +789,7 @@ def render_shop(page, url_path):
         for name, handle, why, u in CHANNELS
     )
 
-    show = _showcase(FREE[0]["buy"][1][1])
+    show = _showcase("https://payhip.com/b/Maopr")
     start = _start_strip()
     content = f"""
 <main class="wrap">
@@ -793,6 +806,7 @@ def render_shop(page, url_path):
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
+      <li><a href="https://ko-fi.com/s/82ee2e4316" target="_blank" rel="noopener">2027 무료 체험판 <b>3종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
   </section>
