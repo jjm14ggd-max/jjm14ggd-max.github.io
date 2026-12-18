@@ -332,6 +332,7 @@ KMONG_KITS = [
 PLAYBOOK = [
     {
         "tag": "새 자료 · 고단가 1호 · 엑셀 6시트 · PDF 48쪽",
+        "img": "/shop-img/cover-seller-profit.jpg",
         "title": "셀러·1인사업자 마진·ROAS·부가세/종소세 통합 손익 대시보드 + 절세 실전 팩 ($14.99)",
         "desc": "스마트스토어·쿠팡·오픈마켓·자사몰 1인 셀러의 진짜 순마진을 계산하는 엑셀 6시트(01 대시보드 KPI·차트 4종, 02 상품별 마진계산기(건당 순마진·최저 판매가·목표 마진 판매가·BEP 판매량), 03 광고 ROAS 시뮬레이터(BEP ROAS·목표 ROAS·적자 경보·허용 CPA), 04 월별 매출매입장 500행, 05 부가세·종소세 예측(일반/간이 선택형·2026 누진세율 8단계·월 세금 통장 적립), 06 사용가이드·세율기준)과 A4 48쪽 가이드북(2025.6 스마트스토어 개편·Npay 요율, 쿠팡 VAT 별도 함정, 마진 공식, Before/After 3사례, 절세 10, 체크리스트·FAQ 15), 빠른 시작 PDF 8쪽, 원가수수료 시뮬레이터·부가세/종소세 월별 적립 계산기 엑셀, 세무정산 체크리스트 팩 PDF 13쪽, 노션 CSV를 한 번에 드립니다.",
         "price": "$14.99",
@@ -343,6 +344,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · PDF 44쪽 · 엑셀 6시트 · 임장 체크리스트",
+        "img": "/shop-img/cover-realestate.jpg",
         "title": "2026~2027 부동산 매매·전세·임장 권리분석 & DSR·대출·취득세 자동 계산 올인원 팩 ($14.99)",
         "desc": "등기부등본 갑구·을구 판독과 실전 사례 6개, 전세사기 7대 위험 신호, HUG 전세반환보증 2026 가입 조건(90%·126% 룰), 매매·전세 필수 특약 25선, 잔금·소유권이전등기 타임라인, 임장 동선과 질문 25선을 담은 A4 44쪽 가이드북. 엑셀 6시트(01 자금계획 대시보드 · 02 DSR·대출한도·상환계산기(만기 30/40/50년, 스트레스 DSR) · 03 취득세·중개보수·부대비용(생애최초·다주택·국민주택채권) · 04 전세 안전진단·단지비교 20곳 · 05 임장 체크리스트 42항목 · 06 세율기준). 임장 체크리스트 A4 4쪽, 특약 25선 복붙용, PREMIUM 보너스로 갭투자·월세 수익률 시뮬레이터와 계약·잔금·등기 타임라인 팩 PDF 8쪽이 들어 있습니다.",
         "price": "$14.99",
@@ -354,6 +356,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · PDF 74쪽 · 엑셀 라이브러리 5시트",
+        "img": "/shop-img/cover-ai-prompts-150.jpg",
         "title": "직장인·프리랜서 AI 실무 프롬프트 150선 & 보고서·메일·엑셀 자동화 치트키 팩 ($5.99)",
         "desc": "업무에서 바로 복붙하는 AI 프롬프트 150선(A4 74쪽 가이드북 PDF, 목차·북마크). 7개 카테고리(보고서·기획서 24, 이메일·메신저 22, 회의록·요약 20, 엑셀·구글시트 26, 데이터 요약·분석 20, 영어 비즈니스 20, 이직·면접·커리어 18)와 Before/After 실전 예시 7종, 프롬프트 잘 쓰는 5가지 규칙, 지시어 30, 검수 체크리스트. 엑셀 프롬프트 라이브러리 5시트(필터·★즐겨찾기·사용횟수·카테고리 통계·변수 치환기·30일 체크리스트), 복붙용 마크다운 150선, 노션 CSV, 보너스로 30일 AI 업무 자동화 체크리스트 PDF 4쪽과 보고서 골격 8종·이메일 템플릿 20선·엑셀 함수 치트시트 30.",
         "price": "$5.99",
@@ -365,6 +368,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · 엑셀 16시트 · 플래너 PDF 32p",
+        "img": "/shop-img/cover-habit-tracker-2027.jpg",
         "title": "2027 새해 목표·습관 트래커 & 루틴 대시보드 올인원 팩 ($5.99)",
         "desc": "2027년 1~12월 실제 달력과 공휴일 24일을 반영한 목표·습관 트래커. 엑셀 대시보드(대시보드 KPI 5종·카테고리별 막대 차트·월별 달성률 차트·15개 습관 x 12개월 히트맵, 연간 트래커, 01~12월 월간 시트 12개(체크 드롭다운·COUNTIF 달성률·조건부 서식), 설정, 2027 달력) 16시트와 하이퍼링크 플래너 PDF 32페이지(2027 한눈에, 올해의 목표, 분기 로드맵, 연간 습관 트래커, 월간 12장, 주간 루틴 12장, 분기 리뷰 · 내부 링크 427개), A4 인쇄용 PDF 16페이지, 사용 가이드 PDF 8페이지.",
         "price": "$5.99",
@@ -377,6 +381,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · 엑셀 시트 5종 · PDF 10쪽",
+        "img": "/shop-img/cover-budget-dashboard-2026.jpg",
         "title": "2026 월급·생활비·자산관리 올인원 엑셀 대시보드 (2026년판 · $5.99)",
         "desc": "노란 칸만 입력하면 2026년 1~12월 수입·지출·저축이 자동 집계되는 엑셀 가계부(2026년판). 대시보드(KPI 9종·월별 요약·카테고리별 지출·예산 상태·막대/도넛 차트), 600행 월별 가계부(드롭다운 5종·날짜를 넣으면 월 자동 계산), 고정비·구독 점검표(월 합계·연 환산·해지 절감액), 순자산·목표 트래커(비상금·저축·순자산 달성률·추이 그래프), 설정 시트로 구성. 예시 데이터 버전과 빈 초기화 버전 2종 + A4 10쪽 사용설명서 PDF. 2027년 목표·습관은 별도 상품(2027 트래커)으로 이어집니다.",
         "price": "$5.99",
@@ -388,6 +393,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · PDF 32쪽 · 엑셀 4종",
+        "img": "/shop-img/cover-career-jump-2026.jpg",
         "title": "경력직 이직·연봉협상·면접 올인원 키트 (2026판 · $6.99)",
         "desc": "지원 대상 선별부터 퇴사 인수인계까지 4주 실행 키트(2026판). 성과 수치화 공식(B-AAM)과 직군별 Before/After 12선, 면접 빈출 30문항의 90초 답변 프레임, 총보상(TC) 3년 비교와 카운터오퍼 스크립트 4종을 32쪽 PDF에 담았습니다. 지원현황 트래커·오퍼 비교 시뮬레이터·실수령액 계산기·면접 30문항 준비표 엑셀 4시트 포함. 표지·미리보기 2026-12-18 리디자인.",
         "price": "$6.99",
@@ -399,6 +405,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · PDF 33쪽 · 엑셀 4종",
+        "img": "/shop-img/cover-salary-defense-2026.jpg",
         "title": "직장인 월급 방어·고정비·연말정산 올인원 실전 키트 ($7.99)",
         "desc": "새는 돈을 막는 고정비 누수 진단 7단계와, 2026년 귀속 연말정산 공제 지도·월세 세액공제 17%/15%·청년월세·근로장려금·숨은 환급금 8곳·부수입 3.3% 원천징수와 5월 종합소득세까지 한 묶음으로 정리한 33쪽 PDF. 현금흐름 대시보드·구독 해지 추적·연말정산 시뮬레이션·부수입 트래커 엑셀 4종(수식 포함)과 30일 체크리스트를 함께 드립니다.",
         "price": "$7.99",
@@ -411,6 +418,7 @@ PLAYBOOK = [
     },
     {
         "tag": "새 자료 · PDF 62쪽 · 엑셀 시트",
+        "img": "/shop-img/cover-ai-sidework-playbook.jpg",
         "title": "AI 비서와 8일, 무자본 디지털 부업 5개 파이프라인 ($9.99)",
         "desc": "초기 자본 0원에서 8일 동안 실제로 세운 다섯 트랙(이모티콘·다꾸 PNG·로파이 BGM·크몽 전자책·체험단 구매평)의 규격·심사·한도 우회 기록. 본문 62쪽에 LINE 24컷 규격, Payhip 99% 멈춤의 분할 기준, Gumroad 하루 10개·크몽 하루 5건 한도, 크몽 3단 가격 실수령 계산까지. 부록으로 프롬프트 20선, 플랫폼 마스터 시트(CSV·XLSX), 7일 런칭 체크리스트를 함께 드립니다.",
         "price": "$9.99",
@@ -603,7 +611,16 @@ CSS = """
   .pgrid{display:grid; grid-template-columns:1fr; gap:12px}
   @media(min-width:720px){.pgrid{grid-template-columns:1fr 1fr}}
   .pcard{display:flex; flex-direction:column; gap:9px; padding:16px 16px 14px; border-radius:16px;
-    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b)}
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b);
+    transition:transform .22s ease, border-color .22s ease, box-shadow .22s ease}
+  @media (hover:hover){.pcard:hover{transform:translateY(-3px); border-color:var(--accent-line, #2a2d34);
+    box-shadow:0 18px 40px -24px rgba(0,0,0,.5)}}
+  .pcard.has-cover{padding-top:0; overflow:hidden}
+  .pcard .pcover{display:block; margin:0 -16px 4px; aspect-ratio:16/9; overflow:hidden;
+    background:#0b1020; border-bottom:1px solid var(--line, #2a2d34)}
+  .pcard .pcover img{display:block; width:100%; height:100%; object-fit:cover;
+    transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+  @media (hover:hover){.pcard:hover .pcover img{transform:scale(1.035)}}
   .pcard .ptag{font-size:11px; font-weight:900; letter-spacing:.06em; color:var(--accent, #ffd21e); text-transform:uppercase}
   .pcard h3{margin:0; font-size:16.5px; line-height:1.35; letter-spacing:-.02em; font-weight:800}
   .pcard p.d{margin:0; font-size:13.5px; line-height:1.65; color:var(--muted)}
@@ -655,8 +672,21 @@ def _cards(items, url_path):
     cards = []
     for it in items:
         note = f'<p class="note">{html.escape(it["note"])}</p>' if it.get("note") else ""
+        img = it.get("img")
+        if img:
+            buy_url = it["buy"][0][1] if it.get("buy") else "#"
+            cover = (
+                f'<a class="pcover" href="{html.escape(buy_url, quote=True)}" target="_blank" rel="noopener" tabindex="-1">'
+                f'<img src="{html.escape(img, quote=True)}" alt="{html.escape(it["title"])} 표지" loading="lazy" width="960" height="540">'
+                "</a>"
+            )
+            cls = "pcard has-cover"
+        else:
+            cover = ""
+            cls = "pcard"
         cards.append(
-            '<article class="pcard">'
+            f'<article class="{cls}">'
+            f'{cover}'
             f'<p class="ptag">{html.escape(it["tag"])}</p>'
             f'<h3>{html.escape(it["title"])}</h3>'
             f'<p class="d">{html.escape(it["desc"])}</p>'
@@ -782,4 +812,6 @@ def render_shop(page, url_path):
   </section>
 </main>
 """
-    return page(title, desc, url, content, "website", extra_head=CSS)
+    return page(title, desc, url, content, "website",
+                og_image="https://jjm14ggd-max.github.io/shop-img/cover-ai-prompts-150.jpg",
+                extra_head=CSS)
