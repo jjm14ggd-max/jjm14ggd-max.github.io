@@ -593,6 +593,7 @@ HEAD = """<!doctype html>
 <link rel="stylesheet" href="/style.css?v={css_hash}">
 {extra_head}
 <script>try{{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4746179211579459" crossorigin="anonymous"></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로</a>
