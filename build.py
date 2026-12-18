@@ -620,6 +620,7 @@ FOOT = """</main>
     <div class="foot-brand"><strong>{site_title}</strong><span>{tagline}</span></div>
     <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
     <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="{pickle_url}" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="{bird_url}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code}</a> · 새 초대 링크 <a href="{bird_url2}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code2}</a> · Muse 초대 코드 <a href="{muse_url}" target="_blank" rel="noopener">muse.ai/join · {muse_code}</a></p>
+    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© {year} {site_title}. Built with a plain-Python static generator.</p>
   </div>
@@ -726,6 +727,9 @@ def render_index(posts):
     </div>
   </div>
 </section>
+<section class="wrap"><p>이 블로그의 운영자는 미니데이터라는 이름으로 디지털 상품도 만들고 있습니다.
+DBA 실무 자료와 부업 결산 템플릿을 판매하며, 쓴 시간·번 돈·쓴 돈을 매주 수요일 숫자로 결산합니다.
+무료 결산표 1주일치는 여기서 받으실 수 있습니다: <a href="https://ko-fi.com/s/e71c6f0645">https://ko-fi.com/s/e71c6f0645</a></p></section>
 <section class="wrap listing" aria-label="글 목록">
   <div class="filter" role="group" aria-label="태그 필터">{chips}</div>
   <div class="cards" id="cards">
@@ -819,6 +823,30 @@ def muse_cta(variant="top"):
 </a>'''
 
 
+
+def product_footer(tags):
+    """주제별 상품 연결 블록 (문안 A DBA / B 부업)."""
+    dba_tags = {"Oracle", "PostgreSQL", "MySQL", "DBA", "SQL", "데이터베이스", "장애 대응", "튜닝"}
+    side_tags = {"부업", "결산", "자동화", "AI 에이전트", "피클", "기록"}
+    if dba_tags & set(tags):
+        return """<div class="wrap-narrow"><hr>
+<p><strong>미니데이터의 DBA 자료</strong> — 제가 실무 점검 순서를 표로 정리한 자료입니다. 가상 환경·범용 개념 기준으로 만들었습니다.</p>
+<ul>
+  <li>DBA 실무 체크리스트 108항목 ($12): <a href="https://ko-fi.com/s/62e9dce847">https://ko-fi.com/s/62e9dce847</a></li>
+  <li>SQL 치트시트 ($9): <a href="https://ko-fi.com/s/8dc31f8af8">https://ko-fi.com/s/8dc31f8af8</a></li>
+</ul>
+<p>구성과 가격은 링크 페이지에서 확인해 주세요.</p></div>"""
+    if side_tags & set(tags):
+        return """<div class="wrap-narrow"><hr>
+<p><strong>미니데이터의 결산 기록</strong> — 쓴 시간·번 돈·쓴 돈, 하루 3개 숫자로 부업을 기록합니다. 매주 수요일 결산합니다.</p>
+<ul>
+  <li>무료 결산표 1주일치 (무료): <a href="https://ko-fi.com/s/e71c6f0645">https://ko-fi.com/s/e71c6f0645</a></li>
+  <li>결산 트래커 Notion 템플릿: <a href="https://ko-fi.com/s/8e5c3fa73c">https://ko-fi.com/s/8e5c3fa73c</a></li>
+  <li>인스타그램 @minidata_life: <a href="https://www.instagram.com/minidata_life/">https://www.instagram.com/minidata_life/</a></li>
+</ul></div>"""
+    return ""
+
+
 def render_post(p, prev_p, next_p):
     body, toc = markdown_to_html(p["body_md"])
     tags = "".join(tag_chip(t) for t in p["tags"])
@@ -833,7 +861,7 @@ def render_post(p, prev_p, next_p):
         cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
         cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
     # 모든 글 하단에 통합 샵 CTA (피클 카드가 있으면 그 아래)
-    cta_bottom = shop_cta() + cta_bottom
+    cta_bottom = product_footer(p["tags"]) + shop_cta() + cta_bottom
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []
