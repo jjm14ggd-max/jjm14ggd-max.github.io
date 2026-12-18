@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계 — 미니데이터</title>
 <meta name="description" content="AAS 24·DB CPU 43%였던 새벽의 AWR에서 Top 5 대기 이벤트(log file sync, db file sequential read, enq: TX, latch: CBC, direct path read)를 총시간·횟수·평균으로 다시 읽고, 55분짜리 리포트를 죽인 ORA-01555의 세 경로(커밋된 Undo 덮어쓰기, Delayed Block Cleanout, fetch across commit)를 V$UNDOSTAT 산수로 추적한 기록. Undo 크기 계산식, RETENTION GUARANTEE의 트레이드오프, 배치 리팩토링 체크리스트까지.">
 <meta name="author" content="미니데이터">

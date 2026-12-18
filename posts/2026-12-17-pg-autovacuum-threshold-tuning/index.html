@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>autovacuum이 3만 건을 그냥 두고 간 이유 — 임계값 50 + 0.2×N 실측 (PostgreSQL 16.2) — 미니데이터</title>
 <meta name="description" content="20만 행 테이블에서 15%(3만 건)를 지웠는데 autovacuum이 60초 동안 아무것도 하지 않았다. 이유는 기본 임계값 공식(50 + 0.2 × reltuples = 40,050건)이다. 테이블별 scale_factor를 0.02로 낮춰 20초 만에 30,000건을 회수한 기록, 그리고 임계값을 낮춰도 안 지워질 때의 진짜 원인(긴 트랜잭션의 xmin)을 6회 연속 무효 배큠 로그로 확인한 실측.">
 <meta name="author" content="미니데이터">

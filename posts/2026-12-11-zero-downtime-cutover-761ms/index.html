@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터</title>
 <meta name="description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.">
 <meta name="author" content="미니데이터">

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로 — 미니데이터</title>
 <meta name="description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.">
 <meta name="author" content="미니데이터">

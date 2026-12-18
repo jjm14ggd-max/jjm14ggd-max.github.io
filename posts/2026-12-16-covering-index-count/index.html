@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터</title>
 <meta name="description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.">
 <meta name="author" content="미니데이터">

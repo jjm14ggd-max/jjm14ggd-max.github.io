@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터</title>
 <meta name="description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.">
 <meta name="author" content="미니데이터">

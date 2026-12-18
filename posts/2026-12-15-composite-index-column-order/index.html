@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터</title>
 <meta name="description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.">
 <meta name="author" content="미니데이터">

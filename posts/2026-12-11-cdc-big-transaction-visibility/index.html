@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍 — 미니데이터</title>
 <meta name="description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.">
 <meta name="author" content="미니데이터">

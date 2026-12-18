@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터</title>
 <meta name="description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.">
 <meta name="author" content="미니데이터">

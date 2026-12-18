@@ -577,6 +577,7 @@ HEAD = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="author" content="{author}">

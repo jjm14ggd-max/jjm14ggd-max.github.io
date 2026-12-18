@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부 — 미니데이터</title>
 <meta name="description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 &#x27;조회 0건 데드락&#x27;을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.">
 <meta name="author" content="미니데이터">

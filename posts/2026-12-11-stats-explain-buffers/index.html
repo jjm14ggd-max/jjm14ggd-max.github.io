@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터</title>
 <meta name="description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.">
 <meta name="author" content="미니데이터">

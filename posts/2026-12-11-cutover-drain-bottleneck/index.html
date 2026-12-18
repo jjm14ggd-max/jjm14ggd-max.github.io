@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터</title>
 <meta name="description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 &#x27;적용이 끝났다&#x27;는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.">
 <meta name="author" content="미니데이터">

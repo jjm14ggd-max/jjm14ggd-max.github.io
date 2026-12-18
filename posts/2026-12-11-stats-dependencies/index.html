@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리 — 미니데이터</title>
 <meta name="description" content="PostgreSQL 16.2에서 CREATE STATISTICS (dependencies)를 세 컬럼에 걸자 q-error가 170배에서 1.02로 떨어졌다. 컬럼 사이의 함수 종속 강도를 실제로 학습한다. 그런데 같은 순간 플랜이 Nested Loop에서 Hash Join으로 바뀌었고, 실행 시간은 137.7ms에서 573.5ms로 4.2배 느려졌다. 추정을 고치는 일과 좋은 플랜을 고르는 일이 왜 다른지를 실측으로 따라간다.">
 <meta name="author" content="미니데이터">

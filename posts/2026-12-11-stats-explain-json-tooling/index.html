@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터</title>
 <meta name="description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.">
 <meta name="author" content="미니데이터">

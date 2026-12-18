@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개 — 미니데이터</title>
 <meta name="description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat(&#x27;x&#x27;,2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.">
 <meta name="author" content="미니데이터">

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값 — 미니데이터</title>
 <meta name="description" content="PostgreSQL 16.2 논리 복제를 3노드로 띄우고 커밋→적용 지연을 하트비트로 쟀다. 200 TPS에서 p50 4.6ms, 1,050 TPS에서도 p50 5.5ms — 지연의 바닥은 처리량이 아니라 왕복 한 번의 비용이다. 계측에서 폴링 오차를 없애는 방법(적용 시각을 apply worker 트리거로 찍기)과, 지연(ms)과 슬롯 잔량(bytes)을 함께 봐야 하는 이유까지.">
 <meta name="author" content="미니데이터">

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>max_slot_wal_keep_size는 디스크를 지키고 슬롯을 잃는다 — reserved·unreserved·lost를 실측으로 — 미니데이터</title>
 <meta name="description" content="슬롯 가드를 64MB로 걸면 29.4초에 reserved→unreserved가 되고 보관량은 78.9MB에서 멈춘다. 16MB로 걸고 WAL 제거 압력을 만들면 11.5초에 lost가 되고 apply worker가 죽는다. 두 경우 모두 게시자는 쓰기 오류 0건으로 계속 살아 있었다. 가드가 무엇을 보장하고 무엇을 포기하는지, unreserved와 lost를 왜 구분해야 하는지 정리했다.">
 <meta name="author" content="미니데이터">

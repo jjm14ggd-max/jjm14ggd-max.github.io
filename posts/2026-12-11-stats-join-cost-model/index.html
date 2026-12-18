@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면 — 미니데이터</title>
 <meta name="description" content="같은 결과 57,871행을 내는 두 플랜이 4.9배 차이 난다. Nested Loop 97.7ms, Hash Join 475.5ms. 버퍼는 해시가 4분의 1인데 시간은 5배다. PostgreSQL이 조인 비용을 계산하는 식을 손으로 풀어 보고, seq_page_cost·random_page_cost·correlation이 어디서 어긋나는지, 어떤 조건에서 어느 쪽이 유리한지 실측으로 정리한다.">
 <meta name="author" content="미니데이터">

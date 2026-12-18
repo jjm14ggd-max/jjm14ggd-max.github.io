@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나 — 미니데이터</title>
 <meta name="description" content="확장 통계로 추정을 고쳤더니 플랜이 4배 느려졌다. 원인은 random_page_cost=4.0이라는 디스크 시대 상수였다. 1.1로 낮추자 Nested Loop로 돌아와 137.7ms가 103.6ms가 됐다. effective_cache_size, seq_page_cost, 상수를 바꿀 때의 위험과 검증 절차, 그리고 상수를 건드리지 않고 해결하는 대안(인덱스·쿼리)까지 정리한다.">
 <meta name="author" content="미니데이터">

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서 — 미니데이터</title>
 <meta name="description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.">
 <meta name="author" content="미니데이터">

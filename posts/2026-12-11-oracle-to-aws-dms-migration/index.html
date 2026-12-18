@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증) — 미니데이터</title>
 <meta name="description" content="무중단 이관은 복사 속도가 아니라 되돌릴 수 있다는 증명의 문제였다. SCT 평가 보고서로 자동 변환 한계를 먼저 목록화하고, DMS CDC의 보조 로깅·LOB·태스크 설정을 정리한 뒤, 1단 건수·합계 → 2단 64버킷 해시 → 3단 행 단위 diff로 양쪽을 같은 기준으로 대조한다. Oracle DATE·NUMBER·&#x27;&#x27; vs NULL 함정은 PostgreSQL 16.2 50만 행 픽스처로 실측했고, 컷오버 5분 롤백 런북까지.">
 <meta name="author" content="미니데이터">
