@@ -8,6 +8,920 @@
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
   <lastBuildDate>Fri, 18 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
+    <title>pgvector는 왜 기본값에서 3할만 맞히나 — HNSW·IVFFlat 내부 구조부터 WHERE 필터 iterative_scan 설계까지</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/</guid>
+    <pubDate>Fri, 18 Dec 2026 09:00:00 +0900</pubDate>
+    <description>PostgreSQL 16.2 + pgvector 0.6.2에서 60,000개 128차원 벡터로 HNSW·IVFFlat을 직접 빌드하고 Recall@10을 측정했다. 기본 hnsw.ef_search=40에서 Recall은 0.294였고, 2% 선택도 WHERE 필터를 걸면 반환 행이 평균 0.82건까지 무너졌다. 기대 후보 수는 ef_search × 선택도로 예측됐고, 부분 HNSW 인덱스는 Recall 0.95, B-tree 정확 검색은 Recall 1.0으로 빈틈을 메웠다. m·ef_construction·maintenance_work_mem 빌드 병목, /dev/shm 병렬 빌드 함정, pgvector 0.8~1.0 iterative_scan 설정과 1.0 업그레이드 주의사항까지 정리했다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>실측 랩 노트 · PostgreSQL 16.2 + pgvector 0.6.2 · 60,000 벡터 × 128차원 · cosine</strong><br />
+실험: 합성 데이터 60,000건 × 128차원(64개 클러스터), 쿼리 100개, 전수 계산한 정답 top-10 대비 <strong>Recall@10</strong>. 빌드는 별도 표기가 없으면 단일 워커(<code>max_parallel_maintenance_workers=0</code>), 지연은 워밍업 후 100회 중앙값/p95다.<br />
+근거: pgvector README v0.6.2 / v0.8.0 / v1.0.0, CHANGELOG, v1.0.0 소스(<code>hnsw.c</code>, <code>hnsw.h</code>, <code>ivfflat.c</code>)의 GUC 기본값, 직접 실행한 <code>EXPLAIN (ANALYZE, BUFFERS)</code>.<br />
+<strong>필명</strong>: 미니데이터 (<code>minidata</code>). 이 노트는 특정 회사 환경의 자료가 아니라 공개 버전의 pgvector를 같은 조건에서 직접 만져 본 기록이다.<br />
+<strong>주의</strong>: <code>iterative_scan</code>은 0.8.0에서 들어온 기능이라 실험에 쓴 0.6.2에는 없다. 실측은 0.6.2 기준, <code>iterative_scan</code> 설계 부분은 0.8~1.0 문서·소스 기준으로 구분해 적었다. 1.0.0은 2026-12-08에 나왔고 HNSW iterative scan을 <strong>기본 켜짐</strong>으로 바꿨다.</p>
+</blockquote>
+<hr />
+<h2 id="1-문제-상황과-가설">1. 문제 상황과 가설</h2>
+<p>pgvector를 운영 DB에 붙이면 한 주 안에 반드시 세 가지 질문이 올라온다.</p>
+<ol>
+<li><strong>"인덱스 만들기 전에는 같은 질문에 늘 같은 문서가 나왔는데, 인덱스 만든 뒤로 답이 조금씩 바뀐다."</strong>
+   당연하다. HNSW·IVFFlat은 근사(ANN) 인덱스이고, pgvector 문서도 "일반 인덱스와 달리 근사 인덱스를 붙이면 쿼리 결과가 달라진다"고 먼저 적어 둔다. 문제는 <em>얼마나</em> 달라지느냐다.</li>
+<li><strong>"<code>WHERE tenant_id = ?</code>를 붙이면 <code>LIMIT 10</code>인데 결과가 1~2건만 나온다."</strong>
+   필터가 인덱스 안에서 적용되는 게 아니라 인덱스가 돌려준 뒤에 적용되기 때문이다. 공식 README(v0.8.0)은 예시로 "선택도 10% 조건이면 <code>ef_search=40</code>에서 평균 4행만 맞는다"고 쓴다.</li>
+<li><strong>"HNSW 인덱스 빌드가 밤새 걸리거나, 컨테이너에서 shared memory 에러로 죽는다."</strong>
+   <code>maintenance_work_mem</code>에 그래프가 안 들어가면 빌드가 디스크로 내려가며 몇 배 느려진다. 병렬 빌드는 <code>/dev/shm</code> 크기에도 걸린다.</li>
+</ol>
+<p>이 노트에서는 세 가지 가설을 세워 직접 측정했다.</p>
+<ul>
+<li><strong>H1 — 기본값은 "목표 Recall"이 아니라 출발점이다.</strong> <code>hnsw.ef_search=40</code>(기본), <code>ivfflat.probes=1</code>(0.6.2 기본)은 <code>LIMIT 10</code>과 <code>LIMIT 50</code>을 모두 커버하지 못한다. Recall은 <code>ef_search</code>에 대해 천천히(로그에 가깝게) 오르고, 지연은 거의 선형으로 오른다.</li>
+<li><strong>H2 — 필터가 붙으면 후보 수가 선택도만큼 곱해져 줄어든다.</strong> HNSW가 <code>ef_search</code>개의 가까운 후보를 돌려주고 그 뒤 WHERE를 거르면 기대 매칭 수는 <code>ef_search × 선택도</code>다. 2% 필터 × <code>ef_search=40</code> = <strong>0.8건</strong>.</li>
+<li><strong>H3 — 빌드 시간은 그래프 메모리 적재 여부로 갈린다.</strong> <code>maintenance_work_mem</code>이 부족하면 NOTICE를 찍고 급격히 느려지며, 그 임계점은 튜플 수로 바로 드러난다.</li>
+</ul>
+<h3 id="11-실험-설계">1.1 실험 설계</h3>
+<p>실제 서비스 임베딩 분포를 흉내 내기 위해 <strong>클러스터 구조</strong>를 가진 합성 데이터를 만들었다. 균일 랜덤 벡터는 ANN이 너무 쉽게/또는 비현실적으로 어렵게 풀리기 때문이다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>값</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>엔진</td>
+<td>PostgreSQL 16.2, pgvector 0.6.2</td>
+</tr>
+<tr>
+<td>차원 / 거리</td>
+<td><code>vector(128)</code>, cosine (<code>&lt;=&gt;</code>)</td>
+</tr>
+<tr>
+<td>데이터</td>
+<td>60,000건. 64개 클러스터 중심(디리클레 0.6 가중치) + 가우시안 노이즈 σ=0.35, L2 정규화</td>
+</tr>
+<tr>
+<td>필터 컬럼</td>
+<td><code>tenant_id</code> — 선택도 스펙트럼 50% / 20% / 10% / 5% / 2% / 0.5% (그 외 19개 값 0.65% 내외)</td>
+</tr>
+<tr>
+<td>쿼리</td>
+<td>같은 분포에서 새로 뽑은 100개</td>
+</tr>
+<tr>
+<td>정답(Ground Truth)</td>
+<td>DB에서 꺼낸 벡터 그대로 numpy 전수 cosine top-10. 필터 조건별로도 각각 계산</td>
+</tr>
+<tr>
+<td>지표</td>
+<td>Recall@10 = |근사 top-10 ∩ 정답 top-10| / 10 (100쿼리 평균), 지연 median / p95 (ms)</td>
+</tr>
+<tr>
+<td>호스트</td>
+<td>4 vCPU, <code>shared_buffers=512MB</code>, <code>maintenance_work_mem=512MB</code>(별도 표기 제외), <code>/dev/shm</code> 64MB</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>규모에 대한 단서: 6만 건에서 인덱스 없는 정확 검색(Seq Scan + top-N Sort)은 <strong>21.1ms</strong>였다. "인덱스가 필요하다"는 규모는 이보다 훨씬 위다. 이 랩의 목적은 속도 자랑이 아니라 <strong>Recall과 파라미터의 관계를 같은 조건에서 재는 것</strong>이다.</p>
+</blockquote>
+<hr />
+<h2 id="2-내부-동작-원리">2. 내부 동작 원리</h2>
+<h3 id="21-hnsw--다층-그래프와-후보-큐">2.1 HNSW — 다층 그래프와 후보 큐</h3>
+<p>HNSW(Hierarchical Navigable Small World)는 벡터를 정점으로 둔 <strong>다층 그래프</strong>다. 아래 세 가지를 알면 파라미터가 어디에 작용하는지 보인다.</p>
+<ul>
+<li><strong>레이어 구조</strong>: 0층은 모든 벡터가 있고, 위층으로 갈수록 정점이 기하급수적으로 적어진다. 노드의 최상위 레이어는 <code>1 / ln(m)</code>을 스케일로 한 지수분포로 정해진다(pgvector 소스의 <code>HnswGetMl(m) = 1 / log(m)</code>). 검색은 최상위의 진입점에서 greedy하게 내려오며 가까워지고, 0층에서 후보 큐(beam)로 주변을 넓힌다.</li>
+<li><strong><code>m</code> (기본 16)</strong>: 레이어당 최대 연결 수다. pgvector는 0층에서만 <code>2m</code>을 허용한다(<code>HnswGetLayerM(m, layer) = layer == 0 ? m * 2 : m</code>). 연결이 많으면 이웃 탐색이 촘촘해져 Recall이 오르지만 인덱스 크기와 빌드·쓰기 비용이 커진다.</li>
+<li><strong><code>ef_construction</code> (기본 64)</strong>: 인덱스를 만들 때 새 노드를 끼워 넣으면서 유지하는 동적 후보 리스트의 크기. 크면 좋은 이웃을 고를 확률이 높아져 <em>그래프 품질</em>이 좋아진다. 대가는 빌드 시간과 메모리.</li>
+<li><strong><code>ef_search</code> (기본 40, 범위 1~1000)</strong>: 질의 시 0층에서 유지하는 후보 리스트 크기. 공식 문서는 "<code>ef_search</code>를 최소 <code>LIMIT</code>의 2배로 두라"고 권한다. <code>ef_search</code>가 작으면 후보가 적어 Recall이 떨어지고, 크면 방문 노드와 버퍼 히트가 늘어 지연이 오른다.</li>
+</ul>
+<p>한 줄 요약: <strong><code>m</code>·<code>ef_construction</code>은 인덱스라는 지도를 얼마나 정교하게 그릴지, <code>ef_search</code>는 검색할 때 지도에서 얼마나 넓게 둘러볼지다.</strong> 지도가 거칠면 현장에서 아무리 둘러봐도 정답 근처를 못 찾는다(3.3 실측).</p>
+<h3 id="22-ivfflat--k-means-클러스터링과-프로브">2.2 IVFFlat — k-means 클러스터링과 프로브</h3>
+<p>IVFFlat(Inverted File Flat)은 벡터 공간을 <code>lists</code>개의 셀로 나눈다.</p>
+<ol>
+<li><strong>빌드</strong>: 데이터를 k-means로 <code>lists</code>개 클러스터로 나누고, 각 클러스터의 중심(centroid)과 그에 배정된 벡터의 리스트(포스팅 리스트)를 저장한다.</li>
+<li><strong>검색</strong>: 쿼리 벡터와 가까운 centroid부터 <code>probes</code>개 리스트만 열어 그 안의 벡터를 전부 거리 계산한다.</li>
+<li><strong>중요한 특성 두 가지</strong>:
+   - <strong>빌드 시점에 데이터가 있어야 한다.</strong> 학습할 벡터가 없으면 리스트가 비어 결과가 안 나온다. 공식 권장 <code>lists</code>는 100만 행 이하에서 <code>rows / 1000</code>, 그 이상은 <code>sqrt(rows)</code>, <code>probes</code> 시작점은 <code>sqrt(lists)</code>다.
+   - <strong>centroid는 빌드 후 고정된다.</strong> 나중에 들어온 벡터는 가장 가까운 리스트에 배정될 뿐, centroid를 다시 옮기지 않는다. 분포가 크게 바뀌면 Recall이 서서히 내려가므로 <code>REINDEX</code>로 재학습해야 한다.</li>
+<li><code>probes</code>를 <code>lists</code>와 같게 두면 사실상 전수 검색이 되어 Recall 1.0이 된다(플래너가 이 경우 인덱스를 피한다고 문서에 적혀 있다).</li>
+</ol>
+<p>기본값은 버전마다 다르다. <strong>0.6.2의 <code>ivfflat.probes</code> 기본은 1</strong>이다. <strong>1.0.0부터는 -1이 기본이고 이는 <code>sqrt(lists)</code>를 뜻한다</strong>(예: <code>lists=100</code>이면 10). 업그레이드만 해도 기본 Recall이 달라지는 이유다.</p>
+<h3 id="23-where-필터는-인덱스-뒤에-붙는다">2.3 WHERE 필터는 인덱스 "뒤"에 붙는다</h3>
+<p>필터 Recall 급락의 원인은 간단하다. PostgreSQL의 실행기는 <code>&lt;-&gt;</code>(또는 <code>&lt;=&gt;</code>) 정렬로 인덱스 스캔을 먼저 돌리고, 튜플이 올라올 때마다 <code>Filter: (tenant_id = ...)</code>를 적용해 버린다. <code>LIMIT 10</code>은 <strong>필터를 통과한 행</strong>이 10건 쌓여야 멈춘다.</p>
+<ul>
+<li><strong>HNSW</strong>: 인덱스가 돌려주는 후보는 <code>ef_search</code>개(정확히는 후보 큐에서 뽑힌 가장 가까운 노드들)뿐이다. 따라서</li>
+</ul>
+<blockquote>
+<p><strong>기대 반환 행 수 ≈ ef_search × 선택도</strong> (선택도가 크면 LIMIT에서 잘림)</p>
+</blockquote>
+<p><code>ef_search=40</code>, 선택도 2%면 0.8건. LIMIT 10은커녕 1건도 안 나오는 쿼리가 절반 이상이다.
+- <strong>IVFFlat</strong>: <code>probes</code>개 리스트를 <em>전부</em> 스캔하므로 후보 수는 <code>probes × (행 수 / lists)</code>다. <code>lists=100</code>, <code>probes=10</code>, 60,000행이면 6,000개 후보를 보고 그 안에서 필터를 적용한다. HNSW보다 반환 행 수는 잘 채워지지만, <em>엉뚱한 리스트에 있는 진짜 최근접</em>을 놓치기 때문에 Recall은 여전히 낮다.</p>
+<h3 id="24-pgvector-08의-iterative-scan-그리고-10의-기본값-변화">2.4 pgvector 0.8의 iterative scan, 그리고 1.0의 기본값 변화</h3>
+<ul>
+<li><strong>0.8.0 (2024-10-30) — iterative index scan 추가</strong>: 필터 때문에 결과가 부족하면, <strong>충분한 결과가 나올 때까지(또는 <code>hnsw.max_scan_tuples</code>, <code>ivfflat.max_probes</code>에 닿을 때까지) 인덱스를 더 스캔</strong>한다.</li>
+<li><code>strict_order</code>: 결과가 거리순 그대로(정확한 정렬).</li>
+<li><code>relaxed_order</code>: 거리순에서 조금 벗어날 수 있지만 Recall이 더 좋다. 정렬을 엄격히 보장하려면 materialized CTE로 감싸 바깥에서 다시 정렬한다.</li>
+<li><strong>1.0.0 (2026-12-08)</strong>:</li>
+<li><strong>HNSW iterative scan이 기본 켜짐</strong> — 소스 기본값은 <code>hnsw.iterative_scan = strict_order</code>. 0.8.x에서는 기본 <code>off</code>였다.</li>
+<li><strong>IVFFlat 기본 <code>probes</code>가 -1(= <code>sqrt(lists)</code>)</strong> 로 변경. 0.8까지는 1이었다.</li>
+<li>그 밖에 인덱스 비동기 I/O, 인덱스 vacuum 진행률, PostgreSQL 13/14 지원 종료 등.</li>
+<li><strong>업그레이드 주의</strong>: 거리 필터(<code>WHERE embedding &lt;=&gt; q &lt; 5 ORDER BY ... LIMIT</code>)가 있는 쿼리는 iterative scan 기본 켜짐과 맞물려 실행기 동작 때문에 성능이 나빠질 수 있다고 1.0 README가 명시한다. materialized CTE로 거리 필터를 바깥에 두거나, DB 단위로 <code>hnsw.iterative_scan = off</code>로 되돌리라고 안내한다.</li>
+</ul>
+<hr />
+<h2 id="3-실측-60000--128차원에서-벌어진-일">3. 실측: 60,000 × 128차원에서 벌어진 일</h2>
+<h3 id="31-기본값의-현실--hnsw-recall-0294-ivfflat-0147">3.1 기본값의 현실 — HNSW Recall 0.294, IVFFlat 0.147</h3>
+<p>먼저 필터 없이 순수 벡터 검색을 측정했다. 비교 기준은 인덱스 없는 정확 검색이다. <strong>Recall 1.0, median 21.1ms</strong> (Buffers: shared hit 4286 + read 2, Execution 26.3ms로 관측된 1회차 포함).</p>
+<p><strong>HNSW <code>m=16, ef_construction=64</code></strong> — 빌드 25.9초(단일 워커), 인덱스 48MB (힙 34MB보다 크다).</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>hnsw.ef_search</th>
+<th>Recall@10</th>
+<th>median ms</th>
+<th>p95 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>0.128</td>
+<td>0.34</td>
+<td>0.56</td>
+</tr>
+<tr>
+<td>20</td>
+<td>0.215</td>
+<td>0.54</td>
+<td>0.80</td>
+</tr>
+<tr>
+<td><strong>40 (기본)</strong></td>
+<td><strong>0.294</strong></td>
+<td><strong>0.70</strong></td>
+<td><strong>0.88</strong></td>
+</tr>
+<tr>
+<td>100</td>
+<td>0.483</td>
+<td>1.43</td>
+<td>1.69</td>
+</tr>
+<tr>
+<td>200</td>
+<td>0.651</td>
+<td>2.48</td>
+<td>2.74</td>
+</tr>
+<tr>
+<td>400</td>
+<td>0.833</td>
+<td>4.56</td>
+<td>5.44</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>IVFFlat <code>lists=100</code></strong> — 빌드 0.92초(병렬 워커 2), 인덱스 32MB.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ivfflat.probes</th>
+<th>Recall@10</th>
+<th>median ms</th>
+<th>p95 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1 (0.6.2 기본)</strong></td>
+<td><strong>0.147</strong></td>
+<td><strong>0.31</strong></td>
+<td><strong>0.78</strong></td>
+</tr>
+<tr>
+<td>2</td>
+<td>0.211</td>
+<td>0.55</td>
+<td>1.06</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0.322</td>
+<td>1.30</td>
+<td>1.98</td>
+</tr>
+<tr>
+<td>10 (0.8+ 권장 시작점 sqrt(100))</td>
+<td>0.440</td>
+<td>2.40</td>
+<td>3.05</td>
+</tr>
+<tr>
+<td>15</td>
+<td>0.551</td>
+<td>3.65</td>
+<td>4.35</td>
+</tr>
+<tr>
+<td>20</td>
+<td>0.619</td>
+<td>4.99</td>
+<td>5.73</td>
+</tr>
+<tr>
+<td>50</td>
+<td>0.886</td>
+<td>12.81</td>
+<td>14.11</td>
+</tr>
+<tr>
+<td>100 (lists 전체)</td>
+<td>1.000</td>
+<td>25.88</td>
+<td>27.31</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>IVFFlat <code>lists=200</code></strong> — 빌드 0.74초, 32MB. 같은 6만 건을 두 배로 잘게 나눈 경우다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ivfflat.probes</th>
+<th>Recall@10</th>
+<th>median ms</th>
+<th>p95 ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0.065</td>
+<td>0.16</td>
+<td>0.35</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0.216</td>
+<td>0.60</td>
+<td>0.92</td>
+</tr>
+<tr>
+<td>10</td>
+<td>0.334</td>
+<td>1.14</td>
+<td>1.45</td>
+</tr>
+<tr>
+<td>14 (sqrt(200)≈14)</td>
+<td>0.393</td>
+<td>1.58</td>
+<td>2.15</td>
+</tr>
+<tr>
+<td>20</td>
+<td>0.481</td>
+<td>2.21</td>
+<td>2.62</td>
+</tr>
+<tr>
+<td>40</td>
+<td>0.634</td>
+<td>4.69</td>
+<td>5.31</td>
+</tr>
+<tr>
+<td>100</td>
+<td>0.889</td>
+<td>11.62</td>
+<td>12.53</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 표에서 읽을 수 있는 것:</p>
+<ol>
+<li><strong>기본값은 목표 Recall이 아니다.</strong> HNSW 기본 <code>ef_search=40</code>에서 3할(0.294), 0.6.2 IVFFlat 기본 <code>probes=1</code>에서 1.5할(0.147)이었다. "인덱스를 붙였으니 알아서 잘 찾겠지"가 가장 위험한 가정이다.</li>
+<li><strong>HNSW가 같은 지연에서 더 높은 Recall을 준다.</strong> <code>ef_search=100</code>(0.483, 1.43ms) vs IVFFlat <code>probes=10</code>(0.440, 2.40ms). 문서의 "HNSW가 speed-recall trade-off에서 더 좋다"는 말이 그대로 나온다. 대신 HNSW는 빌드가 26초 vs 1초, 인덱스 48MB vs 32MB로 더 비싸다.</li>
+<li><strong><code>ef_search</code>를 10배로 올려도 Recall은 0.294 → 0.833이다.</strong> Recall은 <code>ef_search</code>에 비례하지 않는다. 목표 Recall(예: 0.95)이 있으면 <strong><code>ef_search</code>만으로 버티지 말고</strong> 3.3절의 그래프 품질(<code>m</code>, <code>ef_construction</code>)이나 모델·차원 전략을 같이 봐야 한다.</li>
+<li><strong>IVFFlat은 <code>lists</code>를 늘리면 같은 probes에서 Recall이 내려간다.</strong> <code>lists=200</code>은 같은 6만 건을 리스트당 300건으로 쪼갠 것이라 <code>probes=10</code>이면 3,000건만 본다. 대신 지연이 낮다. <code>lists</code>를 키운 만큼 <code>probes</code>도 키워야 recall을 유지한다(200개에서 100 probes → 0.889, 100개에서 50 probes → 0.886).</li>
+<li><strong>수치는 분포에 민감하다.</strong> 이 데이터는 64개 클러스터에 노이즈 σ=0.35를 더한 합성 셋이다. 절대값을 복사하지 말고 <em>같은 표를 내 데이터로 다시 그려서</em> 파라미터를 정해야 한다.</li>
+</ol>
+<h3 id="32-m과-ef_construction-빌드-38배-recall-21p">3.2 <code>m</code>과 <code>ef_construction</code>: 빌드 3.8배, Recall +21%p</h3>
+<p>기본 그래프는 거칠다. 같은 데이터에서 <code>m=32, ef_construction=128</code>로 올려 빌드했다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>인덱스 옵션</th>
+<th>빌드(단일 워커)</th>
+<th>크기</th>
+<th>Recall@10 · ef_search=40</th>
+<th>ef_search=200</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>m=16, ef_construction=64 (기본)</td>
+<td>25.9초</td>
+<td>48MB</td>
+<td>0.294</td>
+<td>0.651</td>
+</tr>
+<tr>
+<td>m=32, ef_construction=128</td>
+<td>97.5초 (3.8배)</td>
+<td>59MB (+23%)</td>
+<td>0.504</td>
+<td>0.906</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>ef_search=40</code>에서 Recall이 <strong>0.294 → 0.504(+21%p)</strong>, <code>ef_search=200</code>에서는 <strong>0.651 → 0.906</strong>. 같은 Recall을 얻는 데 필요한 <code>ef_search</code>가 훨씬 작아진다.</li>
+<li>그런데 m=32에서 <code>ef_search=40</code>은 1.29ms로, m=16의 <code>ef_search=100</code>(1.43ms, 0.483)보다 빨라서 Recall도 높다 — 즉 <strong>m/ef_construction은 빌드 비용을 한 번 지불하고 질의 비용을 영구히 낮춘다</strong>.</li>
+<li>반대로 기본값을 쓰고 <code>ef_search</code>만 올리면 <code>ef_search=400</code>에서 0.833 / 4.56ms다. 목표 Recall을 만족하는 <code>ef_search</code>가 200~400을 넘어가면 그때 <code>m</code>·<code>ef_construction</code>을 올리는 순서가 합리적이다.</li>
+<li><strong>인덱스 INSERT 비용</strong>도 기억해야 한다. HNSW는 새 행이 들어올 때마다 후보 큐(<code>ef_construction</code>)로 이웃을 찾아 넣는다. 그래프가 크고 m이 클수록 적재 속도가 느려진다. 대량 적재 후 일회성 빌드가 가능한 배치라면 <code>m</code>·<code>ef_construction</code>을 올리기 쉽고, 실시간 INSERT가 많은 테이블이면 기본값으로 시작해 질의 쪽(<code>ef_search</code>)으로 타협하는 편이 안전하다.</li>
+</ul>
+<h3 id="33-maintenance_work_mem과-devshm--빌드가-밤새-걸리는-두-함정">3.3 <code>maintenance_work_mem</code>과 <code>/dev/shm</code> — 빌드가 밤새 걸리는 두 함정</h3>
+<p><strong>함정 1: 그래프가 <code>maintenance_work_mem</code>에 안 들어가면 빌드가 4배 이상 느려진다.</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>maintenance_work_mem (단일 워커)</th>
+<th>빌드 시간</th>
+<th>NOTICE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16MB</td>
+<td><strong>102.8초</strong></td>
+<td><code>hnsw graph no longer fits into maintenance_work_mem after 13662 tuples</code></td>
+</tr>
+<tr>
+<td>512MB</td>
+<td><strong>23.7초</strong></td>
+<td>없음</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>16MB에서는 <strong>13,662번째 튜플</strong>에서 NOTICE가 떴다. 16MiB(16,777,216B) ÷ 13,662 ≈ <strong>노드당 약 1.2KB</strong>를 빌드 중에 잡아먹었다는 뜻이다. 벡터 원본은 128차원 × 4B + 헤더 ≈ 520B이므로, 이웃 리스트와 빌드용 작업 구조가 그만큼 더 있다고 보면 된다.</li>
+<li>실무에서는 대략 <strong>인덱스 예상 크기 이상으로 <code>maintenance_work_mem</code>을 잡아 주고</strong>, 빌드 로그에서 NOTICE가 보이면 그 빌드는 버리고 메모리를 올려 다시 돌리거나 <code>m</code>·<code>ef_construction</code>을 낮추는 게 낫다. 한 번 4배로 느려지면 배포 창 안에 안 끝난다.</li>
+<li><code>m=32</code> 빌드(97.5초)처럼 파라미터가 커지면 필요한 메모리도 같이 커진다. "메모리는 충분한데 왜 느리지?"의 대부분은 이 NOTICE다.</li>
+<li>모니터링은 <code>pg_stat_progress_create_index</code>로 한다. HNSW는 <code>initializing → loading tuples</code>, IVFFlat은 <code>initializing → performing k-means → assigning tuples → loading tuples</code> 단계가 보인다.</li>
+</ul>
+<p><strong>함정 2: 컨테이너의 <code>/dev/shm</code>이 작으면 병렬 HNSW 빌드가 그대로 죽는다.</strong></p>
+<p>이 랩 환경은 Docker 기본값처럼 <code>/dev/shm</code>이 64MB였다. <code>max_parallel_maintenance_workers=2</code>(기본)로 HNSW를 만들자 다음 에러로 실패했다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">DiskFull: could not resize shared memory segment "/PostgreSQL.2715012252" to 533761504 bytes: No space left on device</code></pre></div>
+<p>pgvector README도 "<code>maintenance_work_mem</code>을 올렸다면, 병렬 HNSW 빌드 에러를 피하려고 <code>--shm-size</code>를 최소 그 크기만큼 잡아라"고 적고 있다. 해결책은 둘 중 하나다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1) DB가 아니라 컨테이너/호스트를 고친다</span>
+<span class="t-cm">--    docker run --shm-size=1g ...  또는 compose의 shm_size: 1gb</span>
+<span class="t-cm">-- 2) 이 세션에서만 병렬 빌드를 끈다 (빌드는 느려지지만 실패하지 않는다)</span>
+<span class="t-kw">SET</span> max_parallel_maintenance_workers = <span class="t-num">0</span>;
+<span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> <span class="t-kw">CONCURRENTLY</span> idx_items_embedding_hnsw
+  <span class="t-kw">ON</span> items <span class="t-kw">USING</span> hnsw (embedding vector_cosine_ops) <span class="t-kw">WITH</span> (m = <span class="t-num">16</span>, ef_construction = <span class="t-num">64</span>);</code></pre></div>
+<p>재미있게도 같은 환경에서 <strong>IVFFlat 빌드는 병렬 워커 2로 정상 완료</strong>됐다(0.92초). HNSW 빌드가 더 많은 공유 메모리를 요구한다는 뜻이니, "IVFFlat은 되는데 HNSW는 죽는다"면 가장 먼저 <code>/dev/shm</code>을 본다.</p>
+<h3 id="34-where-필터-실측--ef_search-40에서-2-필터는-평균-082건">3.4 WHERE 필터 실측 — ef_search 40에서 2% 필터는 평균 0.82건</h3>
+<p>이제 핵심이다. <code>WHERE tenant_id = :t</code>를 붙이고 선택도별로 Recall@10과 <strong>반환 행 수</strong>를 측정했다. 표의 값은 <code>Recall@10 / 평균 반환 행 수 / 10건 미만으로 끝난 쿼리 비율 / median ms</code>다.</p>
+<p><strong>HNSW(m=16, ef_construction=64) + 필터</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>선택도</th>
+<th>ef_search=40 (기본)</th>
+<th>ef_search=100</th>
+<th>ef_search=200</th>
+<th>ef_search=400</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>50%</td>
+<td>0.283 / 10.00 / 0% / 0.77ms</td>
+<td>0.473 / 10.00 / 0% / 1.43ms</td>
+<td>0.638 / 10.00 / 0% / 2.63ms</td>
+<td>0.828 / 10.00 / 0% / 5.08ms</td>
+</tr>
+<tr>
+<td>20%</td>
+<td>0.242 / 7.61 / 72% / 0.73ms</td>
+<td>0.415 / 10.00 / 0% / 1.46ms</td>
+<td>0.590 / 10.00 / 0% / 2.81ms</td>
+<td>0.751 / 10.00 / 0% / 5.11ms</td>
+</tr>
+<tr>
+<td>10%</td>
+<td>0.209 / 4.09 / 100% / 0.74ms</td>
+<td>0.392 / 9.00 / 43% / 1.51ms</td>
+<td>0.575 / 10.00 / 0% / 2.98ms</td>
+<td>0.763 / 10.00 / 0% / 5.29ms</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>0.169 / 2.07 / 100% / 0.72ms</td>
+<td>0.340 / 5.18 / 98% / 1.57ms</td>
+<td>0.510 / 9.07 / 38% / 2.85ms</td>
+<td>0.696 / 10.00 / 0% / 5.26ms</td>
+</tr>
+<tr>
+<td>2%</td>
+<td>0.078 / 0.82 / 100% / 0.72ms</td>
+<td>0.170 / 1.78 / 100% / 1.54ms</td>
+<td>0.329 / 3.60 / 99% / 2.92ms</td>
+<td>0.582 / 7.04 / 76% / 5.49ms</td>
+</tr>
+<tr>
+<td>0.5%</td>
+<td>0.015 / 0.15 / 100% / 0.70ms</td>
+<td>0.037 / 0.37 / 100% / 1.53ms</td>
+<td>0.078 / 0.78 / 100% / 2.88ms</td>
+<td>0.183 / 1.83 / 100% / 5.52ms</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>이론식 검증 — 기대 매칭 수 = ef_search × 선택도</strong> (ef_search=40)</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>선택도</th>
+<th>이론값 40 × 선택도</th>
+<th>실측 평균 반환 행 수</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>50%</td>
+<td>20 → LIMIT 10에 잘림</td>
+<td>10.00</td>
+</tr>
+<tr>
+<td>20%</td>
+<td>8</td>
+<td>7.61</td>
+</tr>
+<tr>
+<td>10%</td>
+<td>4</td>
+<td>4.09</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>2</td>
+<td>2.07</td>
+</tr>
+<tr>
+<td>2%</td>
+<td>0.8</td>
+<td>0.82</td>
+</tr>
+<tr>
+<td>0.5%</td>
+<td>0.2</td>
+<td>0.15</td>
+</tr>
+</tbody>
+</table></div>
+<p>이론과 실측이 거의 일치한다. <strong>필터 Recall은 튜닝 감각의 문제가 아니라 산수의 문제다.</strong> 2% 필터를 ef_search=40으로 쓰면 반환 행이 평균 0.82건, 쿼리 100%가 10건을 못 채운다. 10건을 채우려면 <code>ef_search</code>를 10 / 0.02 = <strong>500</strong> 근처로 올려야 하고, 그러면 지연이 5ms대로 올라간다. 실제로 ef_search=400에서도 평균 7.04건, 76%가 10건 미만이었다.</p>
+<p><strong>IVFFlat(lists=100, probes=10) + 필터</strong> — 리스트를 통째로 스캔하기 때문에 행 수는 채워지지만 Recall은 그대로 낮다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>선택도</th>
+<th>Recall@10</th>
+<th>평균 반환 행 수</th>
+<th>median ms</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>50%</td>
+<td>0.410</td>
+<td>10.00</td>
+<td>2.70</td>
+</tr>
+<tr>
+<td>20%</td>
+<td>0.380</td>
+<td>10.00</td>
+<td>2.41</td>
+</tr>
+<tr>
+<td>10%</td>
+<td>0.368</td>
+<td>10.00</td>
+<td>2.62</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>0.338</td>
+<td>10.00</td>
+<td>2.86</td>
+</tr>
+<tr>
+<td>2%</td>
+<td>0.310</td>
+<td>10.00</td>
+<td>3.00</td>
+</tr>
+<tr>
+<td>0.5%</td>
+<td>0.277</td>
+<td>10.00</td>
+<td>3.14</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>lists=200, probes=10</code>도 비슷하다(0.328 → 0.153, 0.5%에서만 9.9건·4% 미달). 필터 없이 ef/probes를 고정했을 때(0.44~0.48)보다 필터를 걸면 Recall이 조금 더 내려간다 — 필터가 인덱스 스캔 범위를 넓혀 주지 않기 때문이다.</p>
+<h3 id="35-해결-1--부분-hnsw-인덱스-2-테넌트에서-recall-0078--0952">3.5 해결 1 — 부분 HNSW 인덱스 (2% 테넌트에서 Recall 0.078 → 0.952)</h3>
+<p>필터 값의 종류가 적다면(테넌트 몇 개, 카테고리 몇 개) <strong>부분 인덱스</strong>가 가장 깔끔한 해법이다. 공식 문서도 권장하는 방법이다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> idx_items_tenant4_hnsw
+  <span class="t-kw">ON</span> items <span class="t-kw">USING</span> hnsw (embedding vector_cosine_ops)
+  <span class="t-kw">WHERE</span> tenant_id = <span class="t-num">4</span>;</code></pre></div>
+<p>실측 결과(선택도 2%, 1,200행):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>방식</th>
+<th>빌드</th>
+<th>크기</th>
+<th>Recall@10</th>
+<th>median ms</th>
+<th>10건 미만</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>전체 HNSW + 필터 (ef_search=40)</td>
+<td>—</td>
+<td>48MB(전체)</td>
+<td>0.078</td>
+<td>0.72</td>
+<td>100%</td>
+</tr>
+<tr>
+<td><strong>부분 HNSW</strong> (ef_search=40)</td>
+<td><strong>0.19초</strong></td>
+<td><strong>984kB</strong></td>
+<td><strong>0.952</strong></td>
+<td><strong>0.28</strong></td>
+<td>0%</td>
+</tr>
+<tr>
+<td>부분 HNSW (ef_search=100)</td>
+<td>—</td>
+<td>—</td>
+<td>0.998</td>
+<td>0.42</td>
+<td>0%</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>전체 인덱스에 필터를 걸던 Recall 0.078이 <strong>0.952</strong>로 뛰고, 지연은 0.72ms → 0.28ms로 오히려 줄었다. 인덱스 크기도 48MB → 984kB다.</li>
+<li>이유는 실행계획에 <code>Filter:</code> 노드가 <strong>사라지기</strong> 때문이다. 부분 인덱스는 애초에 해당 테넌트 벡터만 그래프에 넣었으므로 후보 큐 전체가 조건을 만족한다.</li>
+<li>단점: 테넌트마다 인덱스를 따로 만들면 DDL·유지비용이 늘어난다. <strong>상위 핫 테넌트 몇 개</strong>에만 적용하고 나머지는 다른 전략을 쓰는 게 현실적이다.</li>
+</ul>
+<h3 id="36-해결-2--b-tree-정확-검색-5-이하에서-recall-10-14ms">3.6 해결 2 — B-tree 정확 검색 (5% 이하에서 Recall 1.0, 1.4ms)</h3>
+<p>필터 값이 아주 많거나 선택도가 낮다면 <strong>벡터 인덱스를 아예 거치지 않고, 필터 컬럼 B-tree로 후보를 줄인 뒤 정확 거리 정렬</strong>하는 편이 더 낫다. Recall은 100%다.</p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">CREATE</span> <span class="t-kw">INDEX</span> idx_items_tenant <span class="t-kw">ON</span> items (tenant_id);
+
+<span class="t-cm">-- 플래너가 Bitmap Index Scan → Bitmap Heap Scan → top-N Sort(거리) 순으로 실행</span>
+<span class="t-kw">SELECT</span> id
+<span class="t-kw">FROM</span> items
+<span class="t-kw">WHERE</span> tenant_id = <span class="t-num">4</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; $<span class="t-num">1</span>::vector
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>실측(B-tree만 있고 벡터 인덱스가 없는 상태):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>선택도(행 수)</th>
+<th>Recall@10</th>
+<th>median ms</th>
+<th>p95 ms</th>
+<th>실제 계획</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5% (3,000행)</td>
+<td><strong>1.000</strong></td>
+<td>1.40</td>
+<td>1.56</td>
+<td>Bitmap Index Scan on idx_tenant → Sort top-N</td>
+</tr>
+<tr>
+<td>2% (1,200행)</td>
+<td><strong>1.000</strong></td>
+<td>0.56</td>
+<td>0.62</td>
+<td>같은 형태, Heap Blocks exact 1054, shared hit 1057</td>
+</tr>
+<tr>
+<td>0.5% (300행)</td>
+<td><strong>1.000</strong></td>
+<td>0.16</td>
+<td>0.19</td>
+<td>같은 형태, shared hit 294</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>선택도 5%까지는 B-tree 정확 검색이 1.4ms 이하로, 부분 인덱스·전체 HNSW보다 빠르고 Recall도 완벽하다.</li>
+<li>당연히 선택도가 커지면 후보 행 수에 비례해 느려진다(위 표에서 300행 0.16ms → 1,200행 0.56ms → 3,000행 1.40ms로 거의 선형). <strong>10% 이상에서는 벡터 인덱스·파티션·iterative scan으로 넘어가는 기준선</strong>을 내 데이터에서 측정해 두는 게 좋다.</li>
+<li>실무 팁: <code>WHERE</code> 컬럼이 여러 개면 복합 B-tree(<code>CREATE INDEX ON items (location_id, category_id)</code>)로 후보를 더 좁힐 수 있다(공식 문서 권장). 거리 조건은 4.3절처럼 materialized CTE 바깥으로 뺀다.</li>
+</ul>
+<h3 id="37-explain-analyze-buffers--실제-실행계획을-읽는-법">3.7 EXPLAIN (ANALYZE, BUFFERS) — 실제 실행계획을 읽는 법</h3>
+<p>도구 출력에서 질문의 답을 찾는 순서는 이렇다. <strong>(a) <code>Index Scan using ... on items</code>인지 <code>Seq Scan</code>인지 → (b) <code>Filter:</code>와 <code>Rows Removed by Filter:</code> → (c) <code>actual rows</code>가 LIMIT와 같은지 → (d) <code>Buffers: shared hit</code>와 <code>Execution Time</code>.</strong> 긴 벡터 리터럴은 가려서 옮겼다.</p>
+<p><strong>HNSW, 필터 없음 — 0.678ms</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=36.60..39.58 rows=10 width=12) (actual time=0.654..0.666 rows=10 loops=1)
+  Buffers: shared hit=1422
+  -&gt; Index Scan using idx_hnsw on items (cost=36.60..17938.60 rows=60000 width=12)
+       Order By: (embedding &lt;=&gt; '[...]'::vector)
+       Buffers: shared hit=1422
+Execution Time: 0.678 ms</code></pre></div>
+<p><strong>HNSW + <code>WHERE tenant_id = 4</code> (2%), ef_search=40 — 빠르지만 1건</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=36.60..183.60 rows=10 width=12) (actual time=0.492..0.515 rows=1 loops=1)
+  -&gt; Index Scan using idx_hnsw on items (actual time=0.491..0.514 rows=1 loops=1)
+       Order By: (embedding &lt;=&gt; '[...]'::vector)
+       Filter: (tenant_id = 4)
+       Rows Removed by Filter: 39
+       Buffers: shared hit=1452
+Execution Time: 0.523 ms</code></pre></div>
+<p><code>Rows Removed by Filter: 39</code> — HNSW 후보 40개(ef_search)를 꺼내 39개가 필터에 탈락하고 1개만 남았다는 뜻이다. 같은 쿼리를 ef_search=400으로 올리면 <code>rows=9</code>, <code>Rows Removed by Filter: 391</code>, <code>shared hit=10679</code>, <strong>Execution 5.312ms</strong>가 된다. 후보 400개를 보느라 버퍼 히트가 7배 넘게 늘고도 10건을 못 채운다.</p>
+<p><strong>IVFFlat, 필터 없음 / 필터 있음</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=1060.00..1062.39 rows=10 width=12) (actual time=2.599..2.608 rows=10 loops=1)
+  Buffers: shared hit=537
+  -&gt; Index Scan using idx_ivf100 on items (cost=1060.00..15394.00 rows=60000 width=12)
+       Order By: (embedding &lt;=&gt; '[...]'::vector)
+       Buffers: shared hit=537
+Execution Time: 2.624 ms</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=1060.00..1179.14 rows=10 width=12) (actual time=6.452..7.527 rows=10 loops=1)
+  -&gt; Index Scan using idx_ivf100 on items (actual time=6.451..7.524 rows=10 loops=1)
+       Order By: (embedding &lt;=&gt; '[...]'::vector)
+       Filter: (tenant_id = 4)
+       Rows Removed by Filter: 1085
+       Buffers: shared hit=1622
+Execution Time: 7.545 ms</code></pre></div>
+<p>프로브한 리스트에서 <strong>1,085건을 버리고</strong> 10건을 건졌다. 같은 10건이라도 그 10건이 "정답 10건"인지는 보장되지 않는다(3.4절 Recall 0.31).</p>
+<p><strong>부분 HNSW (tenant 4) ef_search=40 — <code>Filter:</code> 노드가 없다</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=28.48..63.63 rows=10 width=12) (actual time=0.371..0.391 rows=10 loops=1)
+  Buffers: shared hit=806
+  -&gt; Index Scan using idx_partial on items (actual time=0.370..0.389 rows=10 loops=1)
+       Order By: (embedding &lt;=&gt; '[...]'::vector)
+       Buffers: shared hit=806
+Execution Time: 0.416 ms</code></pre></div>
+<p><strong>B-tree 정확 검색 (tenant 4) — Bitmap Index Scan → top-N Sort</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=2613.49..2613.52 rows=10 width=12) (actual time=0.984..0.985 rows=10 loops=1)
+  -&gt; Sort (cost=2613.49..2616.33 rows=1134 width=12) (actual time=0.983..0.984 rows=10 loops=1)
+       Sort Key: ((embedding &lt;=&gt; '[...]'::vector))
+       Sort Method: top-N heapsort  Memory: 25kB
+       -&gt; Bitmap Heap Scan on items (actual time=0.145..0.902 rows=1200 loops=1)
+            Recheck Cond: (tenant_id = 4)
+            Heap Blocks: exact=1054
+            -&gt; Bitmap Index Scan on idx_tenant (rows=1200 loops=1)
+Execution Time: 0.994 ms</code></pre></div>
+<p><strong>정확 검색(인덱스 없음) — 비교 기준</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">TEXT</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-text">Limit  (cost=6334.58..6334.60 rows=10 width=12) (actual time=26.211..26.215 rows=10 loops=1)
+  -&gt; Sort (actual time=26.202..26.204 rows=10 loops=1)
+       Sort Method: top-N heapsort  Memory: 25kB
+       -&gt; Seq Scan on items (actual time=0.008..22.361 rows=60000 loops=1)
+Execution Time: 26.285 ms</code></pre></div>
+<p><strong>읽는 법 정리</strong>
+- <code>Rows Removed by Filter</code>가 크다 = 필터가 인덱스 밖에서 일하는 중. HNSW는 후보가 <code>ef_search</code>로 상한이 걸려 있어 이 숫자가 <code>ef_search</code>를 넘을 수 없다.
+- <code>actual rows</code>가 <code>LIMIT</code>보다 작다 = 후보가 바닥났다. 이 경우 <code>ef_search</code> 상향, 부분 인덱스, B-tree 정확 검색, iterative scan 중 하나를 골라야 한다.
+- <code>Buffers: shared hit</code>가 <code>ef_search</code> 상향과 함께 수천 단위로 뛴다 = 메모리 I/O가 병목이 되기 시작한 신호. 지연 p95를 같이 보라.</p>
+<hr />
+<h2 id="4-iterative_scan-실무-설계-pgvector-08--10">4. iterative_scan 실무 설계 (pgvector 0.8 ~ 1.0)</h2>
+<blockquote>
+<p>아래는 0.6.2 랩 환경에는 없는 기능이라 <strong>문서·소스 기준 설계</strong>다. 측정값이 아닌 부분은 근거를 함께 적었다.</p>
+</blockquote>
+<h3 id="41-동작-원리">4.1 동작 원리</h3>
+<p>0.8.0의 공식 설명은 이렇다. "근사 인덱스에서 필터가 붙은 쿼리는 인덱스 스캔 <em>뒤에</em> 필터가 적용되므로 결과가 적을 수 있다. iterative index scan을 켜면 충분한 결과가 나올 때까지(또는 <code>hnsw.max_scan_tuples</code>, <code>ivfflat.max_probes</code>에 도달할 때까지) 자동으로 인덱스를 더 스캔한다."</p>
+<ul>
+<li><strong>HNSW</strong>: 첫 후보 큐(<code>ef_search</code>)로 결과가 부족하면 그래프를 이어서 더 탐색하며 후보를 채운다. 상한은 <code>hnsw.max_scan_tuples</code>(기본 20,000, 근사치이며 첫 스캔에는 영향 없음)와 <code>work_mem × hnsw.scan_mem_multiplier</code>(기본 1). <code>max_scan_tuples</code>를 올려도 Recall이 안 오르면 <code>scan_mem_multiplier</code>를 올리라고 문서에 적혀 있다.</li>
+<li><strong>IVFFlat</strong>: 프로브한 리스트에서 결과가 부족하면 다음 리스트로 프로브를 이어 간다. 상한은 <code>ivfflat.max_probes</code>(이 값이 <code>ivfflat.probes</code>보다 작으면 <code>probes</code>가 적용됨).</li>
+<li><strong>정렬 모드</strong>:</li>
+<li><code>strict_order</code> — 결과가 거리순 그대로. 가장 예측 가능한 대신 더 느릴 수 있다.</li>
+<li><code>relaxed_order</code> — 거리순에서 조금 벗어나는 대신 Recall이 더 좋다. 화면에 보여 줄 때 순서가 중요하면 materialized CTE로 감싸 바깥에서 다시 정렬한다. (IVFFlat은 <code>relaxed_order</code>만 지원)</li>
+<li><strong>버전 기본값 (v1.0.0 소스 확인)</strong>:</li>
+<li><code>hnsw.iterative_scan</code> — 0.8.x까지 <code>off</code>, <strong>1.0.0부터 <code>strict_order</code></strong> (기본 켜짐)</li>
+<li><code>ivfflat.iterative_scan</code> — <strong>1.0.0에서도 <code>off</code></strong> (원하면 명시적으로 켠다)</li>
+<li><code>ivfflat.probes</code> — 0.6.2~0.8은 <code>1</code>, <strong>1.0.0부터 <code>-1</code>(=<code>sqrt(lists)</code>)</strong></li>
+<li><code>hnsw.max_scan_tuples = 20000</code>, <code>hnsw.scan_mem_multiplier = 1</code>, <code>hnsw.ef_search = 40</code> (0.6.2~1.0 동일)</li>
+</ul>
+<h3 id="42-설정값-요약">4.2 설정값 요약</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>GUC</th>
+<th>기본값 (0.6.2 / 0.8.x)</th>
+<th>기본값 (1.0.0)</th>
+<th>실무 출발점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hnsw.ef_search</code></td>
+<td>40 (범위 1~1000)</td>
+<td>40</td>
+<td><code>LIMIT×2</code> 이상, 목표 Recall 만족하는 값으로 쿼리별 <code>SET LOCAL</code></td>
+</tr>
+<tr>
+<td><code>hnsw.iterative_scan</code></td>
+<td>없음 / <code>off</code></td>
+<td><strong><code>strict_order</code></strong></td>
+<td>필터 쿼리 있으면 <code>strict_order</code> 또는 <code>relaxed_order</code>+재정렬</td>
+</tr>
+<tr>
+<td><code>hnsw.max_scan_tuples</code></td>
+<td>없음 / 20000</td>
+<td>20000</td>
+<td>필터가 희소하면 상향(단, p99 확인)</td>
+</tr>
+<tr>
+<td><code>hnsw.scan_mem_multiplier</code></td>
+<td>없음 / 1</td>
+<td>1</td>
+<td><code>max_scan_tuples</code>로도 Recall 부족할 때 2~4</td>
+</tr>
+<tr>
+<td><code>ivfflat.probes</code></td>
+<td>1</td>
+<td>-1 (<code>sqrt(lists)</code>)</td>
+<td><code>sqrt(lists)</code> 이상에서 측정으로</td>
+</tr>
+<tr>
+<td><code>ivfflat.iterative_scan</code></td>
+<td>없음 / <code>off</code></td>
+<td><code>off</code></td>
+<td>필요 시 <code>relaxed_order</code></td>
+</tr>
+<tr>
+<td><code>ivfflat.max_probes</code></td>
+<td>없음</td>
+<td>max lists</td>
+<td>예: 100 (프로브 상한 제한)</td>
+</tr>
+</tbody>
+</table></div>
+<p>모두 세션/트랜잭션 GUC(<code>PGC_USERSET</code>)라 <code>SET LOCAL</code>로 쿼리 단위 제어가 된다. 1.0은 <code>EXPLAIN (SETTINGS)</code> 출력에 이 GUC들이 함께 찍히므로 어떤 파라미터로 실행됐는지 계획에서 바로 확인할 수 있다.</p>
+<h3 id="43-패턴별-sql">4.3 패턴별 SQL</h3>
+<p><strong>① HNSW + 필터, 거리순을 그대로 보여 줄 때 (strict_order)</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.iterative_scan = strict_order;
+<span class="t-kw">SET</span> LOCAL hnsw.ef_search = <span class="t-num">100</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.max_scan_tuples = <span class="t-num">20000</span>;  <span class="t-cm">-- 기본값. 희소 필터면 상향</span>
+<span class="t-kw">SELECT</span> id, title
+<span class="t-kw">FROM</span> items
+<span class="t-kw">WHERE</span> tenant_id = <span class="t-num">4</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; $<span class="t-num">1</span>::vector
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<p><strong>② HNSW + 필터, Recall을 우선할 때 (relaxed_order + 바깥 재정렬)</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL hnsw.iterative_scan = relaxed_order;
+<span class="t-kw">SET</span> LOCAL hnsw.ef_search = <span class="t-num">100</span>;
+<span class="t-kw">WITH</span> relaxed_results <span class="t-kw">AS</span> <span class="t-kw">MATERIALIZED</span> (
+  <span class="t-kw">SELECT</span> id, embedding &lt;=&gt; $<span class="t-num">1</span>::vector <span class="t-kw">AS</span> distance
+  <span class="t-kw">FROM</span> items
+  <span class="t-kw">WHERE</span> tenant_id = <span class="t-num">4</span>
+  <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> distance
+  <span class="t-kw">LIMIT</span> <span class="t-num">10</span>
+)
+<span class="t-kw">SELECT</span> id, distance
+<span class="t-kw">FROM</span> relaxed_results
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> distance;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<p><strong>③ 거리 임계값 필터 — CTE 바깥에서 거리 조건</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1.0에서 iterative scan이 기본 켜진 뒤 거리 필터가 느려졌다면 이 형태로</span>
+<span class="t-kw">WITH</span> nearest_items <span class="t-kw">AS</span> <span class="t-kw">MATERIALIZED</span> (
+  <span class="t-kw">SELECT</span> id, embedding &lt;=&gt; $<span class="t-num">1</span>::vector <span class="t-kw">AS</span> distance
+  <span class="t-kw">FROM</span> items
+  <span class="t-cm">-- 다른 WHERE 조건은 여기 안에</span>
+  <span class="t-kw">ORDER</span> <span class="t-kw">BY</span> distance
+  <span class="t-kw">LIMIT</span> <span class="t-num">10</span>
+)
+<span class="t-kw">SELECT</span> id, distance
+<span class="t-kw">FROM</span> nearest_items
+<span class="t-kw">WHERE</span> distance &lt; <span class="t-num">0.35</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> distance;</code></pre></div>
+<p><strong>④ IVFFlat + 필터</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">BEGIN</span>;
+<span class="t-kw">SET</span> LOCAL ivfflat.iterative_scan = relaxed_order;
+<span class="t-kw">SET</span> LOCAL ivfflat.probes = <span class="t-num">10</span>;       <span class="t-cm">-- 출발점 sqrt(lists)</span>
+<span class="t-kw">SET</span> LOCAL ivfflat.max_probes = <span class="t-num">100</span>;  <span class="t-cm">-- 이 값을 넘겨서는 더 프로브하지 않는다</span>
+<span class="t-kw">SELECT</span> id
+<span class="t-kw">FROM</span> items
+<span class="t-kw">WHERE</span> tenant_id = <span class="t-num">4</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> embedding &lt;=&gt; $<span class="t-num">1</span>::vector
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;
+<span class="t-kw">COMMIT</span>;</code></pre></div>
+<p><strong>⑤ 1.0 업그레이드 전 점검</strong></p>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 1.0에서 기본값 확인</span>
+SHOW hnsw.iterative_scan;       <span class="t-cm">-- strict_order</span>
+SHOW ivfflat.probes;            <span class="t-cm">-- -1 (sqrt(lists))</span>
+SHOW ivfflat.iterative_scan;    <span class="t-cm">-- off</span>
+SHOW hnsw.max_scan_tuples;      <span class="t-cm">-- 20000</span>
+SHOW hnsw.scan_mem_multiplier;  <span class="t-cm">-- 1</span>
+
+<span class="t-cm">-- 거리 필터 쿼리를 그대로 둘 경우: DB 단위로 예전 동작 고정</span>
+<span class="t-kw">ALTER</span> DATABASE mydb <span class="t-kw">SET</span> hnsw.iterative_scan = off;
+<span class="t-cm">-- 예전 기본 probes(1)로 되돌리려면</span>
+<span class="t-kw">ALTER</span> DATABASE mydb <span class="t-kw">SET</span> ivfflat.probes = <span class="t-num">1</span>;</code></pre></div>
+<ul>
+<li>1.0 README는 거리 필터 쿼리(<code>WHERE embedding &lt;=&gt; q &lt; 5 ORDER BY ... LIMIT</code>)가 iterative scan 기본 켜짐과 만나면 실행기 때문에 오히려 느려질 수 있다고 경고한다. 업그레이드 전에 ③ 형태로 고치거나 <code>hnsw.iterative_scan=off</code>로 고정한다.</li>
+<li>IVFFlat 기본 <code>probes</code>가 <code>sqrt(lists)</code>로 바뀐 것은 대체로 반가운 변화(Recall 상승)지만, 지연이 민감한 서비스라면 기본값 하나로 p95가 오를 수 있다. 업그레이드 후 반드시 같은 쿼리로 전후 비교를 남긴다.</li>
+</ul>
+<h3 id="44-전략-선택-가이드--같은-표를-내-데이터로-그린-뒤-결정한다">4.4 전략 선택 가이드 — 같은 표를 내 데이터로 그린 뒤 결정한다</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>필터 상황</th>
+<th>1순위</th>
+<th>2순위 / 비고</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>선택도 대략 5% 이하 (희소 테넌트, 특정 문서 ID)</td>
+<td><strong>B-tree 정확 검색</strong> (Recall 1.0, 실측 0.16~1.40ms)</td>
+<td>필요하면 그 값만 부분 HNSW 인덱스</td>
+</tr>
+<tr>
+<td>필터 값 종류가 적고(핫 테넌트 소수) 각 값 비중 큼</td>
+<td><strong>값별 부분 HNSW 인덱스</strong> (Recall 0.95@ef40, 0.28ms)</td>
+<td>파티션 + 파티션별 벡터 인덱스</td>
+</tr>
+<tr>
+<td>필터 값이 많고 선택도 중간(2~20%)</td>
+<td><strong>pgvector 0.8+ <code>hnsw.iterative_scan</code></strong>(strict/relaxed)</td>
+<td><code>ef_search</code> 상향, <code>probes</code> 상향, 파티션</td>
+</tr>
+<tr>
+<td>필터 선택도가 큼(20% 이상) 또는 필터 없음</td>
+<td>전체 HNSW + <code>ef_search</code> 목표 Recall값</td>
+<td><code>m</code>·<code>ef_construction</code> 상향, <code>halfvec</code>/양자화로 크기 절감</td>
+</tr>
+<tr>
+<td>거리 임계값 필터</td>
+<td>materialized CTE로 바깥 조건</td>
+<td>필요 시 <code>hnsw.iterative_scan=off</code> 고정</td>
+</tr>
+<tr>
+<td>필터 값이 하나도 없고 테이블이 작음</td>
+<td>정확 검색(Seq Scan)</td>
+<td>실측 6만건 21ms. 인덱스 유지비보다 나을 수 있음</td>
+</tr>
+</tbody>
+</table></div>
+<p>핵심 원칙: <strong>필터를 인덱스 밖으로 옮길 수 있으면 옮기고(부분 인덱스·파티션·B-tree), 못 옮기면 iterative scan으로 "부족한 후보를 더 스캔"하게 하되 <code>max_scan_tuples</code>로 지연 상한을 건다.</strong> 어느 쪽이든 전제는 내 데이터에서 recall/latency 표를 재는 것이다.</p>
+<hr />
+<h2 id="5-운영-체크리스트">5. 운영 체크리스트</h2>
+<p><strong>설계 전 (측정)</strong>
+- [ ] 목표 Recall@10(예: ≥0.95)과 p95 지연 SLA를 먼저 숫자로 정한다.
+- [ ] 대표 쿼리 100개로 <strong>정확 검색 top-10을 정답으로 저장</strong>하고, 인덱스·파라미터별 Recall 표를 만든다.
+- [ ] 필터 컬럼의 선택도 분포를 뽑는다(가장 흔한 값, 가장 희소한 값, 비중 상위 몇 개).
+- [ ] <code>SELECT version(), extversion FROM pg_extension WHERE extname='vector';</code>로 pgvector 버전을 확인한다. <strong>0.8 미만이면 필터 해결 전략이 달라지고, 1.0은 HNSW iterative scan이 기본 켜짐</strong>이다.</p>
+<p><strong>인덱스 생성</strong>
+- [ ] IVFFlat은 데이터를 먼저 적재한 뒤 만든다. <code>lists</code> 시작점은 100만 행 이하 <code>rows/1000</code>, 그 이상 <code>sqrt(rows)</code>.
+- [ ] HNSW는 대량 적재 후 만들고, <code>maintenance_work_mem</code>을 예상 인덱스 크기 이상으로 잡는다.
+- [ ] 빌드 로그에서 <code>NOTICE: hnsw graph no longer fits into maintenance_work_mem</code>를 확인한다. 보이면 그 빌드는 시간만 버린 것 — 메모리를 올리거나 <code>m</code>·<code>ef_construction</code>을 낮춘다.
+- [ ] 병렬 빌드가 컨테이너에서 <code>could not resize shared memory segment ... No space left on device</code>로 죽으면 <code>/dev/shm</code>을 키우거나 <code>SET max_parallel_maintenance_workers = 0</code>.
+- [ ] 운영에서는 <code>CREATE INDEX CONCURRENTLY</code>, 인덱스 생성 진행률은 <code>pg_stat_progress_create_index</code>로 본다.
+- [ ] 빌드 후 <code>ANALYZE items</code>. (HNSW는 빈 테이블에도 만들 수 있지만 IVFFlat은 빈 테이블이면 못 쓴다)</p>
+<p><strong>질의 파라미터</strong>
+- [ ] <code>hnsw.ef_search</code>는 기본 40을 그대로 두지 않는다. 최소 <code>LIMIT×2</code>(공식 권장)에서 시작해 목표 Recall에 닿는 값으로 쿼리별 <code>SET LOCAL</code>.
+- [ ] <code>ef_search</code>를 크게 올려도 부족하면 <code>m=32, ef_construction=128</code> 같은 상향을 검토한다(실측: 빌드 3.8배, 인덱스 +23%, ef40 Recall 0.294→0.504).
+- [ ] IVFFlat은 <code>probes</code>를 <code>sqrt(lists)</code>에서 시작해 표를 보고 결정한다. 1.0이면 기본 <code>-1</code>이 <code>sqrt(lists)</code>임을 기억한다.
+- [ ] 필터 쿼리는 선택도별로 4.4절 표처럼 분기한다: B-tree 정확 검색 / 부분 HNSW / iterative scan / 파티션.
+- [ ] 0.8+이면 <code>hnsw.iterative_scan</code>(strict_order 또는 relaxed_order+바깥 재정렬), <code>hnsw.max_scan_tuples</code>로 p99 상한을 건다. IVFFlat은 <code>ivfflat.iterative_scan = relaxed_order</code> + <code>ivfflat.max_probes</code>.
+- [ ] 1.0 업그레이드 전: 거리 필터 쿼리를 materialized CTE로 바꾸거나 <code>ALTER DATABASE ... SET hnsw.iterative_scan = off</code>; IVFFlat 기본 <code>probes</code> 변경에 따른 지연 변화 측정.</p>
+<p><strong>모니터링·유지보수</strong>
+- [ ] 배포 전후로 같은 100쿼리 Recall을 다시 잰다. <code>SET LOCAL enable_indexscan=off; SET LOCAL enable_bitmapscan=off;</code>로 정확 검색을 만든 뒤 교집합을 센다.
+- [ ] <code>EXPLAIN (ANALYZE, BUFFERS)</code>(1.0은 <code>EXPLAIN (ANALYZE, BUFFERS, SETTINGS)</code>)에서 <code>Rows Removed by Filter</code>, <code>actual rows</code>, <code>shared hit</code>를 본다.
+- [ ] IVFFlat은 분포가 바뀌면 Recall이 서서히 내려간다 — 정기적으로 Recall을 재측정하고 필요하면 <code>REINDEX</code>.
+- [ ] HNSW는 INSERT·UPDATE·DELETE가 많으면 vacuum이 느려질 수 있다(문서: 먼저 <code>REINDEX INDEX CONCURRENTLY</code> 후 <code>VACUUM</code>).
+- [ ] <code>halfvec</code>·바이너리 양자화로 작업 집합을 줄일 여지가 있는지 검토한다(차원 상한도 <code>vector</code> 2,000 / <code>halfvec</code> 4,000 / <code>bit</code> 64,000).</p>
+<hr />
+<h2 id="6-정리--recall은-인덱스가-아니라-파라미터와-선택도의-함수다">6. 정리 — Recall은 인덱스가 아니라 파라미터와 선택도의 함수다</h2>
+<ul>
+<li>6만 × 128차원 실측에서 <strong>기본 HNSW <code>ef_search=40</code>의 Recall@10은 0.294</strong>, <strong>IVFFlat <code>probes=1</code>은 0.147</strong>이었다. 인덱스를 붙였다고 검색 품질이 자동으로 보장되지는 않는다.</li>
+<li><code>ef_search</code>를 10배(40→400) 올려도 Recall은 0.833이었다. 목표 Recall이 높으면 <strong><code>m</code>·<code>ef_construction</code>으로 그래프 품질을 먼저 올리는 게</strong> 질의 비용을 낮춘다(실측 m=32/efc=128: ef40에서 0.504, ef200에서 0.906).</li>
+<li>필터는 인덱스 뒤에 붙는다. <strong>기대 반환 행 수 ≈ <code>ef_search</code> × 선택도</strong>가 이론과 실측 모두에서 맞았다(2% × 40 = 0.82건). 필터가 있는 쿼리는 선택도로 분기해 <strong>B-tree 정확 검색(≤5%, Recall 1.0) · 부분 HNSW(핫 값, Recall 0.95) · 파티션 · iterative scan</strong> 중에서 고른다.</li>
+<li>빌드의 두 함정: <code>maintenance_work_mem</code> 부족은 16MB에서 13,662 튜플 만에 NOTICE를 찍고 빌드를 4.3배(102.8초 vs 23.7초) 느리게 했고, 컨테이너의 64MB <code>/dev/shm</code>은 병렬 HNSW 빌드를 <code>could not resize shared memory segment ... No space left on device</code>(DiskFull)로 죽였다. 빌드 전에 메모리와 <code>--shm-size</code>를 확인하자.</li>
+<li>2026-12-08의 <strong>pgvector 1.0.0</strong>은 HNSW iterative scan을 기본 켜짐(<code>strict_order</code>)으로 바꿨고 IVFFlat 기본 <code>probes</code>를 <code>sqrt(lists)</code>로 바꿨다. 업그레이드 전에 거리 필터 쿼리(→ materialized CTE)와 p95를 반드시 확인하자.</li>
+</ul>
+<p>핵심은 간단하다. <strong>같은 데이터, 같은 쿼리 100개로 정확 검색 정답을 만들어 두고, 파라미터별 Recall·지연 표를 내 손으로 그려 두면</strong> 어떤 필터가 들어와도 당황하지 않는다.</p>
+<hr />
+<p><em>추천 블로그 제목 (네이버/티스토리용)</em>
+1. <code>pgvector HNSW vs IVFFlat Recall 튜닝 실측 — ef_search·probes 기본값이 3할만 맞는 이유와 WHERE 필터 iterative_scan 설계</code>
+2. <code>pgvector에서 WHERE 필터가 결과를 1건으로 만드는 이유 — 부분 인덱스·B-tree 정확 검색·iterative_scan으로 해결하기</code></p>
+<p><em>추천 태그</em>: <code>PostgreSQL, pgvector, HNSW, IVFFlat, 벡터검색, RAG, 인덱스튜닝, DBA, Recall, iterative_scan</code></p>
+<hr />
+<blockquote>
+<p>이 내용을 포함해 실무 치트시트로 정리한 전자책 시리즈도 준비해 두었습니다.</p>
+</blockquote>]]></content:encoded>
+  </item>
+  <item>
     <title>직장인 부업 세팅 체크리스트 — AI 비서에게 맡기기 전에 정할 6가지 (2026.12)</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-18-sidework-setup-checklist/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-18-sidework-setup-checklist/</guid>
@@ -537,6 +1451,96 @@
 </ul>
 <hr />
 <p>12일을 돌아보면 남은 건 "대단한 자동화"가 아니라 <strong>아침에 확인할 목록이 짧아졌다</strong>는 감각입니다. 시킬 일과 내가 누를 일을 나눠 두면, 같은 시간에 더 많은 것이 굴러갑니다. 그 경계를 아는 데 이 12일이 걸렸습니다.</p>]]></content:encoded>
+  </item>
+  <item>
+    <title>느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/</guid>
+    <pubDate>Fri, 18 Dec 2026 09:00:00 +0900</pubDate>
+    <description>느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 '전체 시간을 먹는 쿼리'와 '한 번이 느린 쿼리'를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p>범위: PostgreSQL 13~16 기준, 전부 SELECT(읽기 전용)입니다. 예시 표의 수치는 가상 데이터이며 실제 운영 수치가 아닙니다.</p>
+</blockquote>
+<h2 id="0-왜-로그가-아니라-pg_stat_statements인가">0. 왜 로그가 아니라 pg_stat_statements인가</h2>
+<p>느린 쿼리 신고가 오면 보통 애플리케이션 로그에서 오래 걸린 요청을 찾습니다. 그런데 로그는 "그 순간 느렸던 것"만 보여줍니다. 하루 종일 30ms씩 100만 번 실행돼서 DB 시간의 절반을 먹는 쿼리는 로그에 안 남습니다.</p>
+<p>pg_stat_statements는 정규화된 쿼리 단위로 실행 횟수와 누적 시간을 쌓아 둡니다. 그래서 질문을 두 개로 나눌 수 있습니다.</p>
+<ul>
+<li><strong>전체 시간을 먹는 쿼리</strong>: total_exec_time이 큰 것. 고치면 DB 전체가 가벼워집니다.</li>
+<li><strong>한 번이 느린 쿼리</strong>: mean_exec_time이 큰 것. 사용자 체감 지연의 원인일 수 있습니다.</li>
+</ul>
+<h2 id="1-준비-확인">1. 준비 확인</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 확장이 설치돼 있는지, 통계를 언제부터 쌓았는지</span>
+<span class="t-kw">SELECT</span> extname, extversion <span class="t-kw">FROM</span> pg_extension <span class="t-kw">WHERE</span> extname = <span class="t-st">'pg_stat_statements'</span>;
+<span class="t-kw">SELECT</span> stats_reset <span class="t-kw">FROM</span> pg_stat_statements_info;</code></pre></div>
+<p>stats_reset이 오래전이면 누적값이 지금 상태와 다를 수 있습니다. 리셋 직후라면 표본이 부족하니, 최소 몇 시간은 쌓인 뒤에 보세요. 운영 중에 함부로 리셋하면 비교 기준이 사라지니, 리셋은 점검 시간에 기록을 남기고 하는 쪽이 안전합니다.</p>
+<h2 id="2-top-n-뽑기--전체-시간-기준">2. Top N 뽑기 — 전체 시간 기준</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
+  calls,
+  round(total_exec_time::numeric, <span class="t-num">1</span>)        <span class="t-kw">AS</span> total_ms,
+  round(mean_exec_time::numeric, <span class="t-num">2</span>)         <span class="t-kw">AS</span> mean_ms,
+  <span class="t-kw">rows</span>,
+  shared_blks_hit + shared_blks_read        <span class="t-kw">AS</span> blks,
+  <span class="t-kw">left</span>(regexp_replace(query, <span class="t-st">'\s+'</span>, <span class="t-st">' '</span>, <span class="t-st">'g'</span>), <span class="t-num">120</span>) <span class="t-kw">AS</span> query_head
+<span class="t-kw">FROM</span> pg_stat_statements
+<span class="t-kw">WHERE</span> query <span class="t-kw">NOT</span> <span class="t-kw">LIKE</span> <span class="t-st">'%pg_stat_statements%'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>가상 데이터로 본 예시입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: right;">calls</th>
+<th style="text-align: right;">total_ms</th>
+<th style="text-align: right;">mean_ms</th>
+<th>해석</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1,240,000</td>
+<td style="text-align: right;">38,400,000</td>
+<td style="text-align: right;">31.0</td>
+<td>한 번은 빠르지만 횟수가 압도적. 인덱스·캐싱·호출 횟수부터</td>
+</tr>
+<tr>
+<td style="text-align: right;">86,000</td>
+<td style="text-align: right;">21,500,000</td>
+<td style="text-align: right;">250.0</td>
+<td>횟수와 평균 둘 다 큼. 실행계획 확인 1순위</td>
+</tr>
+<tr>
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">9,600,000</td>
+<td style="text-align: right;">80,000</td>
+<td>한 번이 80초. 배치·리포트성인지 먼저 확인</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="3-평균-시간-기준도-같이-본다">3. 평균 시간 기준도 같이 본다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> calls,
+       round(mean_exec_time::numeric, <span class="t-num">2</span>) <span class="t-kw">AS</span> mean_ms,
+       round(stddev_exec_time::numeric, <span class="t-num">2</span>) <span class="t-kw">AS</span> stddev_ms,
+       <span class="t-kw">left</span>(regexp_replace(query, <span class="t-st">'\s+'</span>, <span class="t-st">' '</span>, <span class="t-st">'g'</span>), <span class="t-num">120</span>) <span class="t-kw">AS</span> query_head
+<span class="t-kw">FROM</span> pg_stat_statements
+<span class="t-kw">WHERE</span> calls &gt;= <span class="t-num">10</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> mean_exec_time <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>stddev가 mean보다 훨씬 크면 평소엔 빠른데 가끔 튀는 쿼리입니다. 그 경우 평균만 보고 인덱스를 만들면 헛수고가 되기 쉽고, 락 대기나 통계 문제처럼 간헐 요인을 먼저 봐야 합니다.</p>
+<h2 id="4-top-n-다음-순서">4. Top N 다음 순서</h2>
+<ol>
+<li><strong>정규화된 쿼리를 실제 파라미터로 되돌립니다.</strong> $1 자리에 실제 값을 넣어 EXPLAIN (ANALYZE, BUFFERS)로 봅니다. 운영 DB에서는 ANALYZE가 실제로 실행되니, 쓰기 쿼리는 트랜잭션 안에서 롤백하거나 복제본에서 확인하세요.</li>
+<li><strong>추정 행 수와 실제 행 수의 배수</strong>를 봅니다. 배수가 크면 인덱스보다 통계(ANALYZE, 확장 통계)가 먼저입니다.</li>
+<li><strong>calls가 비정상적으로 많으면</strong> 쿼리 자체보다 호출 구조(N+1, 폴링 주기)를 의심합니다.</li>
+<li>고친 뒤에는 같은 Top N 쿼리로 total_exec_time 비중이 줄었는지 확인합니다. 리셋 없이 구간 비교를 하려면 수정 전후 값을 기록해 두세요.</li>
+</ol>
+<h2 id="5-주의">5. 주의</h2>
+<ul>
+<li>pg_stat_statements의 query는 정규화된 형태라 리터럴이 사라집니다. 어떤 파라미터 조합에서 느린지는 로그와 함께 봐야 합니다.</li>
+<li>shared_blks_read가 크다고 바로 디스크 문제로 단정하지 마세요. 캐시 적중률과 함께 봐야 합니다.</li>
+<li>이 글의 SQL은 읽기 전용이지만, 통계 뷰 조회 자체도 아주 가볍지는 않습니다. 장애 중에는 Top 10 정도로 제한하세요.</li>
+</ul>
+<hr />
+<p>이 글은 미니데이터가 만든 자료를 소개하는 채널의 무료 글입니다. PostgreSQL·MySQL 장애·점검 상황에서 바로 실행해 보는 SELECT 진단 쿼리 170개를 상황별로 모은 자료를 판매하고 있습니다: https://kmong.com/gig/907649</p>]]></content:encoded>
   </item>
   <item>
     <title>LINE 이모티콘 44세트 전종 카탈로그 — 신작 6종과 다꾸 PNG 17종 총정리 (2026.12.18)</title>

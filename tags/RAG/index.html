@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>#RAG — 미니데이터</title>
-<meta name="description" content="RAG 태그의 글 2편">
+<meta name="description" content="RAG 태그의 글 3편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#RAG — 미니데이터">
-<meta property="og:description" content="RAG 태그의 글 2편">
+<meta property="og:description" content="RAG 태그의 글 3편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/RAG/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -41,10 +41,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#RAG</h1>
-  <p class="lede">2편의 글</p>
+  <p class="lede">3편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|pgvector|RAG|Text-to-SQL|인덱스">
+  <div class="cards"><article class="card" data-tags="PostgreSQL|pgvector|HNSW|IVFFlat|벡터 검색|RAG|인덱스 튜닝|DBA|Recall|iterative_scan">
+  <a class="card-hit" href="/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/">
+    <div class="card-top">
+      <time datetime="2026-12-18">2026.12.18</time>
+      <span class="dot"></span>
+      <span>36분</span>
+      <span class="series">실측 랩 노트 · PostgreSQL pgvector · HNSW / IVFFlat / 필터 검색</span>
+    </div>
+    <h2>pgvector는 왜 기본값에서 3할만 맞히나 — HNSW·IVFFlat 내부 구조부터 WHERE 필터 iterative_scan 설계까지</h2>
+    <p class="card-desc">PostgreSQL 16.2 + pgvector 0.6.2에서 60,000개 128차원 벡터로 HNSW·IVFFlat을 직접 빌드하고 Recall@10을 측정했다. 기본 hnsw.ef_search=40에서 Recall은 0.294였고, 2% 선택도 WHERE 필터를 걸면 반환 행이 평균 0.82건까지 무너졌다. 기대 후보 수는 ef_search × 선택도로 예측됐고, 부분 HNSW 인덱스는 Recall 0.95, B-tree 정확 검색은 Recall 1.0으로 빈틈을 메웠다. m·ef_construction·maintenance_work_mem 빌드 병목, /dev/shm 병렬 빌드 함정, pgvector 0.8~1.0 iterative_scan 설정과 1.0 업그레이드 주의사항까지 정리했다.</p>
+    <div class="card-tags"><span class="tag">#PostgreSQL</span><span class="tag">#pgvector</span><span class="tag">#HNSW</span><span class="tag">#IVFFlat</span><span class="tag">#벡터 검색</span><span class="tag">#RAG</span><span class="tag">#인덱스 튜닝</span><span class="tag">#DBA</span><span class="tag">#Recall</span><span class="tag">#iterative_scan</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|pgvector|RAG|Text-to-SQL|인덱스">
   <a class="card-hit" href="/posts/2026-12-11-pgvector-rag/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>
@@ -76,6 +89,7 @@
     <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
     <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
     <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="https://bird.naver.com/invite/BIRD-N3SNJBWG" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-N3SNJBWG</a> · 새 초대 링크 <a href="https://bird.naver.com/invite/BIRD-H2P3R764" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-H2P3R764</a> · Muse 초대 코드 <a href="https://muse.ai/join" target="_blank" rel="noopener">muse.ai/join · GFS97W</a></p>
+    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
     <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
   </div>
