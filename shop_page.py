@@ -63,6 +63,7 @@ STICKER_PACKS = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/ac6477e0eb"),
             ("Payhip", "https://payhip.com/b/GEtN0"),
+            ("Gumroad", "https://minidata.gumroad.com/l/dalkong-baby-otter-goodnotes-stickers"),
         ],
         "note": "망그러진 곰 화풍 신작. 크림 배에 콩눈·발그레 볼, 조개·물방울 소품. 안녕! · 힝.. · 화이팅! · 잘자 · 냠냠 · 고마워 · 퇴근! 7컷 대사와 무대사 리액션 17컷. LINE 이모티콘은 심사 중입니다.",
     },
