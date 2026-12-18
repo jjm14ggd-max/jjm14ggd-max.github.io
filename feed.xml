@@ -6,7 +6,7 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Fri, 18 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Sat, 19 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
     <title>pgvector는 왜 기본값에서 3할만 맞히나 — HNSW·IVFFlat 내부 구조부터 WHERE 필터 iterative_scan 설계까지</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/</link>
