@@ -29,6 +29,12 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/Pickle/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EB%8C%80%20%EC%BD%94%EB%93%9C/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-line44-sticker-catalog/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/LINE/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B4%EB%AA%A8%ED%8B%B0%EC%BD%98/</loc><lastmod>2026-12-18</lastmod></url>
@@ -38,12 +44,8 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AF%B8%EB%A6%AC%EC%BA%94%EB%B2%84%EC%8A%A4/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%83%88%EB%A1%9C%EA%B7%B8/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-first-5-minutes-db-incident/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/VACUUM/</loc><lastmod>2026-12-17</lastmod></url>
@@ -57,7 +59,6 @@
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%86%A1/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BB%A4%EB%B2%84%EB%A7%81%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>

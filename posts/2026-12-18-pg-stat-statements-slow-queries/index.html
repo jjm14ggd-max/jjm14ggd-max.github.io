@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
+<title>느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법 — 미니데이터</title>
+<meta name="description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법 — 미니데이터">
+<meta property="og:description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=f6eb3b4f">
+
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">실무 튜닝 체크리스트</p>
+    <h1>느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-18">2026.12.18</time>
+      <span class="dot"></span>
+      <span>3분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/PostgreSQL/">#PostgreSQL</a><a class="chip" href="/tags/SQL%20%ED%8A%9C%EB%8B%9D/">#SQL 튜닝</a><a class="chip" href="/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/">#실행계획</a><a class="chip" href="/tags/DBA/">#DBA</a><a class="chip" href="/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/">#장애대응</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-왜-로그가-아니라-pg_stat_statements인가">0. 왜 로그가 아니라 pg_stat_statements인가</a></li><li class="lvl-2"><a href="#1-준비-확인">1. 준비 확인</a></li><li class="lvl-2"><a href="#2-top-n-뽑기--전체-시간-기준">2. Top N 뽑기 — 전체 시간 기준</a></li><li class="lvl-2"><a href="#3-평균-시간-기준도-같이-본다">3. 평균 시간 기준도 같이 본다</a></li><li class="lvl-2"><a href="#4-top-n-다음-순서">4. Top N 다음 순서</a></li><li class="lvl-2"><a href="#5-주의">5. 주의</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#0-왜-로그가-아니라-pg_stat_statements인가">0. 왜 로그가 아니라 pg_stat_statements인가</a></li><li class="lvl-2"><a href="#1-준비-확인">1. 준비 확인</a></li><li class="lvl-2"><a href="#2-top-n-뽑기--전체-시간-기준">2. Top N 뽑기 — 전체 시간 기준</a></li><li class="lvl-2"><a href="#3-평균-시간-기준도-같이-본다">3. 평균 시간 기준도 같이 본다</a></li><li class="lvl-2"><a href="#4-top-n-다음-순서">4. Top N 다음 순서</a></li><li class="lvl-2"><a href="#5-주의">5. 주의</a></li></ol></nav></aside>
+    <div class="post-body">
+      <blockquote><p>범위: PostgreSQL 13~16 기준, 전부 SELECT(읽기 전용)입니다. 예시 표의 수치는 가상 데이터이며 실제 운영 수치가 아닙니다.</p></blockquote>
+<h2 id="0-왜-로그가-아니라-pg_stat_statements인가">0. 왜 로그가 아니라 pg_stat_statements인가</h2>
+<p>느린 쿼리 신고가 오면 보통 애플리케이션 로그에서 오래 걸린 요청을 찾습니다. 그런데 로그는 "그 순간 느렸던 것"만 보여줍니다. 하루 종일 30ms씩 100만 번 실행돼서 DB 시간의 절반을 먹는 쿼리는 로그에 안 남습니다.</p>
+<p>pg_stat_statements는 정규화된 쿼리 단위로 실행 횟수와 누적 시간을 쌓아 둡니다. 그래서 질문을 두 개로 나눌 수 있습니다.</p>
+<ul><li><strong>전체 시간을 먹는 쿼리</strong>: total_exec_time이 큰 것. 고치면 DB 전체가 가벼워집니다.</li><li><strong>한 번이 느린 쿼리</strong>: mean_exec_time이 큰 것. 사용자 체감 지연의 원인일 수 있습니다.</li></ul>
+<h2 id="1-준비-확인">1. 준비 확인</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- 확장이 설치돼 있는지, 통계를 언제부터 쌓았는지</span>
+<span class="t-kw">SELECT</span> extname, extversion <span class="t-kw">FROM</span> pg_extension <span class="t-kw">WHERE</span> extname = <span class="t-st">'pg_stat_statements'</span>;
+<span class="t-kw">SELECT</span> stats_reset <span class="t-kw">FROM</span> pg_stat_statements_info;</code></pre></div>
+<p>stats_reset이 오래전이면 누적값이 지금 상태와 다를 수 있습니다. 리셋 직후라면 표본이 부족하니, 최소 몇 시간은 쌓인 뒤에 보세요. 운영 중에 함부로 리셋하면 비교 기준이 사라지니, 리셋은 점검 시간에 기록을 남기고 하는 쪽이 안전합니다.</p>
+<h2 id="2-top-n-뽑기--전체-시간-기준">2. Top N 뽑기 — 전체 시간 기준</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span>
+  calls,
+  round(total_exec_time::numeric, <span class="t-num">1</span>)        <span class="t-kw">AS</span> total_ms,
+  round(mean_exec_time::numeric, <span class="t-num">2</span>)         <span class="t-kw">AS</span> mean_ms,
+  <span class="t-kw">rows</span>,
+  shared_blks_hit + shared_blks_read        <span class="t-kw">AS</span> blks,
+  <span class="t-kw">left</span>(regexp_replace(query, <span class="t-st">'\s+'</span>, <span class="t-st">' '</span>, <span class="t-st">'g'</span>), <span class="t-num">120</span>) <span class="t-kw">AS</span> query_head
+<span class="t-kw">FROM</span> pg_stat_statements
+<span class="t-kw">WHERE</span> query <span class="t-kw">NOT</span> <span class="t-kw">LIKE</span> <span class="t-st">'%pg_stat_statements%'</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>가상 데이터로 본 예시입니다.</p>
+<div class="table-wrap"><div class="table-wrap"><table><thead><tr><th>calls</th><th>total_ms</th><th>mean_ms</th><th>해석</th></tr></thead><tbody><tr><td>1,240,000</td><td>38,400,000</td><td>31.0</td><td>한 번은 빠르지만 횟수가 압도적. 인덱스·캐싱·호출 횟수부터</td></tr><tr><td>86,000</td><td>21,500,000</td><td>250.0</td><td>횟수와 평균 둘 다 큼. 실행계획 확인 1순위</td></tr><tr><td>120</td><td>9,600,000</td><td>80,000</td><td>한 번이 80초. 배치·리포트성인지 먼저 확인</td></tr></tbody></table></div></div>
+<h2 id="3-평균-시간-기준도-같이-본다">3. 평균 시간 기준도 같이 본다</h2>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-kw">SELECT</span> calls,
+       round(mean_exec_time::numeric, <span class="t-num">2</span>) <span class="t-kw">AS</span> mean_ms,
+       round(stddev_exec_time::numeric, <span class="t-num">2</span>) <span class="t-kw">AS</span> stddev_ms,
+       <span class="t-kw">left</span>(regexp_replace(query, <span class="t-st">'\s+'</span>, <span class="t-st">' '</span>, <span class="t-st">'g'</span>), <span class="t-num">120</span>) <span class="t-kw">AS</span> query_head
+<span class="t-kw">FROM</span> pg_stat_statements
+<span class="t-kw">WHERE</span> calls &gt;= <span class="t-num">10</span>
+<span class="t-kw">ORDER</span> <span class="t-kw">BY</span> mean_exec_time <span class="t-kw">DESC</span>
+<span class="t-kw">LIMIT</span> <span class="t-num">10</span>;</code></pre></div>
+<p>stddev가 mean보다 훨씬 크면 평소엔 빠른데 가끔 튀는 쿼리입니다. 그 경우 평균만 보고 인덱스를 만들면 헛수고가 되기 쉽고, 락 대기나 통계 문제처럼 간헐 요인을 먼저 봐야 합니다.</p>
+<h2 id="4-top-n-다음-순서">4. Top N 다음 순서</h2>
+<ol><li><strong>정규화된 쿼리를 실제 파라미터로 되돌립니다.</strong> $1 자리에 실제 값을 넣어 EXPLAIN (ANALYZE, BUFFERS)로 봅니다. 운영 DB에서는 ANALYZE가 실제로 실행되니, 쓰기 쿼리는 트랜잭션 안에서 롤백하거나 복제본에서 확인하세요.</li><li><strong>추정 행 수와 실제 행 수의 배수</strong>를 봅니다. 배수가 크면 인덱스보다 통계(ANALYZE, 확장 통계)가 먼저입니다.</li><li><strong>calls가 비정상적으로 많으면</strong> 쿼리 자체보다 호출 구조(N+1, 폴링 주기)를 의심합니다.</li><li>고친 뒤에는 같은 Top N 쿼리로 total_exec_time 비중이 줄었는지 확인합니다. 리셋 없이 구간 비교를 하려면 수정 전후 값을 기록해 두세요.</li></ol>
+<h2 id="5-주의">5. 주의</h2>
+<ul><li>pg_stat_statements의 query는 정규화된 형태라 리터럴이 사라집니다. 어떤 파라미터 조합에서 느린지는 로그와 함께 봐야 합니다.</li><li>shared_blks_read가 크다고 바로 디스크 문제로 단정하지 마세요. 캐시 적중률과 함께 봐야 합니다.</li><li>이 글의 SQL은 읽기 전용이지만, 통계 뷰 조회 자체도 아주 가볍지는 않습니다. 장애 중에는 Top 10 정도로 제한하세요.</li></ul>
+<hr>
+<p>이 글은 미니데이터가 만든 자료를 소개하는 채널의 무료 글입니다. PostgreSQL·MySQL 장애·점검 상황에서 바로 실행해 보는 SELECT 진단 쿼리 170개를 상황별로 모은 자료를 판매하고 있습니다: <a href="https://kmong.com/gig/907649">https://kmong.com/gig/907649</a></p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><hr>
+<p><strong>미니데이터의 DBA 자료</strong> — 제가 실무 점검 순서를 표로 정리한 자료입니다. 가상 환경·범용 개념 기준으로 만들었습니다.</p>
+<ul>
+  <li>DBA 실무 체크리스트 108항목 ($12): <a href="https://ko-fi.com/s/62e9dce847">https://ko-fi.com/s/62e9dce847</a></li>
+  <li>SQL 치트시트 ($9): <a href="https://ko-fi.com/s/8dc31f8af8">https://ko-fi.com/s/8dc31f8af8</a></li>
+</ul>
+<p>구성과 가격은 링크 페이지에서 확인해 주세요.</p></div><div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 44세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 7종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-18-line44-sticker-catalog/"><span>이전 글</span><strong>LINE 이모티콘 44세트 전종 카탈로그 — 신작 6종과 다꾸 PNG 17종 총정리 (2026.12.18)</strong></a><a class="pn next" href="/posts/2026-12-18-pickle-sidework-12days/"><span>다음 글</span><strong>AI 비서에게 부업을 맡긴 12일 — 돌아온 것, 내가 누른 것, 못 하는 것</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법", "datePublished": "2026-12-18", "dateModified": "2026-12-18", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 '전체 시간을 먹는 쿼리'와 '한 번이 느린 쿼리'를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, DBA, 장애대응"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
+    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="https://bird.naver.com/invite/BIRD-N3SNJBWG" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-N3SNJBWG</a> · 새 초대 링크 <a href="https://bird.naver.com/invite/BIRD-H2P3R764" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-H2P3R764</a> · Muse 초대 코드 <a href="https://muse.ai/join" target="_blank" rel="noopener">muse.ai/join · GFS97W</a></p>
+    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
