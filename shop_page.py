@@ -34,6 +34,17 @@ MUSE_CODE = "GFS97W"
 # buy: (판매처 라벨, URL)
 STICKER_PACKS = [
     {
+        "tag": "Ko-fi · Payhip",
+        "title": "2026 몽글 굿노트 플래너 38페이지 + 스티커 20종 ($6.99)",
+        "desc": "2026년 신년 하이퍼링크 굿노트 플래너. 1024×1366pt 38페이지에 월간 12개월·주간 12주·연간/월간 습관 트래커·무드·가계부·독서·공부·버킷리스트·메모, 2026 공휴일 표시. 목차에서 달 이름을 누르면 그 달로 이동합니다. 보너스로 몽글 스티커 20종 투명 PNG + A4 시트(300dpi). Payhip은 740px 경량본.",
+        "price": "$6.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/942fd9b7f2"),
+            ("Payhip", "https://payhip.com/b/lsi2U"),
+        ],
+        "note": "표지부터 12월까지 전 페이지 하이퍼링크. 주간 페이지는 달마다 1주씩 들어 있고 복제해서 주 수만큼 늘려 씁니다. 파스텔 크림 톤에 몽룡이·두부·보리·달콩이 스티커를 얹었습니다.",
+    },
+    {
         "tag": "Ko-fi · Payhip · Gumroad",
         "title": "아기 물범 '두부' 굿노트 스티커 24종 + A4 시트 ($3.99)",
         "desc": "두부처럼 하얗고 몽글몽글한 아기 물범 두부 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 대사 6컷. Payhip은 740px 구성.",
@@ -64,6 +75,7 @@ STICKER_PACKS = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/04bafe494a"),
             ("Payhip", "https://payhip.com/b/Y5Tbt"),
+            ("Gumroad", "https://minidata.gumroad.com/l/new-year-monggeul-sheep-sticker-png-pack"),
         ],
         "note": "망그러진 곰 화풍 새해 양 캐릭터 20종. 파스텔 크레용 손그림에 크림색 다이컷 여백. Ko-fi는 1500px 원본(10 ZIP), Payhip은 740px 경량본(2 ZIP). 인쇄용 A4 시트 포함.",
     },
@@ -298,8 +310,12 @@ PLAYBOOK = [
         "title": "직장인 월급 방어·고정비·연말정산 올인원 실전 키트 ($7.99)",
         "desc": "새는 돈을 막는 고정비 누수 진단 7단계와, 2026년 귀속 연말정산 공제 지도·월세 세액공제 17%/15%·청년월세·근로장려금·숨은 환급금 8곳·부수입 3.3% 원천징수와 5월 종합소득세까지 한 묶음으로 정리한 33쪽 PDF. 현금흐름 대시보드·구독 해지 추적·연말정산 시뮬레이션·부수입 트래커 엑셀 4종(수식 포함)과 30일 체크리스트를 함께 드립니다.",
         "price": "$7.99",
-        "buy": [("Payhip", "https://payhip.com/b/cHRV4")],
-        "note": "세무·법률 자문이 아닙니다. 제도와 수치는 2026년 12월 18일 확인 기준이고, 본문 사례는 일반 직장인 가정 예시입니다. Ko-fi 등록은 업로드 오류로 준비 중입니다.",
+        "buy": [
+            ("Payhip", "https://payhip.com/b/cHRV4"),
+            ("Ko-fi", "https://ko-fi.com/s/6ca39b74e8"),
+            ("Gumroad", "https://minidata.gumroad.com/l/salary-defense-tax-kit-2026"),
+        ],
+        "note": "세무·법률 자문이 아닙니다. 제도와 수치는 2026년 12월 18일 확인 기준이고, 본문 사례는 일반 직장인 가정 예시입니다.",
     },
     {
         "tag": "새 자료 · PDF 62쪽",
@@ -628,7 +644,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec">
     <h2>캐릭터 이모티콘 · 다꾸 스티커</h2>
-    <p class="sec-sub">복돌이·말랑판다 포포·찹쌀이·도트냥까지. 메신저에 쓰는 이모티콘과, 굿노트에 붙이는 디지털 스티커.</p>
+    <p class="sec-sub">복돌이·말랑판다 포포·찹쌀이·도트냥까지. 메신저에 쓰는 이모티콘과, 굿노트에 붙이는 디지털 스티커. 맨 앞은 2026 신년 하이퍼링크 플래너입니다.</p>
     {_cards(STICKER_PACKS, url_path)}
   </section>
 
