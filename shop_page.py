@@ -400,8 +400,9 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/378704c275"),
             ("Payhip", "https://payhip.com/b/IiAck"),
+            ("Gumroad", "https://minidata.gumroad.com/l/budget-dashboard-multiyear"),
         ],
-        "note": "예시 버전은 가상 인물의 2026년 1~12월 544건 거래 기록입니다. 두 버전 모두 수식 엔진으로 전 셀을 계산해 오류 0건을 확인했습니다. 엑셀 2016 이상 / Microsoft 365 권장.",
+        "note": "예시 버전은 가상 인물의 2026년 1~12월 544건 거래 기록입니다. 두 버전 모두 수식 엔진으로 전 셀을 계산해 오류 0건을 확인했습니다. 엑셀 2016 이상 / Microsoft 365 권장. Gumroad에는 연도 선택형(2024~2035) 다년도 판(1,200행·설명서 9쪽)이 $5.99로 공개되어 있습니다.",
     },
     {
         "tag": "새 자료 · PDF 32쪽 · 엑셀 4종",
