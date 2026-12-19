@@ -810,7 +810,7 @@ History list length 40007</code></pre></div>
   <span class="shop-btn">샵 전체 보기 →</span>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
-  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-19-winter-humidifier-buying-guide/"><span>이전 글</span><strong>겨울 사무실·재택 가습기 고르는 법 — 초음파·가열식·기화식 차이와 습도 40~60% 유지 팁</strong></a></nav></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-19-year-end-home-party-kitchen-essentials-top6/"><span>이전 글</span><strong>연말 홈파티·신혼·자취 주방 정리 꿀템 BEST 6 — 에어프라이어 종이호일부터 밀폐용기까지</strong></a></nav></div>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "InnoDB History List Length(HLL) 폭증과 Undo Purge 지연 — Long Transaction 1개가 전체 SELECT를 느리게 만드는 구조", "datePublished": "2026-12-19", "dateModified": "2026-12-19", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "MySQL 8.0.43에서 60,000행 테이블로 InnoDB History List Length(HLL)와 purge 지연을 직접 재현했다. 30,000개의 단일 행 UPDATE + 5,000 DELETE로 HLL을 40,002까지 쌓아 두고도 신규 짧은 SELECT는 4.78ms→5.22ms로 거의 그대로였다. 대신 오래된 read view를 쥔 트랜잭션 자신의 스캔은 4.78ms→23.98ms(5배)로 느려졌고, 커밋 안 한 40,000행 long write 트랜잭션 1개는 다른 세션의 전체 스캔을 3.33ms→16.28ms(4.9배)로 만들었다. HLL이 트랜잭션 단위로 쌓인다는 점, purge가 전역 trx_no 오름차순이라 한 트랜잭션이 전체를 막는다는 점, innodb_max_purge_lag 지연 공식이 실측 70,018µs와 일치한다는 점, 진단 SQL과 체크리스트를 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-19_innodb-hll-purge-%EC%A7%80%EC%97%B0/", "keywords": "MySQL, InnoDB, HLL, Undo, Purge, MVCC, Long Transaction, DBA, 인덱스 튜닝, 장애 대응"}</script>
 </article></main>
 <footer class="site-foot">
