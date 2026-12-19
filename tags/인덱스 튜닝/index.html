@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>#인덱스 튜닝 — 미니데이터</title>
-<meta name="description" content="인덱스 튜닝 태그의 글 1편">
+<meta name="description" content="인덱스 튜닝 태그의 글 2편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#인덱스 튜닝 — 미니데이터">
-<meta property="og:description" content="인덱스 튜닝 태그의 글 1편">
+<meta property="og:description" content="인덱스 튜닝 태그의 글 2편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4%20%ED%8A%9C%EB%8B%9D/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -42,10 +42,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#인덱스 튜닝</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">2편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="PostgreSQL|pgvector|HNSW|IVFFlat|벡터 검색|RAG|인덱스 튜닝|DBA|Recall|iterative_scan">
+  <div class="cards"><article class="card" data-tags="MySQL|InnoDB|HLL|Undo|Purge|MVCC|Long Transaction|DBA|인덱스 튜닝|장애 대응">
+  <a class="card-hit" href="/posts/2026-12-19_innodb-hll-purge-%EC%A7%80%EC%97%B0/">
+    <div class="card-top">
+      <time datetime="2026-12-19">2026.12.19</time>
+      <span class="dot"></span>
+      <span>37분</span>
+      <span class="series">실측 랩 노트 · MySQL InnoDB · MVCC / Undo / History List / Purge</span>
+    </div>
+    <h2>InnoDB History List Length(HLL) 폭증과 Undo Purge 지연 — Long Transaction 1개가 전체 SELECT를 느리게 만드는 구조</h2>
+    <p class="card-desc">MySQL 8.0.43에서 60,000행 테이블로 InnoDB History List Length(HLL)와 purge 지연을 직접 재현했다. 30,000개의 단일 행 UPDATE + 5,000 DELETE로 HLL을 40,002까지 쌓아 두고도 신규 짧은 SELECT는 4.78ms→5.22ms로 거의 그대로였다. 대신 오래된 read view를 쥔 트랜잭션 자신의 스캔은 4.78ms→23.98ms(5배)로 느려졌고, 커밋 안 한 40,000행 long write 트랜잭션 1개는 다른 세션의 전체 스캔을 3.33ms→16.28ms(4.9배)로 만들었다. HLL이 트랜잭션 단위로 쌓인다는 점, purge가 전역 trx_no 오름차순이라 한 트랜잭션이 전체를 막는다는 점, innodb_max_purge_lag 지연 공식이 실측 70,018µs와 일치한다는 점, 진단 SQL과 체크리스트를 정리했다.</p>
+    <div class="card-tags"><span class="tag">#MySQL</span><span class="tag">#InnoDB</span><span class="tag">#HLL</span><span class="tag">#Undo</span><span class="tag">#Purge</span><span class="tag">#MVCC</span><span class="tag">#Long Transaction</span><span class="tag">#DBA</span><span class="tag">#인덱스 튜닝</span><span class="tag">#장애 대응</span></div>
+  </a>
+</article>
+<article class="card" data-tags="PostgreSQL|pgvector|HNSW|IVFFlat|벡터 검색|RAG|인덱스 튜닝|DBA|Recall|iterative_scan">
   <a class="card-hit" href="/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/">
     <div class="card-top">
       <time datetime="2026-12-18">2026.12.18</time>
