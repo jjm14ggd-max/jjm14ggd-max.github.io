@@ -340,8 +340,9 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/c94319af51"),
             ("Payhip", "https://payhip.com/b/uzHbg"),
+            ("Gumroad", "https://minidata.gumroad.com/l/editorial-calligraphy-50"),
         ],
-        "note": "블랙·화이트 100 PNG + 활용 가이드 PDF. 한국어 30종은 3000×3000px, 영문 필기체 20종은 2400×1600px RGBA 투명 PNG. 모든 폰트 SIL OFL 상업 이용 가능. 크몽 3단(12,000원·24,000원·39,000원)과 Gumroad는 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "블랙·화이트 100 PNG + 활용 가이드 PDF. 한국어 30종은 3000×3000px, 영문 필기체 20종은 2400×1600px RGBA 투명 PNG. 모든 폰트 SIL OFL 상업 이용 가능. 크몽은 한도가 풀리는 대로 순차 공개 예정입니다(크몽 3단 12,000원·24,000원·39,000원).",
     },
     {
         "tag": "새 자료 · 고단가 1호 · 엑셀 6시트 · PDF 48쪽",
