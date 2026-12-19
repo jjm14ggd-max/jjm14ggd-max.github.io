@@ -375,8 +375,9 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/b3229c6970"),
             ("Payhip", "https://payhip.com/b/yu3tJ"),
+            ("Gumroad", "https://minidata.gumroad.com/l/ai-work-prompts-150-pack"),
         ],
-        "note": "엑셀 수식 1,465셀 계산 오류 0건, 가이드북 74쪽 목차·150개 코드 일치. 크몽에는 '직장인 AI 실무 프롬프트 150선 자동화 팩'으로 3단 심사 제출(#948457). Gumroad는 일일 한도가 풀리면 등록됩니다.",
+        "note": "엑셀 수식 1,465셀 계산 오류 0건, 가이드북 74쪽 목차·150개 코드 일치. 크몽에는 '직장인 AI 실무 프롬프트 150선 자동화 팩'으로 3단 심사 제출(#948457).",
     },
     {
         "tag": "새 자료 · 엑셀 16시트 · 플래너 PDF 32p",
