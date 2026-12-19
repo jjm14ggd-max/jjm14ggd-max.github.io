@@ -34,13 +34,14 @@ MUSE_CODE = "GFS97W"
 # buy: (판매처 라벨, URL)
 STICKER_PACKS = [
     {
-        "tag": "Ko-fi · Payhip",
+        "tag": "Ko-fi · Payhip · Gumroad",
         "title": "아기 북극곰 '솜이' 굿노트 스티커 24종 + A4 시트 ($3.99)",
         "desc": "솜이처럼 포근한 크림화이트 아기 북극곰 솜이 손그림 스티커 24종. 1480×1280 투명 PNG(300dpi) + A4 시트 2종, 대사 6컷(안녕!·고마워!·좋아♥·화이팅!·잘자~·포근해~). Payhip은 740px 구성.",
         "price": "$3.99",
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/1e26280d81"),
             ("Payhip", "https://payhip.com/b/Lvz81"),
+            ("Gumroad", "https://minidata.gumroad.com/l/somi-baby-polar-bear-goodnotes-stickers"),
         ],
         "note": "망그러진 곰 화풍 신작. 크림화이트 몸통 + 살짝 굵은 코코아 펜선, 하늘색 니트 목도리·버터옐로우 별·담요·핑크 하트. 시장조사(인기 랭킹 벤치마킹)로 실사용 빈도 순 24컷 구성. LINE 이모티콘은 심사 중입니다.",
     },
