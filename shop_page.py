@@ -332,6 +332,19 @@ KMONG_KITS = [
 
 PLAYBOOK = [
     {
+        "tag": "새 자료 · BGM 15트랙 · 3무드 · MP3 192kbps",
+        "img": "/shop-img/cover-creator-bgm-vol4.jpg",
+        "title": "크리에이터용 릴스·브이로그 BGM Vol.4 — 무저작권 인스트루멘탈 15트랙 ($5.99)",
+        "desc": "릴스·쇼츠·틱톡·브이로그에 바로 깔는 20~30초 훅·루프 BGM 15트랙. ① Chill R&B · Beauty 5트랙(01–05: GRWM·스킨케어·OOTD·언박싱) ② Cozy Lo-fi · Study 5트랙(06–10: 스터디윗미·카페 브이로그·독서·랩탑 작업) ③ Upbeat Indie Pop · Vlog 5트랙(11–15: 데일리 브이로그·여행·카페·맛집·언박싱)로 나눴습니다. 전곡 보컬 없는 인스트루멘탈, MP3 192kbps · 48kHz 스테레오 · -14 LUFS / -1.5 dBTP 마스터(총 6분 59초). 유튜브·인스타·틱톡 수익화 영상까지 쓸 수 있는 로열티프리 라이선스(크레딧 선택), 한국어·영어 README, 라이선스 전문, 트랙별 BPM·무드·악기·추천 숏폼을 담은 트랙리스트까지 ZIP 하나로 받습니다.",
+        "price": "$5.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/17b619b022"),
+            ("Payhip", "https://payhip.com/b/SCLMg"),
+            ("네이버 스마트스토어 (7,900원)", "https://smartstore.naver.com/kkuminkku/products/13964142090"),
+        ],
+        "note": "상업적 이용 가능(수익화 포함) · 편집·루프·피치·믹스 가능 · 음원 파일 자체의 재판매·재배포·스톡 업로드·Content ID 등록 금지. 모든 트랙은 AI 생성 음원을 직접 선곡·트림·마스터·편집했습니다. Ko-fi는 ZIP 5개 파트로 나눠 업로드되어 있습니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
+    },
+    {
         "tag": "새 자료 · PDF 65쪽 · 만다라트 9×9 · 루틴 트래커 29쪽 · 저널 2테마",
         "img": "/shop-img/cover-newyear-mandalart.jpg",
         "title": "2027 만다라트 & 루틴북 — 새해 목표 달성 프린터블 PDF 세트 65쪽 + B5 + 굿노트 하이퍼링크 ($5.99)",
