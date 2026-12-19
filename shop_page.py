@@ -366,8 +366,9 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/5421521dbc"),
             ("Payhip", "https://payhip.com/b/legF7"),
+            ("Gumroad", "https://minidata.gumroad.com/l/korea-real-estate-buyer-jeonse-kit-2026"),
         ],
-        "note": "수식 엔진 재계산 오류 0건(샘플·빈 양식), 핵심 셀 121개 교차검증 통과. 가이드북 목차 32개 항목 페이지 번호 본문 일치 32/32. 기준일 2026-12-18. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "수식 엔진 재계산 오류 0건(샘플·빈 양식), 핵심 셀 121개 교차검증 통과. 가이드북 목차 32개 항목 페이지 번호 본문 일치 32/32. 기준일 2026-12-18. 크몽은 심사 제출 후 공개 예정입니다.",
     },
     {
         "tag": "새 자료 · PDF 74쪽 · 엑셀 라이브러리 5시트",
