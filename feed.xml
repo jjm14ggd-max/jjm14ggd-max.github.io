@@ -1182,6 +1182,173 @@ History list length 40007</code></pre></div>
 </blockquote>]]></content:encoded>
   </item>
   <item>
+    <title>메타 Muse 초대 코드 GFS97W — 가입 후 48시간, 코드 넣는 순서와 첫 세팅</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-19-muse-invite-code-gfs97w-setup/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-19-muse-invite-code-gfs97w-setup/</guid>
+    <pubDate>Sat, 19 Dec 2026 09:00:00 +0900</pubDate>
+    <description>메타 개인 AI 에이전트 Muse의 초대 코드(GFS97W)는 가입 후 48시간 안에 설정에서 넣어야 입력 창이 닫힌다. 가입 전 준비물 4가지, 코드를 넣는 4단계, 가입 직후 10분 세팅 3가지, 첫 작업 추천과 자주 묻는 질문까지 한 번에 정리했다. 코드를 넣으면 내 계정과 초대한 사람 모두에게 토큰 10억 개가 들어온다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>시작 가이드 · AI 도구 활용기 · 필명 미니데이터</strong><br />
+대상: 메타 Muse (개인 AI 에이전트) · 기준일 2026-12-19<br />
+요약: Muse는 <strong>가입 후 48시간</strong> 안에 설정에서 초대 코드를 넣어야 합니다. 시간이 지나면 입력 창이 닫히고, 가입만 해 둔 계정에는 아무 일도 일어나지 않습니다. 이 글은 가입 직전에 여는 순서만 다룹니다.<br />
+더 깊은 내용은 <a href="/posts/2026-12-15-personal-ai-agent-muse/">Muse 구조와 요금 정리</a>와 <a href="/posts/2026-12-17-muse-daily-sidework-automation/">Muse에 맡길 일 5가지</a>에 있습니다.</p>
+</blockquote>
+<hr />
+<h2 id="0-한-장-요약--체크리스트">0. 한 장 요약 — 체크리스트</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>순서</th>
+<th>할 일</th>
+<th>합격 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>준비물 확인</td>
+<td>만 18세 이상 · 결제 카드 1장 · <code>muse.ai/join</code> 또는 <code>Muse from Meta</code> 앱</td>
+</tr>
+<tr>
+<td>2</td>
+<td>무료 요금제로 가입</td>
+<td>가입 완료 화면이 뜨면 48시간 타이머가 시작됩니다</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>설정 → 초대 코드 → <code>GFS97W</code></strong></td>
+<td>가입 후 48시간 안에 넣어야 입력 창이 열려 있습니다</td>
+</tr>
+<tr>
+<td>4</td>
+<td>토큰 확인</td>
+<td>내 계정과 초대한 사람 모두에게 토큰 10억 개</td>
+</tr>
+<tr>
+<td>5</td>
+<td>첫 세팅 3가지</td>
+<td>권한 '항상 묻기' · 커넥터 하나씩 · 에이전트 전용 메일</td>
+</tr>
+</tbody>
+</table></div>
+<p>이 다섯 줄이 전부입니다. 아래는 각 줄에 필요한 설명입니다.</p>
+<h2 id="1-가입-전에-준비할-것-4가지">1. 가입 전에 준비할 것 4가지</h2>
+<ol>
+<li><strong>만 18세 이상 계정.</strong> Muse 가입은 성인만 가능합니다.</li>
+<li><strong>결제 카드 1장.</strong> 무료 요금제로 시작해도 가입 단계에서 카드 등록이 필요합니다. 무료 한도 안에서는 과금이 없고, 한도를 넘기면 유료로 넘어가는 방식입니다. 카드 등록 자체가 부담되면 이 도구는 지금 단계에서는 맞지 않습니다.</li>
+<li><strong>접속 경로.</strong> <code>muse.ai</code> 웹 또는 앱스토어·플레이스토어의 <code>Muse from Meta</code>(개발자 Meta Platforms) 앱입니다.</li>
+<li><strong>가입 직후 5분.</strong> 48시간은 가입한 순간부터 흐릅니다. 가입하고 나서 나중에 하겠다고 미루면 그 사이에 코드를 못 넣는 일이 생깁니다. <strong>가입 → 코드 입력 → 확인</strong>을 한 번에 끝내는 편이 안전합니다.</li>
+</ol>
+<h2 id="2-코드-넣는-4단계">2. 코드 넣는 4단계</h2>
+<ol>
+<li><strong>접속</strong> — <a href="https://muse.ai/join">muse.ai/join</a> 또는 앱 실행</li>
+<li><strong>가입</strong> — 무료 요금제 선택, 결제 카드 등록</li>
+<li><strong>설정 → 초대 코드 → <code>GFS97W</code> 입력</strong> — 대문자 그대로 넣습니다. 48시간이 지나면 입력 창 자체가 닫힙니다.</li>
+<li><strong>확인</strong> — 내 계정과 초대한 사람 모두에게 Muse 토큰 10억 개가 들어옵니다.</li>
+</ol>
+<blockquote>
+<p>초대 링크: <a href="https://muse.ai/join">https://muse.ai/join</a> · 코드 <strong>GFS97W</strong> · 가입 후 <strong>48시간 이내</strong> 설정에서 입력</p>
+</blockquote>
+<h2 id="3-가입-직후-10분-세-가지부터">3. 가입 직후 10분, 세 가지부터</h2>
+<p>기능을 다 켜기 전에 사고 반경부터 줄여 두면, 나중에 무엇이 어디까지 접근하는지 추적하기 쉽습니다.</p>
+<ol>
+<li><strong>권한은 '항상 묻기'로 시작한다.</strong> 기본값은 저위험 작업을 알아서 처리하는 쪽입니다. 손에 익을 때까지는 매번 묻게 두고, 그 뒤에 풀어줍니다.</li>
+<li><strong>커넥터는 하나씩만 연결한다.</strong> 11번가, 요기요, 쏘카처럼 실제로 쓸 곳부터 하나씩 붙입니다. 한 번에 다 붙이면 나중에 무엇이 어디까지 접근하는지 확인하기 어렵습니다.</li>
+<li><strong>에이전트 전용 메일 주소를 만든다.</strong> 주 거래 메일이나 금융 계정을 그대로 연결하지 않고, 새 주소를 하나 만들어 붙입니다.</li>
+</ol>
+<h2 id="4-첫-작업은-실패해도-손해가-없는-것부터">4. 첫 작업은 '실패해도 손해가 없는 것'부터</h2>
+<p>예약·결제부터 맡기면 실패 비용이 큽니다. 아래 세 가지는 잘못돼도 손해가 없고, Muse가 무엇을 잘하는지 금방 감이 옵니다. 문장은 그대로 복사해 넣어도 됩니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>첫 작업</th>
+<th>이렇게 말한다</th>
+<th>끝나는 모습</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>아침 브리핑</td>
+<td>매일 아침 7시에 오늘 날씨와 강수 확률, 미세먼지 농도, 오늘 일정, 집에서 회사까지 예상 소요 시간을 한 메시지로 정리해 줘. 비·미세먼지 나쁨·일정 겹침은 맨 위에 한 줄로 표시해.</td>
+<td>앱을 닫아도 매일 같은 시간에 요약이 옵니다(백그라운드 실행)</td>
+</tr>
+<tr>
+<td>가격·재고 비교</td>
+<td>이 링크의 상품과 같은 모델을 11번가, G마켓, 올리브영, 무신사에서 찾아 가격·배송비 포함 총액·재고를 표로 정리해 줘. 가장 싼 조합을 맨 위에 표시해.</td>
+<td>연결된 몰 안에서 비교표가 나옵니다</td>
+</tr>
+<tr>
+<td>메일 정리</td>
+<td>지난 3일 동안 온 메일 중 회신이 필요한 것만 골라 한 줄 요약, 상대가 원하는 것, 회신 기한, 답장 초안 3문장으로 정리해. 발송은 하지 마.</td>
+<td>발송 없이 초안만 남습니다</td>
+</tr>
+</tbody>
+</table></div>
+<p>세 문장 모두 "결제·발송은 하지 마"를 붙이는 게 핵심입니다. 이 한 줄이 없으면 승인 요청이 와서 흐름이 끊깁니다.</p>
+<h2 id="5-막히는-곳을-미리-알고-쓰기">5. 막히는 곳을 미리 알고 쓰기</h2>
+<p>Muse는 "무엇이든 다 된다"가 아니라 <strong>연결된 곳은 확실히 된다</strong>가 정확한 설명입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>내용</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>연결된 곳 (한국 출시 기준)</td>
+<td>11번가, G마켓, CJ온스타일, 올리브영, 무신사·29CM, 요기요, 쏘카, 마이리얼트립, 지니뮤직</td>
+</tr>
+<tr>
+<td>접속 자체가 차단</td>
+<td>쿠팡, 캐치테이블</td>
+</tr>
+<tr>
+<td>로그인 단계에서 막힘</td>
+<td>네이버 쇼핑·예약</td>
+</tr>
+<tr>
+<td>조회까지만</td>
+<td>코레일(시간표 조회까지, 예매는 결제 직전까지)</td>
+</tr>
+<tr>
+<td>사람이 눌러야 함</td>
+<td>결제, 메일 발송 같은 되돌리기 어려운 행동(승인 게이트)</td>
+</tr>
+<tr>
+<td>아직 없음</td>
+<td>한국어 음성 통화</td>
+</tr>
+</tbody>
+</table></div>
+<p>막히는 곳에 시간을 쓰지 말고, 되는 곳으로 시키는 편이 결과가 빠릅니다.</p>
+<h2 id="6-자주-묻는-질문">6. 자주 묻는 질문</h2>
+<p><strong>Q. 코드는 어디에 넣나요?</strong>
+A. Muse 앱 또는 웹의 <strong>설정 → 초대 코드</strong>입니다. 가입 화면이 아니라 가입 후 설정에서 넣습니다.</p>
+<p><strong>Q. 언제까지 넣어야 하나요?</strong>
+A. <strong>가입 후 48시간 안</strong>입니다. 48시간이 지나면 입력 창이 닫히고, 코드를 못 넣은 계정에는 아무 일도 일어나지 않습니다.</p>
+<p><strong>Q. 무료 요금제로도 받을 수 있나요?</strong>
+A. 무료 요금제로 가입한 뒤 48시간 안에 설정에서 코드를 넣으면 내 계정과 초대한 사람 모두에게 토큰 10억 개가 들어옵니다. 다만 가입에는 결제 카드 등록이 필요합니다.</p>
+<p><strong>Q. 토큰 10억 개는 얼마나 쓸 수 있나요?</strong>
+A. Power 요금제(월 29,000원, 주간 5억 토큰) 기준 약 2주치입니다. Maximum 요금제는 월 149,000원, 주간 30억 토큰입니다. 토큰은 주 단위로 리셋되는 구조라, 남은 토큰의 이월 여부는 약관을 직접 확인하는 편이 좋습니다.</p>
+<p><strong>Q. 이미 48시간이 지났다면요?</strong>
+A. 입력 창이 닫히므로 코드를 넣을 수 없습니다. 새 계정을 만들기 전에 Muse 공식 고객지원에 먼저 문의해 보세요.</p>
+<p><strong>Q. 앱과 웹 중 어디서 쓰나요?</strong>
+A. 둘 다 됩니다. <code>muse.ai</code>에 접속하거나 앱스토어·플레이스토어에서 <code>Muse from Meta</code>를 설치하면 됩니다.</p>
+<h2 id="7-더-읽기">7. 더 읽기</h2>
+<ul>
+<li><a href="/posts/2026-12-15-personal-ai-agent-muse/">메타 개인 AI 에이전트 Muse — 초대 코드로 토큰 10억 받고 시작하는 법</a> — 구조(Secure VM), 요금제, 한국에서 되는 것과 막히는 것</li>
+<li><a href="/posts/2026-12-17-muse-daily-sidework-automation/">메타 Muse로 일상·부업 자동화 시작하기</a> — 맡길 일 5가지와 복붙용 프롬프트, 부업 단계별 위임표</li>
+<li><a href="/posts/2026-12-18-sidework-setup-checklist/">직장인 부업 세팅 체크리스트</a> — AI 비서에게 일을 맡기기 전에 정할 6가지</li>
+</ul>
+<hr />
+<p>Muse의 값은 "답을 잘한다"가 아니라 "내가 안 해도 끝나 있다"에 있습니다. 48시간이 지나면 코드가 닫히니, 써볼 생각이었다면 가입 직후 설정에서 <code>GFS97W</code>부터 넣어 두세요.</p>
+<blockquote>
+<p>초대 링크: <a href="https://muse.ai/join">https://muse.ai/join</a> · 초대 코드 <strong>GFS97W</strong> · 가입 후 48시간 이내 설정에서 입력 · 양쪽에 Muse 토큰 10억 개  </p>
+<p>이 글의 사실 확인에 쓴 자료: 메타 공식 소개 페이지(ai.meta.com/muse), 전자신문·Korea Times 한국 출시 보도(2026-12-10), 이 블로그의 2026-12-15·2026-12-17 Muse 정리 글. 요금·연동 서비스·초대 조건은 2026년 12월 19일 기준이며 이후 바뀔 수 있습니다.</p>
+</blockquote>]]></content:encoded>
+  </item>
+  <item>
     <title>모니터 받침대 고르는 법 — 목 아픈 직장인이 먼저 보는 높이·수납·무게 5가지</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-19-monitor-stand-buying-guide/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-19-monitor-stand-buying-guide/</guid>
@@ -4150,7 +4317,8 @@ index scan needed: 3000 pages from table (60.00% of total) had 30000 dead item i
     <content:encoded><![CDATA[<blockquote>
 <p><strong>활용 가이드 · AI 도구 활용기 · 필명 미니데이터</strong><br />
 대상: 메타 Muse (개인 AI 에이전트) · 기준일 2026-12-17<br />
-요약: 구조와 요금은 <a href="/posts/2026-12-15-personal-ai-agent-muse/">앞선 정리 글</a>에 있다. 이 글은 "그래서 무엇을 맡기면 되는가"만 다룬다.</p>
+요약: 구조와 요금은 <a href="/posts/2026-12-15-personal-ai-agent-muse/">앞선 정리 글</a>에 있다. 이 글은 "그래서 무엇을 맡기면 되는가"만 다룬다.<br />
+가입 직후 코드를 넣는 순서만 먼저 보고 싶다면: <a href="/posts/2026-12-19-muse-invite-code-gfs97w-setup/">Muse 초대 코드 GFS97W — 가입 후 48시간, 코드 넣는 순서</a></p>
 </blockquote>
 <hr />
 <h2 id="1-코드부터-넣고-읽는-게-좋다">1. 코드부터 넣고 읽는 게 좋다</h2>
@@ -4900,7 +5068,8 @@ index scan needed: 3000 pages from table (60.00% of total) had 30000 dead item i
     <content:encoded><![CDATA[<blockquote>
 <p><strong>기록 · AI 도구 활용기 · 필명 미니데이터</strong><br />
 대상: 메타 Muse (개인 AI 에이전트) · 한국 출시 2026-12-10<br />
-요약: 챗봇이 아니라 "내 몫의 컴퓨터 한 대 + 브라우저"를 받는 구조. 초대 코드를 넣으면 양쪽에 토큰 10억 개가 들어온다.</p>
+요약: 챗봇이 아니라 "내 몫의 컴퓨터 한 대 + 브라우저"를 받는 구조. 초대 코드를 넣으면 양쪽에 토큰 10억 개가 들어온다.<br />
+가입 직후 코드를 넣는 순서만 먼저 보고 싶다면: <a href="/posts/2026-12-19-muse-invite-code-gfs97w-setup/">Muse 초대 코드 GFS97W — 가입 후 48시간, 코드 넣는 순서</a></p>
 </blockquote>
 <hr />
 <h2 id="1-12월-10일-vpn-없이-쓸-수-있게-됐다">1. 12월 10일, VPN 없이 쓸 수 있게 됐다</h2>

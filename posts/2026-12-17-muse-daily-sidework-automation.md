@@ -10,6 +10,7 @@ cards: [assets/2026-12-17-muse-daily-sidework-automation/01_표지.png, assets/2
 > **활용 가이드 · AI 도구 활용기 · 필명 미니데이터**
 > 대상: 메타 Muse (개인 AI 에이전트) · 기준일 2026-12-17
 > 요약: 구조와 요금은 [앞선 정리 글](/posts/2026-12-15-personal-ai-agent-muse/)에 있다. 이 글은 "그래서 무엇을 맡기면 되는가"만 다룬다.
+> 가입 직후 코드를 넣는 순서만 먼저 보고 싶다면: [Muse 초대 코드 GFS97W — 가입 후 48시간, 코드 넣는 순서](/posts/2026-12-19-muse-invite-code-gfs97w-setup/)
 
 ---
 
