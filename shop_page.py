@@ -429,9 +429,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/4bfe7da323"),
             ("Payhip", "https://payhip.com/b/XQH73"),
+            ("Gumroad", "https://minidata.gumroad.com/l/seamless-flat-pattern-20-pack"),
             ("네이버 스마트스토어 (7,900원)", "https://smartstore.naver.com/kkuminkku/products/13964154216"),
         ],
-        "note": "상업용 인쇄·디자인 사용 가능(완성 인쇄물·상품·디자인 판매 허용) · 파일 자체 재판매·재배포·스톡 등록·AI 학습 금지. 생성형 AI 일러스트를 기반으로 타일 보정·고해상도 리사이즈 후 검수·가공. Payhip은 업로드 용량 때문에 5개 분할 ZIP으로 제공됩니다. 크몽·Gumroad는 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "상업용 인쇄·디자인 사용 가능(완성 인쇄물·상품·디자인 판매 허용) · 파일 자체 재판매·재배포·스톡 등록·AI 학습 금지. 생성형 AI 일러스트를 기반으로 타일 보정·고해상도 리사이즈 후 검수·가공. Payhip은 업로드 용량 때문에 5개 분할 ZIP으로, Gumroad에는 7개 분할 ZIP으로 제공됩니다. 크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
     },
     {
         "tag": "새 자료 · BGM 15트랙 · 3무드 · MP3 192kbps",
