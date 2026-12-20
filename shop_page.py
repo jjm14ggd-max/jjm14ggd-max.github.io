@@ -429,9 +429,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/d6f9391b9c"),
             ("Payhip", "https://payhip.com/b/Ayu6B"),
+            ("Gumroad", "https://minidata.gumroad.com/l/2027-mandalart-routine-pdf-pack"),
             ("네이버 스마트스토어 (9,900원)", "https://smartstore.naver.com/kkuminkku/products/13963579602"),
         ],
-        "note": "모든 문서는 벡터 PDF라 A4/B5 100% 인쇄에도 또렷합니다. 개인·업무용 사용 가능, 재판매·재배포·공유 및 AI 학습 재사용 금지. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다(크몽 3단 9,000원·20,000원·29,000원).",
+        "note": "모든 문서는 벡터 PDF라 A4/B5 100% 인쇄에도 또렷합니다. 개인·업무용 사용 가능, 재판매·재배포·공유 및 AI 학습 재사용 금지. Gumroad에는 ZIP 8개 파트로 나눠 업로드되어 있습니다. 크몽은 한도가 풀리는 대로 순차 공개 예정입니다(크몽 3단 9,000원·20,000원·29,000원).",
     },
     {
         "tag": "새 자료 · 엑셀 13시트 · 가이드 PDF 18쪽 · 체크리스트 PDF 4쪽 · 노션 템플릿",
