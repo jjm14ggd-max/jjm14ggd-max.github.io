@@ -429,9 +429,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/17b619b022"),
             ("Payhip", "https://payhip.com/b/SCLMg"),
+            ("Gumroad", "https://minidata.gumroad.com/l/creator-reels-vlog-bgm-vol4"),
             ("네이버 스마트스토어 (7,900원)", "https://smartstore.naver.com/kkuminkku/products/13964142090"),
         ],
-        "note": "상업적 이용 가능(수익화 포함) · 편집·루프·피치·믹스 가능 · 음원 파일 자체의 재판매·재배포·스톡 업로드·Content ID 등록 금지. 모든 트랙은 AI 생성 음원을 직접 선곡·트림·마스터·편집했습니다. Ko-fi는 ZIP 5개 파트로 나눠 업로드되어 있습니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "상업적 이용 가능(수익화 포함) · 편집·루프·피치·믹스 가능 · 음원 파일 자체의 재판매·재배포·스톡 업로드·Content ID 등록 금지. 모든 트랙은 AI 생성 음원을 직접 선곡·트림·마스터·편집했습니다. Ko-fi·Gumroad는 ZIP 5개 파트로 나눠 업로드되어 있습니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. 크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
     },
     {
         "tag": "새 자료 · PDF 65쪽 · 만다라트 9×9 · 루틴 트래커 29쪽 · 저널 2테마",
