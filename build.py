@@ -852,7 +852,9 @@ def render_post(p, prev_p, next_p):
     body, toc = markdown_to_html(p["body_md"])
     tags = "".join(tag_chip(t) for t in p["tags"])
     series = f'<p class="post-series">{esc(p["series"])}</p>' if p["series"] else ""
-    is_ai_post = any(t in ("피클", "AI 에이전트") for t in p["tags"])
+    is_ai_post = any(t in ("피클", "AI 에이전트") for t in p["tags"]) or p["slug"] in {
+        "2026-12-18-sidework-setup-checklist",
+    }
     is_muse_post = any(t.lower() == "muse" for t in p["tags"])
     if is_muse_post:
         # Muse 글은 위에 Muse 초대 카드, 아래에 피클 초대 카드를 함께 둔다
