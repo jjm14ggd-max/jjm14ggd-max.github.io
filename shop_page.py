@@ -392,9 +392,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/927e3787fe"),
             ("Payhip", "https://payhip.com/b/WmODf"),
+            ("Gumroad", "https://minidata.gumroad.com/l/cheez-butter-cheese-cat-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/kkuminkku/products/13964286734"),
         ],
-        "note": "망그러진 곰 화풍 신작. 버터 크림 옐로 몸통 + 코코아 펜선, 황금빛 치즈 웨지 모자, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50364115)은 심사 중입니다.",
+        "note": "망그러진 곰 화풍 신작. 버터 크림 옐로 몸통 + 코코아 펜선, 황금빛 치즈 웨지 모자, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. Gumroad는 11개 ZIP 파트로 제공됩니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50364115)은 심사 중입니다.",
     },
     {
         "tag": "새 자료 · 수채화 보태니컬 클립아트 30종 · 투명 PNG 1500×1500 · 300dpi",
