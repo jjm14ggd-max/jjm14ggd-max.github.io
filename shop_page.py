@@ -416,9 +416,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/e4f5fadf48"),
             ("Payhip", "https://payhip.com/b/WFoMk"),
+            ("Gumroad", "https://minidata.gumroad.com/l/mongle-milk-tea-bear-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/kkuminkku/products/13964182856"),
         ],
-        "note": "망그러진 곰 화풍 신작. 밀크티 캐러멜 몸통 + 코코아 펜선, 민트 넥커치프+버터옐로우 별 핀, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50362038)은 심사 중입니다.",
+        "note": "망그러진 곰 화풍 신작. 밀크티 캐러멜 몸통 + 코코아 펜선, 민트 넥커치프+버터옐로우 별 핀, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. Gumroad는 8개 ZIP 파트로 제공됩니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50362038)은 심사 중입니다.",
     },
     {
         "tag": "새 자료 · 심리스 패턴 20종 · 2400×2400 · 300dpi",
