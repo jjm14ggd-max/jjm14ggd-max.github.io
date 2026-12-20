@@ -470,8 +470,9 @@ PLAYBOOK = [
             ("Ko-fi", "https://ko-fi.com/s/b38a7a9826"),
             ("Payhip", "https://payhip.com/b/r6aki"),
             ("네이버 스마트스토어 (9,900원)", "https://smartstore.naver.com/kkuminkku/products/13963506737"),
+            ("Gumroad", "https://minidata.gumroad.com/l/reels-shorts-thumbnail-subtitle-pack"),
         ],
-        "note": "재테크·부업·일상브이로그·리뷰·꿀팁·테크·정보 5개 카테고리. 모든 파일은 미니데이터가 직접 제작했고, 개인·상업 채널(브랜드·기업 포함)에서 사용할 수 있습니다. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "재테크·부업·일상브이로그·리뷰·꿀팁·테크·정보 5개 카테고리. 모든 파일은 미니데이터가 직접 제작했고, 개인·상업 채널(브랜드·기업 포함)에서 사용할 수 있습니다. Gumroad에는 ZIP 4개 파트로 나눠 업로드되어 있습니다. 크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
     },
     {
         "tag": "새 자료 · 실제 당첨 후기 · PDF 40쪽 · 엑셀 6시트",
