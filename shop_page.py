@@ -456,8 +456,9 @@ PLAYBOOK = [
             ("Ko-fi", "https://ko-fi.com/s/0e5cadd351"),
             ("Payhip", "https://payhip.com/b/9M7gN"),
             ("네이버 스마트스토어 (9,900원)", "https://smartstore.naver.com/kkuminkku/products/13963515703"),
+            ("Gumroad", "https://minidata.gumroad.com/l/monggle-phone-ipad-wallpaper-icon-pack"),
         ],
-        "note": "아이폰 iOS 14 이상 · 아이패드 iPadOS 14 이상(아이콘은 단축어 방식). 배경화면 JPG는 안드로이드에서도 사용할 수 있습니다. 개인 기기 사용 전용이며 재배포·재판매·상품 제작·AI 학습 제공은 금지입니다. Gumroad·크몽은 한도가 풀리는 대로 순차 공개 예정입니다.",
+        "note": "아이폰 iOS 14 이상 · 아이패드 iPadOS 14 이상(아이콘은 단축어 방식). 배경화면 JPG는 안드로이드에서도 사용할 수 있습니다. 개인 기기 사용 전용이며 재배포·재판매·상품 제작·AI 학습 제공은 금지입니다. Gumroad는 가이드 PDF 1개 + ZIP 6개 파트 + README ZIP으로 나눠 업로드되어 있습니다. 크몽은 한도가 풀리는 대로 공개 예정입니다.",
     },
     {
         "tag": "새 자료 · 썸네일 30종 · 투명 에셋 43종 · PDF 19쪽",
