@@ -6,7 +6,7 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Sun, 20 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Mon, 21 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
     <title>InnoDB History List Length(HLL) 폭증과 Undo Purge 지연 — Long Transaction 1개가 전체 SELECT를 느리게 만드는 구조</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-19_innodb-hll-purge-%EC%A7%80%EC%97%B0/</link>
