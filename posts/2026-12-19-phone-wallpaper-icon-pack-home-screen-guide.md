@@ -141,7 +141,7 @@ A. 구매처(스마트스토어·Ko-fi·Payhip)에서 안내하는 방식으로 
 
 ### 어디서 받을 수 있나
 
-- 네이버 스마트스토어 → https://smartstore.naver.com/kkuminkku/products/13963515703 (9,900원)
+- 네이버 스마트스토어 → https://smartstore.naver.com/minidata_life/products/13963515703 (9,900원)
 - Ko-fi → https://ko-fi.com/s/0e5cadd351 ($5.99)
 - Payhip → https://payhip.com/b/9M7gN ($5.99)
 - 통합 샵 → https://jjm14ggd-max.github.io/shop/

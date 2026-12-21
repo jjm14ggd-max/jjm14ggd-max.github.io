@@ -166,7 +166,7 @@ summary: "릴스·쇼츠·틱톡은 첫 3초에서 시청을 계속 볼지가 �
 
 ### 어디서 받을 수 있나
 
-- 네이버 스마트스토어 → https://smartstore.naver.com/kkuminkku/products/13963506737 (9,900원)
+- 네이버 스마트스토어 → https://smartstore.naver.com/minidata_life/products/13963506737 (9,900원)
 - Ko-fi → https://ko-fi.com/s/b38a7a9826 ($5.99)
 - Payhip → https://payhip.com/b/r6aki ($5.99)
 - 통합 샵 → https://jjm14ggd-max.github.io/shop/

@@ -285,7 +285,7 @@ B5로 뽑고 싶다면 `B5_인쇄용` 폴더의 PDF를 쓰거나, 인쇄 창에�
 
 ### 어디서 받을 수 있나
 
-- 네이버 스마트스토어 → [2027 만다라트 & 루틴북 프린터블 PDF 세트](https://smartstore.naver.com/kkuminkku/products/13963579602) (9,900원)
+- 네이버 스마트스토어 → [2027 만다라트 & 루틴북 프린터블 PDF 세트](https://smartstore.naver.com/minidata_life/products/13963579602) (9,900원)
 - Ko-fi → [ko-fi.com/s/d6f9391b9c](https://ko-fi.com/s/d6f9391b9c) ($5.99)
 - Payhip → [payhip.com/b/Ayu6B](https://payhip.com/b/Ayu6B) ($5.99)
 - 통합 샵 → [jjm14ggd-max.github.io/shop/](https://jjm14ggd-max.github.io/shop/)

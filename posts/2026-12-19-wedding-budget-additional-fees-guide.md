@@ -283,7 +283,7 @@ summary: "결혼 준비 예산이 무너지는 곳은 '처음 받은 견적'이 
 
 ### 어디서 받을 수 있나
 
-- 네이버 스마트스토어 → [신혼·결혼 준비 예산 & 체크리스트 올인원 팩](https://smartstore.naver.com/kkuminkku/products/13963553809) (12,900원)
+- 네이버 스마트스토어 → [신혼·결혼 준비 예산 & 체크리스트 올인원 팩](https://smartstore.naver.com/minidata_life/products/13963553809) (12,900원)
 - Ko-fi → [ko-fi.com/s/c2163c339c](https://ko-fi.com/s/c2163c339c) ($9.99)
 - Payhip → [payhip.com/b/nL5NX](https://payhip.com/b/nL5NX) ($9.99)
 - 통합 샵 → [jjm14ggd-max.github.io/shop/](https://jjm14ggd-max.github.io/shop/)

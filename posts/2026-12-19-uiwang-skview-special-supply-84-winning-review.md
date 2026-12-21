@@ -192,7 +192,7 @@ summary: "2026년 7월 경기 의왕시 삼동 의왕역 SK VIEW 신혼부부 �
 
 - Ko-fi → https://ko-fi.com/s/f52fc7bf52
 - Payhip → https://payhip.com/b/hOeHG
-- 네이버 스마트스토어 → https://smartstore.naver.com/kkuminkku/products/13962476258 (12,900원)
+- 네이버 스마트스토어 → https://smartstore.naver.com/minidata_life/products/13962476258 (12,900원)
 - 통합 샵 → https://jjm14ggd-max.github.io/shop/
 
 Gumroad와 크몽(3단 12,000 / 24,000 / 39,000원)은 일일 한도가 풀리는 대로 순차 공개합니다.
