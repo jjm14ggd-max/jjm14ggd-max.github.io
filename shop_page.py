@@ -457,9 +457,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/423f7f6f28"),
             ("Payhip", "https://payhip.com/b/56dOg"),
+            ("Gumroad", "https://minidata.gumroad.com/l/mochiring-strawberry-cream-bunny-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/kkuminkku/products/13964352924"),
         ],
-        "note": "망그러진 곰 화풍 신작. 딸기 크림 파스텔 핑크 몸통 + 코코아 펜선, 딸기 모자·베리핑크 리본, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50365389)은 심사 중입니다.",
+        "note": "망그러진 곰 화풍 신작. 딸기 크림 파스텔 핑크 몸통 + 코코아 펜선, 딸기 모자·베리핑크 리본, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. Gumroad는 3개 ZIP 파트로 제공됩니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50365389)은 심사 중입니다.",
     },
     {
         "tag": "새 자료 · 치즈 아기 고양이 · 손그림 스티커 24종 · A4 시트 + 가이드 PDF",
