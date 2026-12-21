@@ -444,9 +444,10 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/816de39155"),
             ("Payhip", "https://payhip.com/b/e6OLy"),
+            ("Gumroad", "https://minidata.gumroad.com/l/mungchi-vanilla-cream-puppy-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13964451270"),
         ],
-        "note": "망그러진 곰 화풍 신작. 바닐라 크림 파스텔 몸통 + 코코아 펜선, 하늘색 니트 스카프, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50367896)은 심사 중입니다.",
+        "note": "망그러진 곰 화풍 신작. 바닐라 크림 파스텔 몸통 + 코코아 펜선, 하늘색 니트 스카프, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. Gumroad는 3개 ZIP 파트로 제공됩니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50367896)은 심사 중입니다.",
     },
     {
         "tag": "새 자료 · 모찌링 딸기 크림 아기 토끼 · 손그림 스티커 24종 · A4 시트 + 가이드 PDF",
