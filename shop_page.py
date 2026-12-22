@@ -511,6 +511,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/d958343292"),
             ("Payhip", "https://payhip.com/b/BaCIW"),
+            ("Gumroad", "https://minidata.gumroad.com/l/paka-cream-white-baby-alpaca-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13966117022"),
         ],
         "note": "망그러진 곰 화풍 신작. 크림 화이트 몸통 + 코코아 펜선, 보송한 앞머리 털, 연보라 라벤더 니트 스카프, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50413716, Paka the Cream-White Baby Alpaca: 24)은 심사 중입니다.",
@@ -524,6 +525,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/621a4ee38d"),
             ("Payhip", "https://payhip.com/b/MBc6o"),
+            ("Gumroad", "https://minidata.gumroad.com/l/dochi-creamy-beige-baby-hedgehog-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13966089917"),
         ],
         "note": "망그러진 곰 화풍 신작. 크림 베이지 몸통 + 코코아 펜선, 뭉툭한 캐러멜빛 가시 캡, 소프트 민트 목도리, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50412752, Dochi the Creamy Beige Baby Hedgehog: 24)은 심사 중입니다.",
