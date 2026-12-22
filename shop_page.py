@@ -999,9 +999,9 @@ AUDIO = [
             ("06", "Closing Time Study Hall", "/shop-audio/rainy-night-library-06_closing_time_study_hall.mp3"),
         ],
         "buy": [
-            ("Ko-fi", "PENDING_KOFI_MD003"),
-            ("Payhip", "PENDING_PAYHIP_MD003"),
-            ("네이버 스마트스토어 9,900원", "PENDING_SMARTSTORE_MD003"),
+            ("Ko-fi", "https://ko-fi.com/s/b4c5bac941"),
+            ("Payhip", "https://payhip.com/b/56wVI"),
+            ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13969491194"),
         ],
         "note": "MD–003 · 시리즈 완결 Vol.3 — 비 오는 밤 도서관 무드(스모키 블루 + 미드나잇 인디고 + 웜 앰버) · 시리즈 Vol.1 Midnight Desk · Vol.2 Daylight Café와 3부작 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip ZIP 4파트 / Ko-fi ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
