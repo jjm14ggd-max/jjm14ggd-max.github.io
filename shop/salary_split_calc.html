@@ -37,6 +37,9 @@ h1{font-size:clamp(26px,5.2vw,40px);line-height:1.18;font-weight:800;letter-spac
 h1 em{font-style:normal;color:var(--blue)}
 .hero p{margin-top:10px;color:var(--sub);font-size:14px;line-height:1.65;max-width:620px}
 .grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:18px;align-items:start}
+.col-input{grid-column:1;grid-row:1 / span 2}
+.col-rtop{grid-column:2;grid-row:1}
+.col-rest{grid-column:2;grid-row:2}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
 .card + .card{margin-top:14px}
 .card h2{font-size:16px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:8px;margin-bottom:14px}
@@ -112,11 +115,26 @@ h1 em{font-style:normal;color:var(--blue)}
 .toggle{display:inline-flex;background:var(--sky);border-radius:12px;padding:3px;gap:3px;margin-top:8px}
 .toggle button{border:0;background:transparent;border-radius:9px;padding:5px 10px;font:inherit;font-size:11px;font-weight:700;color:var(--sub);cursor:pointer}
 .toggle button[aria-pressed="true"]{background:#fff;color:var(--blue-d);box-shadow:0 1px 4px rgba(25,31,40,.08)}
+
+/* CTA — 결과 숫자 바로 아래 (번들 전환) */
+.cta-box{margin:0 0 14px}
+.cta-main{display:flex;flex-direction:column;gap:4px;text-decoration:none;border-radius:var(--radius);padding:16px 18px;
+  background:linear-gradient(135deg,#00C48C 0%,#059669 56%,#047857 100%);color:#fff;
+  box-shadow:0 16px 34px rgba(5,150,105,.34),0 3px 8px rgba(5,150,105,.22);transition:transform .15s ease,box-shadow .15s ease}
+.cta-main:active{transform:scale(.99)}
+@media (hover:hover){.cta-main:hover{transform:translateY(-2px);box-shadow:0 20px 40px rgba(5,150,105,.4),0 4px 10px rgba(5,150,105,.25)}}
+.cta-main .cta-k{font-size:11px;font-weight:800;letter-spacing:.01em;color:#D1FAE5}
+.cta-main .cta-t{font-size:clamp(17px,4.6vw,20px);font-weight:900;letter-spacing:-.03em;line-height:1.32;word-break:keep-all}
+.cta-sub{margin:8px 2px 0;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5}
+.cta-sub a{color:var(--blue-d);font-weight:800;text-decoration:underline}
 .foot{margin-top:26px;color:var(--muted);font-size:11.5px;line-height:1.65;border-top:1px solid var(--line);padding-top:14px}
 .foot b{color:var(--sub);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:860px){
-  .grid{grid-template-columns:1fr}
+  .grid{display:flex;flex-direction:column;align-items:stretch}
+  .col-rtop{order:1}
+  .col-input{order:2}
+  .col-rest{order:3}
   .wrap{padding:16px 13px 48px}
   .card{padding:17px 15px;border-radius:18px}
   .res-hero{padding:20px 17px}
@@ -170,7 +188,7 @@ h1 em{font-style:normal;color:var(--blue)}
 
   <main class="grid">
     <!-- ================= INPUT ================= -->
-    <section>
+    <section class="col-input">
       <div class="card">
         <h2>이번 달 소득</h2>
         <div class="seg" role="group" aria-label="소득 유형">
@@ -277,7 +295,7 @@ h1 em{font-style:normal;color:var(--blue)}
     </section>
 
     <!-- ================= RESULT ================= -->
-    <section aria-live="polite">
+    <section class="col-rtop" aria-live="polite">
       <div class="res-hero">
         <div class="k">이번 달 저축 · 투자</div>
         <div class="big"><b id="rSave">1,900,000</b><span>원</span></div>
@@ -289,6 +307,17 @@ h1 em{font-style:normal;color:var(--blue)}
         </div>
       </div>
 
+      <!-- ===== 결과 숫자 바로 아래 CTA (번들 전환) ===== -->
+      <div class="cta-box">
+        <a class="cta-main" id="ctaBundle" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">
+          <span class="cta-k">MINIDATA FINANCE 3부작 올인원 번들 · 정가 $27.70 → $14.90 (46% OFF)</span>
+          <span class="cta-t">내 결과 저장하고 월급 관리 3권 한 번에 받기 →</span>
+        </a>
+        <p class="cta-sub">가이드북 3권 101쪽 + 자동 계산 엑셀 16시트 + 웹 계산기 2종 · <a href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">스마트스토어 19,900원</a></p>
+      </div>
+    </section>
+
+    <section class="col-rest" aria-live="polite">
       <div class="card">
         <h2>통장 쪼개기 6칸 — 이렇게 나눠요</h2>
         <div class="bar" id="bar" role="img" aria-label="월급 배분 비율 막대"></div>

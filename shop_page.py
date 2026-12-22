@@ -15,6 +15,10 @@ PAYHIP = "https://payhip.com/minidata"
 # 2026-12-22 뮤즈-피클 수익화 회의: 올인원 번들($9.90 · 첫 10건 한정) + 무료 샘플 8컷($0)
 BUNDLE_URL = "https://payhip.com/b/jXiGP"
 FREE_SAMPLE_URL = "https://payhip.com/b/zmFWw"
+# 2026-12-22 저녁 회의 1순위: MINIDATA FINANCE 3부작 올인원 번들 ($14.90 · 19,900원)
+FINANCE_BUNDLE_PAYHIP = "https://payhip.com/b/ThKfP"
+FINANCE_BUNDLE_KOFI = "https://ko-fi.com/s/811add56c9"
+FINANCE_BUNDLE_STORE = "https://smartstore.naver.com/minidata_life/products/13969551155"
 SMARTSTORE = "https://smartstore.naver.com/minidata_life"
 # 2026-12-22 2030 에디토리얼 리뉴얼 — Pretendard 가변 폰트(서브셋) CDN
 PRETENDARD_LINK = (
@@ -1343,8 +1347,57 @@ CSS = """
   .shop2030 .invite div{border-color:#D5DAE0}
   .shop2030 .fine{color:#6B7684}
   @media(min-width:1040px){.shop2030 .pgrid{grid-template-columns:repeat(3,1fr); gap:16px}}
+
+  /* ── FINANCE 3부작 올인원 번들 히어로 배너 ── */
+  .finbanner{display:grid; grid-template-columns:1fr; gap:0; margin:14px 0 18px; overflow:hidden;
+    border-radius:22px; border:1px solid #D7E6FB; background:#FFFFFF;
+    box-shadow:0 20px 44px -30px rgba(27,100,218,.45), 0 2px 6px rgba(25,31,40,.04)}
+  @media(min-width:820px){.finbanner{grid-template-columns:minmax(0,1.02fr) minmax(0,1fr)}}
+  .finbanner .finb-img{display:block; aspect-ratio:16/9; overflow:hidden; background:#EBF3FF}
+  .finbanner .finb-img img{display:block; width:100%; height:100%; object-fit:cover}
+  .finbanner .finb-body{padding:18px 20px 20px; display:flex; flex-direction:column; gap:8px; justify-content:center}
+  .finbanner .finb-k{margin:0; font-size:11.5px; font-weight:900; letter-spacing:.03em; color:#059669}
+  .finbanner h3{margin:0; font-size:clamp(20px,2.4vw,26px); line-height:1.3; letter-spacing:-.03em; font-weight:900; color:#191F28}
+  .finbanner .finb-d{margin:0; font-size:13.5px; line-height:1.65; color:#4E5968}
+  .finbanner .finb-price{margin:2px 0 0; display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; font-size:13px; color:#4E5968}
+  .finbanner .finb-price .off{display:inline-block; align-self:center; background:linear-gradient(135deg,#00C48C 0%,#059669 100%); color:#FFFFFF; border-radius:999px; padding:5px 11px; font-size:12px; font-weight:900}
+  .finbanner .finb-price s{font-size:14px; color:#8B95A1}
+  .finbanner .finb-price strong{font-size:27px; font-weight:900; letter-spacing:-.03em; color:#1B64DA}
+  .finbanner .finb-price em{font-style:normal; font-size:12.5px; color:#4E5968; font-weight:700}
+  .finbanner .finb-buys{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+  .finbanner .finb-buys a{display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:9px 14px; border-radius:11px;
+    font-size:13px; font-weight:900; text-decoration:none; line-height:1.2;
+    background:#FFFFFF; color:#191F28; border:1px solid #E5E8EB}
+  .finbanner .finb-buys a.pri{background:#3182F6; color:#FFFFFF; border-color:#3182F6}
+  .finbanner .finb-buys a.ghost{background:#EBF3FF; color:#1B64DA; border-color:#C6DCFF}
+  @media(max-width:420px){.finbanner .finb-buys a{font-size:12px; padding:9px 11px}}
 </style>
 """
+
+
+def _finance_bundle_banner():
+    return (
+        '<article class="finbanner" id="finance-bundle">'
+        f'<a class="finb-img" href="{FINANCE_BUNDLE_PAYHIP}" target="_blank" rel="noopener" tabindex="-1">'
+        '<img src="/shop-img/cover-finance-trilogy-bundle.jpg" '
+        'alt="MINIDATA FINANCE 3부작 올인원 번들 — 연말정산부터 고정비까지, 월급 관리 3권 한 번에 (가이드북 3권 101쪽 + 엑셀 16시트 + 웹 계산기 2종) $14.90 · 19,900원" '
+        'width="960" height="540"></a>'
+        '<div class="finb-body">'
+        '<p class="finb-k">🔥 BEST VALUE · FINANCE 3부작 올인원 번들 · 46% OFF</p>'
+        '<h3>연말정산부터 고정비까지,<br>월급 관리 3권 한 번에</h3>'
+        '<p class="finb-d">2027 연말정산·신혼 절세(Vol.01) + 월급 자동관리 &amp; 통장 쪼개기(Vol.02) + 고정비·구독료 누수 다이어트(Vol.03) — '
+        '가이드북 PDF 3권 101쪽 + 자동 계산 엑셀 16시트(수식 944개) + 웹 계산기 2종을 한 번에.</p>'
+        '<p class="finb-price"><span class="off">46% OFF</span><s>$27.70</s><strong>$14.90</strong>'
+        '<em>스마트스토어 19,900원 · 정가 40,700원 → 51% OFF</em></p>'
+        '<div class="finb-buys">'
+        f'<a class="pri" href="{FINANCE_BUNDLE_PAYHIP}" target="_blank" rel="noopener">Payhip에서 $14.90에 받기 →</a>'
+        f'<a href="{FINANCE_BUNDLE_KOFI}" target="_blank" rel="noopener">Ko-fi ($14.90)</a>'
+        f'<a href="{FINANCE_BUNDLE_STORE}" target="_blank" rel="noopener">네이버 스마트스토어 (19,900원)</a>'
+        '<a class="ghost" href="/shop/salary_split_calc.html" target="_blank" rel="noopener">월급 자동배분 계산기 무료 →</a>'
+        '<a class="ghost" href="/shop/fixed_cost_calc.html" target="_blank" rel="noopener">고정비 누수 진단기 무료 →</a>'
+        '</div>'
+        '</div></article>'
+    )
 
 
 FINANCE_SERIES = [PLAYBOOK[0]] + [x for x in PLAYBOOK if ("MINIDATA FINANCE Vol. 02" in x["title"] or "연말정산 · 신혼부부 절세 올인원 팩" in x["title"])][:2]
@@ -1657,7 +1710,8 @@ def render_shop(page, url_path):
 
   <section class="shop-sec" id="finance-series">
     <h2>MINIDATA FINANCE — 월급·세금·고정비 올인원 시리즈 (Vol.03 · Vol.02 · Vol.01)</h2>
-    <p class="sec-sub">Vol.03 <b>고정비·구독료 누수 다이어트</b>, Vol.02 <b>월급 자동관리 &amp; 통장 쪼개기</b>, Vol.01 <b>연말정산·신혼부부 절세</b> 3부작을 나란히. 가이드북 PDF + 자동 계산 엑셀 + 웹 진단기·계산기, 2026.12.22 확인 기준, 같은 브랜드 시리즈입니다.</p>
+    <p class="sec-sub">Vol.03 <b>고정비·구독료 누수 다이어트</b>, Vol.02 <b>월급 자동관리 &amp; 통장 쪼개기</b>, Vol.01 <b>연말정산·신혼부부 절세</b> 3부작을 나란히. 가이드북 PDF + 자동 계산 엑셀 + 웹 진단기·계산기, 2026.12.22 확인 기준, 같은 브랜드 시리즈입니다. 3권을 한 번에 받는 <b>올인원 번들($14.90 · 19,900원)</b>이 시리즈 맨 위에 있습니다.</p>
+    {_finance_bundle_banner()}
     {_cards(FINANCE_SERIES, url_path)}
   </section>
 

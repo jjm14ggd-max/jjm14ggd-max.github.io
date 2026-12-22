@@ -42,6 +42,9 @@ h1{font-size:clamp(25px,5.2vw,40px);line-height:1.18;font-weight:800;letter-spac
 h1 em{font-style:normal;color:var(--blue)}
 .hero p{margin-top:10px;color:var(--sub);font-size:14px;line-height:1.65;max-width:640px}
 .grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:18px;align-items:start}
+.col-input{grid-column:1;grid-row:1 / span 2}
+.col-rtop{grid-column:2;grid-row:1}
+.col-rest{grid-column:2;grid-row:2}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
 .card + .card{margin-top:14px}
 .card h2{font-size:16px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:8px;margin-bottom:14px}
@@ -123,6 +126,18 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
 .cta .buys a.pri{background:#059669;color:#fff}
 .cta .buys a.ghost{background:transparent;color:#E6F4EF;border:1px solid rgba(255,255,255,.35)}
 .cta .price{font-size:12px;color:#9FC3B8;margin-top:10px}
+
+/* CTA — 결과 숫자 바로 아래 (번들 전환) */
+.cta-box{margin:0 0 14px}
+.cta-main{display:flex;flex-direction:column;gap:4px;text-decoration:none;border-radius:var(--radius);padding:16px 18px;
+  background:linear-gradient(135deg,#3182F6 0%,#1B64DA 58%,#16335E 100%);color:#fff;
+  box-shadow:0 16px 34px rgba(27,100,218,.34),0 3px 8px rgba(27,100,218,.22);transition:transform .15s ease,box-shadow .15s ease}
+.cta-main:active{transform:scale(.99)}
+@media (hover:hover){.cta-main:hover{transform:translateY(-2px);box-shadow:0 20px 40px rgba(27,100,218,.4),0 4px 10px rgba(27,100,218,.25)}}
+.cta-main .cta-k{font-size:11px;font-weight:800;letter-spacing:.01em;color:#D7E8FF}
+.cta-main .cta-t{font-size:clamp(17px,4.6vw,20px);font-weight:900;letter-spacing:-.03em;line-height:1.32;word-break:keep-all}
+.cta-sub{margin:8px 2px 0;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.5}
+.cta-sub a{color:var(--blue-d);font-weight:800;text-decoration:underline}
 .foot{margin-top:26px;color:var(--muted);font-size:11.5px;line-height:1.65;border-top:1px solid var(--line);padding-top:14px}
 .foot b{color:var(--sub);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -132,7 +147,10 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
   .chk-grid .grp{grid-column:1 / -1}
 }
 @media (max-width:860px){
-  .grid{grid-template-columns:1fr}
+  .grid{display:flex;flex-direction:column;align-items:stretch}
+  .col-rtop{order:1}
+  .col-input{order:2}
+  .col-rest{order:3}
   .wrap{padding:16px 13px 48px}
   .card{padding:17px 15px;border-radius:18px}
   .res-hero{padding:20px 17px}
@@ -182,7 +200,7 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
 
   <main class="grid">
     <!-- ================= INPUT ================= -->
-    <section aria-label="입력">
+    <section class="col-input" aria-label="입력">
       <div class="card">
         <h2>구독 · 멤버십 체크 <small>쓰고 있는 것만 체크</small></h2>
         <div id="subBox" class="chk-grid"></div>
@@ -239,7 +257,7 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
     </section>
 
     <!-- ================= RESULT ================= -->
-    <section aria-live="polite" aria-label="결과">
+    <section class="col-rtop" aria-live="polite" aria-label="결과">
       <div class="res-hero">
         <div class="k">연간 새는 고정비 (줄일 수 있는 돈)</div>
         <div class="big"><b id="rAnnual">0</b><span>원 / 년</span></div>
@@ -250,6 +268,17 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
         </div>
       </div>
 
+      <!-- ===== 결과 숫자 바로 아래 CTA (번들 전환) ===== -->
+      <div class="cta-box">
+        <a class="cta-main" id="ctaBundle" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">
+          <span class="cta-k">MINIDATA FINANCE 3부작 올인원 번들 · 정가 $27.70 → $14.90 (46% OFF)</span>
+          <span class="cta-t">내 결과 저장하고 고정비 줄이는 법 보기 →</span>
+        </a>
+        <p class="cta-sub">가이드북 3권 101쪽 + 자동 계산 엑셀 16시트 + 웹 계산기 2종 · <a href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">스마트스토어 19,900원</a></p>
+      </div>
+    </section>
+
+    <section class="col-rest" aria-live="polite">
       <div class="fv-card">
         <div class="k">10년 복리 기회비용 <span id="rRateLabel">(연 5% 가정)</span></div>
         <div class="big"><b id="rFv">0</b><span>원</span></div>
@@ -284,19 +313,19 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
 
   <!-- ================= CTA ================= -->
   <section class="cta" aria-label="Vol.03 키트 구매">
-    <div class="ek">MINIDATA FINANCE · VOL. 03 · 2026.12</div>
+    <div class="ek">MINIDATA FINANCE · 3부작 올인원 번들 · 2026.12</div>
     <h3>숨은 고정비, <em>연 100만 원</em>이 새고 있었습니다</h3>
-    <p>이 진단기는 맛보기입니다. <b>가이드북 A4 32쪽</b>(누수 TOP 15 · 유지·공유·해지 의사결정 트리 · 2026 최신 해지 경로 · 통신·카드 손익분기 · 30일 로드맵 · 사례 3종 Before/After) + <b>자동 트래커 엑셀 5시트</b>(대시보드·구독료 목록·통신/보험/카드·해지 로그·12개월/10년 복리 시뮬레이션) + 이 웹 진단기 파일을 함께 받습니다.</p>
+    <p>이 진단기는 무료 맛보기입니다. 결과를 저장하고 이어서 정리하려면 <b>FINANCE 3부작 올인원 번들</b>($14.90 · 정가 $27.70 → 46% OFF) — Vol.01 연말정산·신혼 절세 + Vol.02 월급 자동관리 + Vol.03 고정비 다이어트 — 을 받아 보세요. <b>가이드북 A4 32쪽</b>(누수 TOP 15 · 유지·공유·해지 의사결정 트리 · 2026 최신 해지 경로 · 통신·카드 손익분기 · 30일 로드맵 · 사례 3종 Before/After) + <b>자동 트래커 엑셀 5시트</b>(대시보드·구독료 목록·통신/보험/카드·해지 로그·12개월/10년 복리 시뮬레이션) + 이 웹 진단기 파일을 함께 받습니다.</p>
     <div class="chips">
       <span>가이드북 PDF 32쪽</span><span>엑셀 5시트 · 수식 검증 완료</span><span>웹 진단기 포함</span><span>확인일 2026-12-22</span>
     </div>
     <div class="buys">
-      <a class="pri" id="ctaKofi" href="https://ko-fi.com/s/41963cfc4f" target="_blank" rel="noopener">Ko-fi에서 받기 ($8.90)</a>
-      <a id="ctaPayhip" href="https://payhip.com/b/0BMdf" target="_blank" rel="noopener">Payhip ($8.90)</a>
-      <a id="ctaStore" href="https://smartstore.naver.com/minidata_life/products/13969475731" target="_blank" rel="noopener">네이버 스마트스토어 (12,900원)</a>
-      <a class="ghost" href="https://jjm14ggd-max.github.io/shop/" target="_blank" rel="noopener">MINIDATA FINANCE 3부작 보기 →</a>
+      <a class="pri" id="ctaKofi" href="https://ko-fi.com/s/811add56c9" target="_blank" rel="noopener">Ko-fi에서 받기 ($14.90)</a>
+      <a id="ctaPayhip" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">Payhip ($14.90)</a>
+      <a id="ctaStore" href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">네이버 스마트스토어 (19,900원)</a>
+      <a class="ghost" href="https://jjm14ggd-max.github.io/shop/salary_split_calc.html" target="_blank" rel="noopener">월급 자동배분 계산기 무료 →</a>
     </div>
-    <div class="price">VOL.01 연말정산·신혼부부 절세 · VOL.02 월급 자동관리 · VOL.03 고정비·구독료 다이어트 — 같은 브랜드 시리즈입니다.</div>
+    <div class="price">VOL.01 연말정산·신혼부부 절세 · VOL.02 월급 자동관리 · VOL.03 고정비·구독료 다이어트 — 같은 브랜드 3부작. 번들로 한 번에 받으면 $14.90(스마트스토어 19,900원)입니다.</div>
   </section>
 
   <footer class="foot">
