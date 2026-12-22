@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03</title>
+<meta name="description" content="구독·멤버십 체크박스와 통신·배달·카드 슬라이더로 연간 새는 고정비와 10년 복리 기회비용을 실시간으로 계산합니다. MINIDATA FINANCE Vol. 03 고정비·구독료 다이어트 키트"/>
+<meta name="author" content="미니데이터"/>
+<meta property="og:title" content="구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03"/>
+<meta property="og:description" content="체크박스·슬라이더로 연간 누수액과 10년 복리 기회비용을 3분 만에 계산하세요."/>
+<meta property="og:type" content="website"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"/>
+<style>
+:root{
+  --bg:#F8FAFC; --card:#FFFFFF; --ink:#191F28; --sub:#4E5968; --muted:#8B95A1;
+  --blue:#3182F6; --blue-d:#1B64DA; --blue-n:#16335E; --sky:#EBF3FF; --sky-line:#C6DCFF;
+  --em:#059669; --em-d:#047857; --em-s:#E6F7F1; --em-line:#B7EBD7;
+  --line:#E1EAF5; --warn:#F04452; --warn-s:#FFEBEE;
+  --radius:20px; --shadow:0 12px 30px rgba(25,31,40,.07), 0 2px 6px rgba(25,31,40,.04);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--ink)}
+body{
+  font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  font-size:15px;line-height:1.55;letter-spacing:-.02em;word-break:keep-all;overflow-wrap:break-word;
+  -webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(600px 300px at 100% -40px, #DCEBFF 0%, rgba(220,235,255,0) 70%),
+    radial-gradient(460px 300px at -60px 420px, #D7F5EA 0%, rgba(215,245,234,0) 70%),
+    var(--bg);
+  min-height:100vh;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 18px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:-.03em;font-size:15px}
+.logo{width:30px;height:30px;border-radius:10px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px}
+.brand span{color:var(--blue);font-size:10.5px;font-weight:700;letter-spacing:.12em}
+.badge{background:var(--em);color:#fff;border-radius:99px;padding:6px 11px;font-size:10.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.hero{margin-bottom:20px}
+.eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--em-d);margin-bottom:8px}
+h1{font-size:clamp(25px,5.2vw,40px);line-height:1.18;font-weight:800;letter-spacing:-.04em}
+h1 em{font-style:normal;color:var(--blue)}
+.hero p{margin-top:10px;color:var(--sub);font-size:14px;line-height:1.65;max-width:640px}
+.grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:18px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.card + .card{margin-top:14px}
+.card h2{font-size:16px;font-weight:800;letter-spacing:-.03em;display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.card h2::before{content:"";width:8px;height:8px;border-radius:3px;background:var(--em);display:inline-block;flex:none}
+.card h2 small{font-weight:600;font-size:11px;color:var(--muted);letter-spacing:-.01em;margin-left:auto;text-align:right}
+.grp{font-size:11px;font-weight:800;color:var(--em-d);letter-spacing:.04em;margin:12px 0 6px;display:flex;align-items:center;gap:6px}
+.grp:first-of-type{margin-top:0}
+.grp i{font-style:normal;color:var(--muted);font-weight:600;letter-spacing:0}
+.chk{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:6px;
+  cursor:pointer;background:#fff;transition:border-color .15s, background .15s;min-height:44px;
+}
+.chk input{width:18px;height:18px;accent-color:var(--em);flex:none;cursor:pointer}
+.chk .cn{font-size:13px;font-weight:700;color:var(--ink);flex:1;min-width:0}
+.chk .cp{font-size:12.5px;font-weight:800;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chk:has(input:checked){border-color:var(--em);background:var(--em-s)}
+.chk:has(input:checked) .cp{color:var(--em-d)}
+.chk.extra{border-style:dashed}
+.field{margin:14px 0 2px}
+.field label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px;font-weight:700;color:var(--sub);margin-bottom:6px}
+.field label b{font-size:14px;font-weight:800;color:var(--blue-d);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.field label small{font-weight:500;color:var(--muted);font-size:11px}
+input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer;margin:0;display:block}
+.rangeline{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);font-weight:600;margin-top:-4px}
+.toggle{display:inline-flex;background:var(--sky);border-radius:12px;padding:3px;gap:3px;margin-top:8px;flex-wrap:wrap}
+.toggle button{border:0;background:transparent;border-radius:9px;padding:6px 11px;font:inherit;font-size:11.5px;font-weight:700;color:var(--sub);cursor:pointer}
+.toggle button[aria-pressed="true"]{background:#fff;color:var(--blue-d);box-shadow:0 1px 4px rgba(25,31,40,.08)}
+.hint{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+.mini-chk{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--sub);margin-top:8px;cursor:pointer;min-height:32px}
+.mini-chk input{width:17px;height:17px;accent-color:var(--em);flex:none}
+/* results */
+.res-hero{background:linear-gradient(160deg,#047857 0%,#059669 58%,#10B981 100%);color:#fff;border-radius:var(--radius);padding:22px 20px;box-shadow:0 18px 40px rgba(5,150,105,.26);margin-bottom:14px}
+.res-hero .k{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#D1FAE5;margin-bottom:6px}
+.res-hero .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.res-hero .big b{font-size:clamp(30px,6.8vw,42px);font-weight:800;letter-spacing:-.045em;line-height:1.1;font-variant-numeric:tabular-nums}
+.res-hero .big span{font-size:14px;font-weight:700;color:#D1FAE5}
+.res-hero .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.res-hero .meta div{background:rgba(255,255,255,.14);border-radius:14px;padding:10px 10px;min-width:0}
+.res-hero .meta span{display:block;font-size:10.5px;color:#D1FAE5;font-weight:600}
+.res-hero .meta b{display:block;font-size:13.8px;font-weight:800;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums}
+.fv-card{background:linear-gradient(160deg,#16335E 0%,#1B64DA 100%);color:#fff;border-radius:var(--radius);padding:20px 20px;box-shadow:0 16px 36px rgba(22,51,94,.25);margin-bottom:14px}
+.fv-card .k{font-size:11.5px;font-weight:700;letter-spacing:.05em;color:#CFE0FF;margin-bottom:6px}
+.fv-card .big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.fv-card .big b{font-size:clamp(26px,5.8vw,36px);font-weight:800;letter-spacing:-.045em;line-height:1.12;font-variant-numeric:tabular-nums}
+.fv-card .big span{font-size:13px;font-weight:700;color:#CFE0FF}
+.fv-card .sub{font-size:12px;color:#CFE0FF;margin-top:6px;line-height:1.5}
+.rows .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+.rows .row:first-child{border-top:0}
+.rows .nm{font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;min-width:0}
+.rows .dot{width:8px;height:8px;border-radius:3px;flex:none}
+.rows .rt{text-align:right;line-height:1.3;flex:none}
+.rows .rt b{display:block;font-size:14px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rows .rt span{font-size:11px;color:var(--muted);font-weight:600}
+.bar{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--sky);margin:4px 0 12px}
+.bar i{display:block;height:100%;transition:width .25s ease}
+.notes{margin-top:4px}
+.adv{border-radius:14px;padding:11px 13px;font-size:12.5px;line-height:1.58;margin-top:8px;display:block}
+.adv:first-child{margin-top:0}
+.adv b{font-weight:800}
+.adv.blue{background:var(--sky);color:#2A4E8A;border-left:4px solid var(--blue)}
+.adv.mint{background:var(--em-s);color:#145E4B;border-left:4px solid var(--em)}
+.adv.gold{background:#FFF7DC;color:#7A5A00;border-left:4px solid #F2B01E}
+.adv.warn{background:var(--warn-s);color:#9B1C2E;border-left:4px solid var(--warn)}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px;min-width:0}
+.kpi span{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.kpi b{display:block;font-size:17px;font-weight:800;letter-spacing:-.03em;margin-top:3px;color:var(--em-d);font-variant-numeric:tabular-nums}
+.kpi small{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+/* CTA */
+.cta{margin-top:18px;background:linear-gradient(150deg,#16335E 0%,#123B34 100%);color:#fff;border-radius:24px;padding:24px 22px;box-shadow:0 18px 44px rgba(18,59,52,.28)}
+.cta .ek{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:#6EE7B7;margin-bottom:8px}
+.cta h3{font-size:clamp(19px,3.6vw,25px);font-weight:800;letter-spacing:-.03em;line-height:1.3}
+.cta h3 em{font-style:normal;color:#6EE7B7}
+.cta p{font-size:13px;color:#C7DAD4;line-height:1.65;margin-top:8px;max-width:640px}
+.cta .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.cta .chips span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:99px;padding:5px 11px;font-size:11.5px;font-weight:700;color:#E6F4EF}
+.cta .buys{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.cta .buys a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:11px 16px;border-radius:12px;background:#fff;color:#123B34;font-weight:800;font-size:13px;text-decoration:none;letter-spacing:-.02em}
+.cta .buys a.pri{background:#059669;color:#fff}
+.cta .buys a.ghost{background:transparent;color:#E6F4EF;border:1px solid rgba(255,255,255,.35)}
+.cta .price{font-size:12px;color:#9FC3B8;margin-top:10px}
+.foot{margin-top:26px;color:var(--muted);font-size:11.5px;line-height:1.65;border-top:1px solid var(--line);padding-top:14px}
+.foot b{color:var(--sub);font-weight:700}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nw{white-space:nowrap}
+@media (min-width:900px){
+  .chk-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  .chk-grid .grp{grid-column:1 / -1}
+}
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr}
+  .wrap{padding:16px 13px 48px}
+  .card{padding:17px 15px;border-radius:18px}
+  .res-hero{padding:20px 17px}
+}
+@media (max-width:480px){
+  .brand span{display:none}
+  .card h2 small{display:none}
+}
+@media (max-width:400px){
+  body{font-size:14.5px}
+  .chk{padding:8px 9px;gap:7px}
+  .chk .cn{font-size:12.2px}
+  .chk .cp{font-size:11.5px}
+  .kpis{gap:8px}
+  .kpi b{font-size:15.5px}
+  .res-hero .meta{gap:6px}
+  .res-hero .meta b{font-size:12px}
+  .res-hero .meta span{font-size:9.5px}
+  .fv-card .meta b{font-size:12px}
+  .card{padding:15px 13px}
+}
+@media (max-width:359px){
+  .top{flex-wrap:wrap;gap:6px}
+  .badge{font-size:9.5px;padding:5px 9px}
+  .wrap{padding:12px 10px 40px}
+  .res-hero{padding:16px 13px}
+  .res-hero .meta{grid-template-columns:1fr 1fr}
+  .kpi b{font-size:14.5px}
+  .cta{padding:18px 15px}
+  .cta .buys a{width:100%}
+}
+.field,.kpi,.chk,.rows .nm,.rows .rt{min-width:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><div class="logo">M</div>미니데이터 <span>MINIDATA FINANCE</span></div>
+    <div class="badge">VOL. 03 · 고정비 누수 진단</div>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">FIXED-COST LEAK DIAGNOSTIC · 2026.12</div>
+    <h1>새는 고정비,<br/><em>연 100만 원</em>부터 찾아냅니다</h1>
+    <p>구독·멤버십은 체크하고, 통신·배달·카드는 슬라이더로 맞춰 보세요. 연간 새는 고정비와 <b>10년 복리 기회비용</b>이 실시간으로 계산됩니다. 요금은 2026.12 확인 기준(원)입니다.</p>
+  </header>
+
+  <main class="grid">
+    <!-- ================= INPUT ================= -->
+    <section aria-label="입력">
+      <div class="card">
+        <h2>구독 · 멤버십 체크 <small>쓰고 있는 것만 체크</small></h2>
+        <div id="subBox" class="chk-grid"></div>
+        <label class="mini-chk" for="yt_ios"><input type="checkbox" id="yt_ios" checked/> 유튜브를 <b>아이폰 앱</b>으로 결제 중 (+4,600원/월, 웹 14,900원 대비)</label>
+
+        <div class="field">
+          <label for="etc">기타 구독·정기결제 <small>클라우드·음원·강의 등</small> <b id="etcV">0원</b></label>
+          <input type="range" id="etc" min="0" max="300000" step="5000" value="0"/>
+          <div class="rangeline"><span>0원</span><span>30만원</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>통신 · 인터넷 <small>슬라이더로 조정</small></h2>
+        <div class="field">
+          <label for="plan">휴대폰 요금제 월정액 <span></span><b id="planV">90,000원</b></label>
+          <input type="range" id="plan" min="0" max="150000" step="1000" value="90000"/>
+          <div class="rangeline"><span>0원</span><span>15만원</span></div>
+          <label class="mini-chk" for="discount"><input type="checkbox" id="discount" checked/> 선택약정 25% 적용 중 (실제 납부 75%)</label>
+        </div>
+        <div class="field">
+          <label for="internet">인터넷 + TV 월 요금 <span></span><b id="internetV">110,000원</b></label>
+          <input type="range" id="internet" min="0" max="150000" step="1000" value="110000"/>
+          <div class="rangeline"><span>0원</span><span>15만원</span></div>
+          <label class="mini-chk" for="bundle"><input type="checkbox" id="bundle" checked/> 알뜰폰 인터넷 결합 신청 (KT 500M 11,000원 할인)</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>배달 · 카드 <small>월 사용 기준</small></h2>
+        <div class="field">
+          <label for="orders">월 배달 주문 횟수 <span></span><b id="ordersV">6회</b></label>
+          <input type="range" id="orders" min="0" max="30" step="1" value="6"/>
+          <div class="rangeline"><span>0회</span><span>30회</span></div>
+          <p class="hint">배달팁을 회당 2,500원으로 가정합니다. 배민클럽 월 2회면 본전, 쿠팡 와우는 월 4회부터 배달 단독 본전.</p>
+        </div>
+        <div class="field">
+          <label for="annualFee">카드 연회비 합계 (연) <span></span><b id="annualFeeV">30,000원</b></label>
+          <input type="range" id="annualFee" min="0" max="200000" step="1000" value="30000"/>
+          <div class="rangeline"><span>0원</span><span>20만원</span></div>
+        </div>
+        <div class="field">
+          <label for="cardSpend">월 카드 사용액 <span></span><b id="cardSpendV">800,000원</b></label>
+          <input type="range" id="cardSpend" min="0" max="5000000" step="50000" value="800000"/>
+          <div class="rangeline"><span>0원</span><span>500만원</span></div>
+        </div>
+        <div class="field">
+          <label for="benefitRate">실질 혜택률 <span></span><b id="benefitRateV">1.5%</b></label>
+          <input type="range" id="benefitRate" min="0.5" max="3" step="0.1" value="1.5"/>
+          <div class="rangeline"><span>0.5%</span><span>3.0%</span></div>
+          <p class="hint">실질 혜택률 = 연간 실제 혜택 ÷ 연간 카드 지출. 청구할인·포인트 환산·캐시백을 모두 합쳐 계산하세요.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RESULT ================= -->
+    <section aria-live="polite" aria-label="결과">
+      <div class="res-hero">
+        <div class="k">연간 새는 고정비 (줄일 수 있는 돈)</div>
+        <div class="big"><b id="rAnnual">0</b><span>원 / 년</span></div>
+        <div class="meta">
+          <div><span>월 누수</span><b id="rMonthly">0원</b></div>
+          <div><span>월 구독·멤버십</span><b id="rSubs">0원</b></div>
+          <div><span>30일 실행 목표</span><b id="rTarget">0원</b></div>
+        </div>
+      </div>
+
+      <div class="fv-card">
+        <div class="k">10년 복리 기회비용 <span id="rRateLabel">(연 5% 가정)</span></div>
+        <div class="big"><b id="rFv">0</b><span>원</span></div>
+        <div class="sub">매달 새는 돈을 그대로 저축·투자로 돌렸다면 10년 뒤 이만큼 불어납니다. (연말 납입 기준)</div>
+        <div class="toggle" role="group" aria-label="연 수익률 가정">
+          <button type="button" id="rt3" aria-pressed="false" onclick="setRate(0.03)">연 3%</button>
+          <button type="button" id="rt5" aria-pressed="true" onclick="setRate(0.05)">연 5%</button>
+          <button type="button" id="rt7" aria-pressed="false" onclick="setRate(0.07)">연 7%</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>누수 항목별 분해 <small>월 기준 · 2026.12 요금</small></h2>
+        <div class="bar" id="bar" role="img" aria-label="누수 항목 비율 막대"></div>
+        <div class="rows" id="rows"></div>
+      </div>
+
+      <div class="card">
+        <h2>카드 연회비 손익분기</h2>
+        <div class="kpis">
+          <div class="kpi"><span>손익분기 월 사용액</span><b id="rBreakeven">0원</b><small id="rBreakevenSub">연회비 ÷ 실질 혜택률 ÷ 12</small></div>
+          <div class="kpi"><span>연간 순혜택 (혜택 − 연회비)</span><b id="rNet">0원</b><small id="rNetSub">0보다 작으면 해지 검토</small></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>지금 바로 줄일 수 있는 것</h2>
+        <div class="notes" id="advice"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= CTA ================= -->
+  <section class="cta" aria-label="Vol.03 키트 구매">
+    <div class="ek">MINIDATA FINANCE · VOL. 03 · 2026.12</div>
+    <h3>숨은 고정비, <em>연 100만 원</em>이 새고 있었습니다</h3>
+    <p>이 진단기는 맛보기입니다. <b>가이드북 A4 32쪽</b>(누수 TOP 15 · 유지·공유·해지 의사결정 트리 · 2026 최신 해지 경로 · 통신·카드 손익분기 · 30일 로드맵 · 사례 3종 Before/After) + <b>자동 트래커 엑셀 5시트</b>(대시보드·구독료 목록·통신/보험/카드·해지 로그·12개월/10년 복리 시뮬레이션) + 이 웹 진단기 파일을 함께 받습니다.</p>
+    <div class="chips">
+      <span>가이드북 PDF 32쪽</span><span>엑셀 5시트 · 수식 검증 완료</span><span>웹 진단기 포함</span><span>확인일 2026-12-22</span>
+    </div>
+    <div class="buys">
+      <a class="pri" id="ctaKofi" href="https://ko-fi.com/s/41963cfc4f" target="_blank" rel="noopener">Ko-fi에서 받기 ($8.90)</a>
+      <a id="ctaPayhip" href="https://payhip.com/b/0BMdf" target="_blank" rel="noopener">Payhip ($8.90)</a>
+      <a id="ctaStore" href="https://smartstore.naver.com/minidata_life/products/13969475731" target="_blank" rel="noopener">네이버 스마트스토어 (12,900원)</a>
+      <a class="ghost" href="https://jjm14ggd-max.github.io/shop/" target="_blank" rel="noopener">MINIDATA FINANCE 3부작 보기 →</a>
+    </div>
+    <div class="price">VOL.01 연말정산·신혼부부 절세 · VOL.02 월급 자동관리 · VOL.03 고정비·구독료 다이어트 — 같은 브랜드 시리즈입니다.</div>
+  </section>
+
+  <footer class="foot">
+    <b>미니데이터 · MINIDATA FINANCE · VOL. 03 · 고정비·구독료 누수 다이어트 키트</b><br/>
+    2026-12-22 확인 기준 · 넷플릭스 7,000/13,500/17,000 · 티빙·웨이브 5,500~ · 디즈니+ 7,000/11,500/16,500 · 유튜브 프리미엄 14,900(웹)/19,500(iOS) · ChatGPT Plus 29,000 · Claude Pro 약 30,175 · Google AI Pro 29,000 · 쿠팡 와우 7,890 · 네이버 멤버십 4,900 · 컬리멤버스 1,900 · 배민클럽 3,990 · 알뜰폰 평균 17,570 vs 3사 36,050 · 선택약정 25% · 인터넷 결합 KT 3,300~16,500 / SKB 4,400~13,200 / LG U+ 5,500~13,200.<br/>
+    모든 숫자는 입력값으로 계산한 예시이며 투자·세무·법률 자문이 아닙니다. 요금·할인·환불 조건은 결제 직전 공식 안내를 확인하세요. 수익률은 가정이며 보장이 아닙니다.
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { rate: 0.05 };
+  var W = 1;
+
+  var SUBS = [
+    { id:"netflix", grp:"OTT · 영상", name:"넷플릭스 스탠다드", price:13500, on:true },
+    { id:"tving",   grp:"OTT · 영상", name:"TVING 스탠다드", price:13500, on:true },
+    { id:"disney",  grp:"OTT · 영상", name:"Disney<span class='nw'>+</span> 스탠다드", price:11500, on:false },
+    { id:"wavve",   grp:"OTT · 영상", name:"웨이브 스탠다드", price:10900, on:false },
+    { id:"youtube", grp:"OTT · 영상", name:"유튜브 프리미엄 (웹 기준)", price:14900, on:true, note:"iOS 앱은 19,500원" },
+    { id:"chatgpt", grp:"AI", name:"ChatGPT Plus", price:29000, on:true },
+    { id:"claude",  grp:"AI", name:"Claude Pro (웹 기준)", price:30175, on:true, note:"iOS 33,000원" },
+    { id:"googleai",grp:"AI", name:"Google AI Pro", price:29000, on:false },
+    { id:"coupang", grp:"멤버십 · 배달", name:"쿠팡 와우", price:7890, on:true },
+    { id:"naver",   grp:"멤버십 · 배달", name:"네이버 멤버십", price:4900, on:true },
+    { id:"kurly",   grp:"멤버십 · 배달", name:"컬리멤버스", price:1900, on:false },
+    { id:"baemin",  grp:"멤버십 · 배달", name:"배민클럽", price:3990, on:true }
+  ];
+
+  function won(n){ return Math.round(n).toLocaleString("ko-KR"); }
+  function wonShort(n){
+    if (n >= 100000000) { var eok = n / 100000000; return (Math.abs(eok) >= 10 ? Math.round(eok) : Math.round(eok*10)/10) + "억"; }
+    if (n >= 10000) { var man = n / 10000; return (Math.abs(man) >= 100 ? Math.round(man).toLocaleString("ko-KR") : Math.round(man*10)/10) + "만"; }
+    return won(n);
+  }
+  function num(id){ var v = parseFloat($(id).value); return isFinite(v) && v > 0 ? v : 0; }
+  function chk(id){ var el = $("s_" + id); return !!(el && el.checked); }
+
+  function renderSubs(){
+    var box = $("subBox");
+    var html = "";
+    var lastGrp = "";
+    SUBS.forEach(function(s){
+      if (s.grp !== lastGrp) { html += '<div class="grp">' + s.grp + '</div>'; lastGrp = s.grp; }
+      html += '<label class="chk" for="s_' + s.id + '">' +
+        '<input type="checkbox" id="s_' + s.id + '"' + (s.on ? ' checked' : '') + '/>' +
+        '<span class="cn">' + s.name + (s.note ? '<br/><small style="font-weight:500;color:var(--muted);font-size:10.5px">' + s.note + '</small>' : '') + '</span>' +
+        '<span class="cp">' + s.price.toLocaleString("ko-KR") + '원</span></label>';
+    });
+    box.innerHTML = html;
+    SUBS.forEach(function(s){
+      var el = $("s_" + s.id);
+      if (el) { el.addEventListener("change", compute); }
+    });
+  }
+
+  function readInputs(){
+    var subs = SUBS.filter(function(s){ return chk(s.id); }).map(function(s){ return s.name + " " + s.price; });
+    var subsMonthly = 0;
+    SUBS.forEach(function(s){ if (chk(s.id)) subsMonthly += s.price; });
+    var ytIos = chk("youtube") && $("yt_ios").checked ? 4600 : 0;
+    subsMonthly += ytIos;
+
+    var plan = num("plan");
+    var discount = $("discount").checked;
+    var phoneActual = discount ? plan * 0.75 : plan;
+    var phoneSave = Math.max(0, phoneActual - 23900);
+
+    var internet = num("internet");
+    var bundle = $("bundle").checked;
+    var internetSave = (internet > 0 && bundle) ? Math.min(11000, internet) : 0;
+
+    var orders = Math.round(num("orders"));
+    var deliveryLeak = orders * 2500;
+
+    var annualFee = num("annualFee");
+    var cardSpend = num("cardSpend");
+    var benefitRate = num("benefitRate"); // %
+    var annualBenefit = cardSpend * 12 * benefitRate / 100;
+    var cardLeak = Math.max(0, annualFee - annualBenefit);
+    var netBenefit = annualBenefit - annualFee;
+    var breakevenMonthly = benefitRate > 0 ? annualFee / (benefitRate / 100) / 12 : 0;
+
+    return {
+      subsMonthly: subsMonthly, ytIos: ytIos, subsNames: subs,
+      etc: num("etc"),
+      plan: plan, discount: discount, phoneActual: phoneActual, phoneSave: phoneSave,
+      internet: internet, bundle: bundle, internetSave: internetSave,
+      orders: orders, deliveryLeak: deliveryLeak,
+      annualFee: annualFee, cardSpend: cardSpend, benefitRate: benefitRate,
+      annualBenefit: annualBenefit, cardLeak: cardLeak, netBenefit: netBenefit,
+      breakevenMonthly: breakevenMonthly
+    };
+  }
+
+  function compute(){
+    var r = readInputs();
+    $("etcV").textContent = won(r.etc) + "원";
+    $("planV").textContent = won(r.plan) + "원";
+    $("internetV").textContent = won(r.internet) + "원";
+    $("ordersV").textContent = r.orders + "회";
+    $("annualFeeV").textContent = won(r.annualFee) + "원";
+    $("cardSpendV").textContent = won(r.cardSpend) + "원";
+    $("benefitRateV").textContent = r.benefitRate.toFixed(1) + "%";
+
+    var telecomLeak = r.phoneSave + r.internetSave;
+    var monthlyLeak = r.subsMonthly + r.etc + telecomLeak + r.deliveryLeak + r.cardLeak;
+    var annualLeak = monthlyLeak * 12;
+    var fv = annualLeak > 0 ? annualLeak * (Math.pow(1 + state.rate, 10) - 1) / state.rate : 0;
+    // 30일 실행 목표: 구독·기타의 40% + 통신 절감 가능 + 배달팁 + 카드 연회비 손실
+    var targetMonthly = Math.round((r.subsMonthly + r.etc) * 0.4 + telecomLeak + r.deliveryLeak + r.cardLeak);
+
+    $("rAnnual").textContent = won(annualLeak);
+    $("rMonthly").textContent = won(monthlyLeak) + "원";
+    $("rSubs").textContent = won(r.subsMonthly + r.etc) + "원";
+    $("rTarget").textContent = won(targetMonthly) + "원";
+    $("rFv").textContent = won(fv);
+    $("rRateLabel").textContent = "(연 " + Math.round(state.rate * 100) + "% 가정)";
+
+    // 분해
+    var parts = [
+      { key:"subs", name:"구독 · 멤버십", amt:r.subsMonthly, color:"#3182F6" },
+      { key:"etc", name:"기타 구독·정기결제", amt:r.etc, color:"#7FB4FF" },
+      { key:"tel", name:"통신 절감 가능 (알뜰폰·결합)", amt:telecomLeak, color:"#059669" },
+      { key:"del", name:"배달팁 (주문 " + r.orders + "회)", amt:r.deliveryLeak, color:"#6EE7B7" },
+      { key:"card", name:"카드 연회비 손실", amt:r.cardLeak, color:"#16335E" }
+    ];
+    var bar = $("bar"), rows = $("rows");
+    bar.innerHTML = ""; rows.innerHTML = "";
+    parts.forEach(function(p){
+      var ratio = monthlyLeak > 0 ? p.amt / monthlyLeak : 0;
+      if (p.amt > 0) bar.insertAdjacentHTML("beforeend", '<i style="width:' + (ratio * 100).toFixed(2) + '%;background:' + p.color + '"></i>');
+      rows.insertAdjacentHTML("beforeend",
+        '<div class="row"><div class="nm"><span class="dot" style="background:' + p.color + '"></span>' + p.name + '</div>' +
+        '<div class="rt"><b>' + won(p.amt) + '원</b><span>월 ' + (ratio * 100).toFixed(1) + '% · 연 ' + wonShort(p.amt * 12) + '원</span></div></div>');
+    });
+
+    // 카드
+    $("rBreakeven").textContent = won(r.breakevenMonthly) + "원";
+    $("rBreakevenSub").textContent = "연회비 " + won(r.annualFee) + "원 ÷ 혜택률 " + r.benefitRate.toFixed(1) + "% ÷ 12";
+    $("rNet").textContent = won(r.netBenefit) + "원";
+    $("rNetSub").textContent = r.netBenefit >= 0 ? "연간 혜택 " + wonShort(r.annualBenefit) + "원 − 연회비 " + wonShort(r.annualFee) + "원 → 유지 유리" : "연간 혜택 " + wonShort(r.annualBenefit) + "원 − 연회비 " + wonShort(r.annualFee) + "원 → 해지 검토";
+
+    // 조언
+    var adv = [];
+    if (chk("youtube") && $("yt_ios").checked) {
+      adv.push(["mint", "유튜브 프리미엄 iOS 앱 결제(19,500원) → 웹 결제(14,900원)로 바꾸면 <b>월 4,600원 · 연 55,200원</b>을 아낍니다. Apple 구독을 해지하고 남은 기간이 끝난 뒤 웹에서 재가입하세요."]);
+    }
+    if (chk("chatgpt") && chk("claude")) {
+      adv.push(["blue", "AI 구독 2개(ChatGPT Plus 29,000 + Claude Pro 30,175)를 동시에 내고 있습니다. 지난달 사용량을 확인하고 <b>하나만 남기면 월 <span class='nw'>2.9만~3만</span> 원</b>이 절약됩니다."]);
+    }
+    if ((chk("netflix") ? 1 : 0) + (chk("tving") ? 1 : 0) + (chk("disney") ? 1 : 0) + (chk("wavve") ? 1 : 0) >= 2) {
+      adv.push(["blue", "OTT를 2개 이상 결제 중입니다. 지난달 시청 2회 미만은 해지, 아니면 <b>광고형(넷플릭스 7,000 · 티빙·웨이브 5,500 · <span class='nw'>디즈니+</span> 7,000)</b>으로 다운그레이드하세요."]);
+    }
+    if (r.phoneSave > 0) {
+      adv.push(["mint", "휴대폰을 <b>알뜰폰 평생 23,900원</b>(11GB+매일 2GB)으로 바꾸면 월 " + won(r.phoneSave) + "원 · 24개월 " + won(r.phoneSave * 24) + "원을 아낍니다. 선택약정 25%가 적용 중이어도 알뜰폰이 더 저렴할 수 있습니다."]);
+    }
+    if (r.internet > 0) {
+      var bundleSave = r.bundle ? r.internetSave : 11000;
+      adv.push(["gold", r.bundle ? "인터넷 결합 할인 " + won(r.internetSave) + "원/월을 반영했습니다. 결합 후 <b>두 번째 청구서</b>에서 할인이 실제로 들어갔는지 확인하세요." : "인터넷 알뜰폰 결합을 신청하면 <b>월 " + won(bundleSave) + "원</b>(KT 500M 11,000원 · LG U+ 9,900원 · SKB 11,100원)을 더 아낄 수 있습니다."]);
+    }
+    if (r.orders > 0) {
+      if (r.orders < 2 && chk("baemin")) adv.push(["warn", "배달 주문이 월 " + r.orders + "회면 배민클럽(3,990원)은 본전 미달입니다. 해지하거나 월 2회 이상으로 늘리세요."]);
+      else if (r.orders >= 4 && !chk("coupang") && !chk("baemin")) adv.push(["blue", "배달을 월 " + r.orders + "회 시킨다면 배민클럽(3,990원)이 월 2회부터 본전입니다. 쿠팡까지 자주 산다면 쿠팡 와우(7,890원)가 유리합니다."]);
+    }
+    if (r.cardLeak > 0) {
+      adv.push(["warn", "카드 연회비 " + won(r.annualFee) + "원이 연간 혜택보다 큽니다. 연회비를 줄이거나 <b>혜택 < 연회비인 카드 1장</b>을 해지하세요."]);
+    } else if (r.cardSpend > 0 && r.benefitRate > 0) {
+      adv.push(["mint", "카드는 손익분기(월 " + won(r.breakevenMonthly) + "원)를 넘겨 연간 순혜택 <b>" + won(r.netBenefit) + "원</b>입니다. 구독·통신 할인 카드로 옮기면 더 유리할 수 있습니다."]);
+    }
+    if (adv.length === 0) adv.push(["blue", "항목을 체크하거나 슬라이더를 움직이면 절약 포인트가 여기에 표시됩니다."]);
+    var box = $("advice");
+    box.innerHTML = adv.map(function(a){ return '<div class="adv ' + a[0] + '">' + a[1] + '</div>'; }).join("");
+  }
+
+  window.setRate = function(rate){
+    state.rate = rate;
+    $("rt3").setAttribute("aria-pressed", rate === 0.03 ? "true" : "false");
+    $("rt5").setAttribute("aria-pressed", rate === 0.05 ? "true" : "false");
+    $("rt7").setAttribute("aria-pressed", rate === 0.07 ? "true" : "false");
+    compute();
+  };
+
+  renderSubs();
+  ["yt_ios","etc","plan","discount","internet","bundle","orders","annualFee","cardSpend","benefitRate"].forEach(function(id){
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener("input", compute);
+    el.addEventListener("change", compute);
+  });
+  compute();
+})();
+</script>
+</body>
+</html>

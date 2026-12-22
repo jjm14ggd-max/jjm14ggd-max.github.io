@@ -341,6 +341,20 @@ KMONG_KITS = [
 
 PLAYBOOK = [
     {
+        "tag": "새 자료 · MINIDATA FINANCE Vol. 03 · 고정비·구독료 누수 다이어트 키트 · 가이드북 32쪽 + 자동 트래커 엑셀 5시트 + 웹 누수 진단기 · 확인일 2026-12-22",
+        "img": "/shop-img/cover-finance-vol03-fixed-cost-kit.jpg",
+        "title": "고정비·구독료 누수 다이어트 키트 — MINIDATA FINANCE Vol. 03 (가이드북 32쪽 + 자동 트래커 엑셀 5시트 + 웹 누수 진단기) ($8.90)",
+        "desc": "숨은 고정비, 연 100만 원이 새고 있었습니다. 가이드북 PDF 32쪽: 고정비 누수의 5가지 법칙·6대 영역 지도, 월별 누수 TOP 15 체크리스트(2026.12 요금), OTT 2026.12 요금표와 12월 31일 이후 바뀌는 것, AI 구독 하나만 남기기(웹 vs iOS 결제 경로), 멤버십 본전 계산, 유지 vs 공유 vs 해지 의사결정 트리, 2026 최신 해지 경로·환불 12개 서비스, 선택약정 25%·알뜰폰 24개월 총액·인터넷 결합할인 3사 비교, 카드 연회비 손익분기점 계산법(대표 카드 4종)·전월실적 함정, 30일 실행 캘린더 Day 1~30·주차별 체크리스트·협상 스크립트 5·해지 확인 3단계·10년 복리 기회비용, 사례 3종 Before/After(2030 사회초년생 월 268,255→176,240·연 1,104,180원 절약 / 맞벌이 신혼부부 710,380→532,380·연 2,136,000원 절약 / 외벌이 신혼부부 564,980→455,090·연 1,318,680원 절약), 실전 Q&A 15, 부록. 자동 트래커 엑셀 5시트(수식 365개·차트 2종·드롭다운 9종): 01_대시보드(KPI 6·카테고리별 막대차트·12개월 누적 선차트), 02_구독료_목록(30행·12카테고리·절감액 자동·카테고리 요약), 03_통신보험_고정비(통신 진단·보험/렌탈/카드 점검·카드 연회비 손익분기 계산기·알뜰폰/결합 참고표), 04_해지_다운그레이드(로그 20행·요약·목표 달성률), 05_연간_절약_시뮬(12개월 복리·10년 FV 표·시나리오 3종). 웹 누수 진단기 fixed_cost_calc.html(PC·스마트폰 320~1200px, 체크박스 12종+슬라이더 7종으로 연간 누수액·10년 복리 기회비용·30일 실행 목표 실시간).",
+        "price": "$8.90",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/41963cfc4f"),
+            ("Payhip", "https://payhip.com/b/0BMdf"),
+            ("네이버 스마트스토어 (12,900원)", "https://smartstore.naver.com/minidata_life/products/13969475731"),
+            ("웹 누수 진단기 무료로 써보기", "https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html"),
+        ],
+        "note": "2026년 12월 22일 확인 기준(각 서비스 공식 요금·도움말과 공개 보도 교차 확인). 엑셀 수식 365개 재계산 오류 0건(기본·빈 양식)·핵심 셀 49항목 독립 검산 일치, 가이드북 A4 32쪽 페이지 넘침 0건, 표지 DOM 실측 겹침 0·중간 줄바꿈 0·이탈 0·잘림 0, 웹 진단기 320~1200px 가로 넘침 0건. 연 100만 원 = 월 83,333원 = 하루 2,740원, 10년 복리(연 5%) 12,577,893원. 일반 정보이며 투자·세무·법률 자문이 아닙니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 파일(ZIP)을 수동 발송합니다.",
+    },
+    {
         "tag": "새 자료 · MINIDATA FINANCE Vol. 02 · 월급 자동관리 & 통장 쪼개기 올인원 키트 · 가이드북 31쪽 + 자동 계산 엑셀 5시트 + 웹 계산기 · 확인일 2026-12-22",
         "img": "/shop-img/cover-finance-vol02-salary-kit.jpg",
         "title": "월급 자동관리 & 통장 쪼개기 올인원 키트 — MINIDATA FINANCE Vol. 02 (가이드북 31쪽 + 엑셀 5시트 + 웹 계산기) ($8.90)",
@@ -947,7 +961,7 @@ AUDIO = [
             ("Gumroad", "https://minidata.gumroad.com/l/midnight-desk-lofi-ambient-loop-pack-vol1"),
             ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13968766597"),
         ],
-        "note": "MD–001 · 시리즈 Vol.1 — 아래 Daylight Café(MD–002)와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트, Gumroad ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+        "note": "MD–001 · 시리즈 Vol.1 — Daylight Café(MD–002)·Rainy Night Library(MD–003)와 3부작 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트, Gumroad ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
     {
         "tag": "신작 · 시리즈 Vol.2 · Ko-fi · Payhip · 네이버 스마트스토어",
@@ -968,7 +982,28 @@ AUDIO = [
             ("Payhip", "https://payhip.com/b/7dMJx"),
             ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13969351338"),
         ],
-        "note": "MD–002 · 아침 햇살 브런치 카페 무드(세이지 민트 + 버터 옐로우) · 시리즈 Vol.1 Midnight Desk와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip ZIP 4파트 / Ko-fi ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+        "note": "MD–002 · 아침 햇살 브런치 카페 무드(세이지 민트 + 버터 옐로우) · 시리즈 Vol.1 Midnight Desk · 완결 Vol.3 Rainy Night Library와 3부작 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip ZIP 4파트 / Ko-fi ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+    },
+    {
+        "tag": "신작 · 시리즈 완결 Vol.3 · Ko-fi · Payhip · 네이버 스마트스토어",
+        "title": "Rainy Night Library — 비 오는 밤 도서관·딥포커스 로파이 루프팩 Vol.3 ($7.90)",
+        "desc": "비 내리는 밤 도서관, 호박빛 스탠드 조명, 펼친 책과 머그컵. 독서·몰입·야근·수면을 위한 인스트루멘탈 6곡(16:11). 전곡 −14 LUFS / −1.5 dBTP 이하 마스터, 0.5초 페이드인 / 2.8초 페이드아웃, MP3 320 kbps·48 kHz 스테레오. 30초 프리뷰 6곡 + 나이트 커버 3종 + 트랙리스트·라이선스 가이드(KR/EN PDF). 시리즈 1탄 Midnight Desk(MD–001)·2탄 Daylight Café(MD–002)와 3부작 세트.",
+        "price": "$7.90 · 9,900원",
+        "img": "/shop-img/cover-rainy-night-library.jpg",
+        "audio": [
+            ("01", "Rainy Night Library", "/shop-audio/rainy-night-library-01_rainy_night_library.mp3"),
+            ("02", "Amber Reading Lamp", "/shop-audio/rainy-night-library-02_amber_reading_lamp.mp3"),
+            ("03", "Stacks After Midnight", "/shop-audio/rainy-night-library-03_stacks_after_midnight.mp3"),
+            ("04", "Wet Pavement Pages", "/shop-audio/rainy-night-library-04_wet_pavement_pages.mp3"),
+            ("05", "Paper Moon Lullaby", "/shop-audio/rainy-night-library-05_paper_moon_lullaby.mp3"),
+            ("06", "Closing Time Study Hall", "/shop-audio/rainy-night-library-06_closing_time_study_hall.mp3"),
+        ],
+        "buy": [
+            ("Ko-fi", "PENDING_KOFI_MD003"),
+            ("Payhip", "PENDING_PAYHIP_MD003"),
+            ("네이버 스마트스토어 9,900원", "PENDING_SMARTSTORE_MD003"),
+        ],
+        "note": "MD–003 · 시리즈 완결 Vol.3 — 비 오는 밤 도서관 무드(스모키 블루 + 미드나잇 인디고 + 웜 앰버) · 시리즈 Vol.1 Midnight Desk · Vol.2 Daylight Café와 3부작 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip ZIP 4파트 / Ko-fi ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
     {
         "tag": "Ko-fi · Payhip · Gumroad · 번들",
@@ -1029,6 +1064,10 @@ AUDIO = [
         "note": "Vol.1·Vol.2를 따로 사면 $9.98 — 번들로 $2 절약.",
     },
 ]
+# MD series trilogy — Vol.1 Midnight Desk · Vol.2 Daylight Café · Vol.3 Rainy Night Library
+LOFI_SERIES = [AUDIO[0], AUDIO[1], AUDIO[2]]
+AUDIO_OTHER = AUDIO[3:]
+
 
 FREE = [
     {
@@ -1308,7 +1347,7 @@ CSS = """
 """
 
 
-FINANCE_SERIES = [PLAYBOOK[0]] + [x for x in PLAYBOOK if "연말정산 · 신혼부부 절세 올인원 팩" in x["title"]][:1]
+FINANCE_SERIES = [PLAYBOOK[0]] + [x for x in PLAYBOOK if ("MINIDATA FINANCE Vol. 02" in x["title"] or "연말정산 · 신혼부부 절세 올인원 팩" in x["title"])][:2]
 
 
 def _buy_links(buys, primary_count=1):
@@ -1611,13 +1650,14 @@ def render_shop(page, url_path):
       <li><a href="{GUMROAD}" target="_blank" rel="noopener">Gumroad <b>글로벌</b></a></li>
       <li><a href="/lead/" target="_blank" rel="noopener">무료 PDF <b>2종</b></a></li>
       <li><a href="https://ko-fi.com/s/82ee2e4316" target="_blank" rel="noopener">2027 무료 체험판 <b>3종</b></a></li>
+      <li><a href="/shop/fixed_cost_calc.html" target="_blank" rel="noopener">고정비 누수 진단기 <b>무료</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
   </section>
 
   <section class="shop-sec" id="finance-series">
-    <h2>MINIDATA FINANCE — 월급·세금 올인원 시리즈 (Vol.02 · Vol.01)</h2>
-    <p class="sec-sub">Vol.02 <b>월급 자동관리 &amp; 통장 쪼개기</b>와 Vol.01 <b>연말정산·신혼부부 절세</b>를 나란히. 가이드북 PDF + 자동 계산 엑셀 + 2026.12.22 확인 기준, 같은 브랜드 시리즈입니다.</p>
+    <h2>MINIDATA FINANCE — 월급·세금·고정비 올인원 시리즈 (Vol.03 · Vol.02 · Vol.01)</h2>
+    <p class="sec-sub">Vol.03 <b>고정비·구독료 누수 다이어트</b>, Vol.02 <b>월급 자동관리 &amp; 통장 쪼개기</b>, Vol.01 <b>연말정산·신혼부부 절세</b> 3부작을 나란히. 가이드북 PDF + 자동 계산 엑셀 + 웹 진단기·계산기, 2026.12.22 확인 기준, 같은 브랜드 시리즈입니다.</p>
     {_cards(FINANCE_SERIES, url_path)}
   </section>
 
@@ -1635,7 +1675,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec">
     <h2>새 자료 — 캐릭터 스티커·다꾸·문서 템플릿 전체 보기</h2>
-    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 월급 자동관리 &amp; 통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02, 가이드북 PDF 31쪽 + 자동 계산 엑셀 5시트·수식 385개·차트 3종 + 인터랙티브 웹 계산기 /shop/salary_split_calc.html), 커스텀 반려동물·커플 수채화 초상화 주문권(사진 한 장 → 인스타 프사·폰 배경화면 9:16 완성, 스타일 6종·수정 2회·4~5일, 투명 PNG 300dpi + 배경화면 + 프로필 아이콘), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
+    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 고정비·구독료 누수 다이어트 키트(MINIDATA FINANCE Vol.03, 가이드북 PDF 32쪽 + 자동 트래커 엑셀 5시트·수식 365개·차트 2종 + 웹 누수 진단기 /shop/fixed_cost_calc.html), 월급 자동관리 &amp; 통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02, 가이드북 PDF 31쪽 + 자동 계산 엑셀 5시트·수식 385개·차트 3종 + 인터랙티브 웹 계산기 /shop/salary_split_calc.html), 커스텀 반려동물·커플 수채화 초상화 주문권(사진 한 장 → 인스타 프사·폰 배경화면 9:16 완성, 스타일 6종·수정 2회·4~5일, 투명 PNG 300dpi + 배경화면 + 프로필 아이콘), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
     {_cards(PLAYBOOK, url_path)}
   </section>
 
@@ -1663,10 +1703,16 @@ def render_shop(page, url_path):
     {_cards(DBA_KITS, url_path)}
   </section>
 
+  <section class="shop-sec" id="md-series">
+    <h2>minidata recordings — 로파이 MD 3부작 시리즈 (Vol.1 · Vol.2 · Vol.3)</h2>
+    <p class="sec-sub">같은 레이블로 이어지는 로파이 3부작이 <b>Vol.3 Rainy Night Library</b>로 완성됐습니다. 아침 <b>Daylight Café(MD–002)</b>, 작업 <b>Midnight Desk(MD–001)</b>, 밤 <b>Rainy Night Library(MD–003)</b> — 각 6곡 × 3 = <b>18곡 · 약 49분</b>, 전권 MP3 320 kbps · −14 LUFS · 로열티프리. 각 카드에서 30초 미리듣기 6곡을 바로 재생할 수 있습니다.</p>
+    {_cards(LOFI_SERIES, url_path)}
+  </section>
+
   <section class="shop-sec">
     <h2>작업용 음악</h2>
     <p class="sec-sub">로파이·코딩 BGM. 보컬 없는 인스트루멘탈이라 방송·작업 배경음으로 쓰기 좋습니다.</p>
-    {_cards(AUDIO, url_path)}
+    {_cards(AUDIO_OTHER, url_path)}
   </section>
 
   <section class="shop-sec">
