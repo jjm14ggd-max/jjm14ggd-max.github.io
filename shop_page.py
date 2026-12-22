@@ -19,6 +19,10 @@ FREE_SAMPLE_URL = "https://payhip.com/b/zmFWw"
 FINANCE_BUNDLE_PAYHIP = "https://payhip.com/b/ThKfP"
 FINANCE_BUNDLE_KOFI = "https://ko-fi.com/s/811add56c9"
 FINANCE_BUNDLE_STORE = "https://smartstore.naver.com/minidata_life/products/13969551155"
+# 2026-12-22 EDITORIAL 3부작 올인원 번들 ($14.90 · 19,900원)
+EDITORIAL_BUNDLE_PAYHIP = "https://payhip.com/b/9R5Ak"
+EDITORIAL_BUNDLE_KOFI = "https://ko-fi.com/s/ce6097ba82"
+EDITORIAL_BUNDLE_STORE = "https://smartstore.naver.com/minidata_life/products/13969558613"
 SMARTSTORE = "https://smartstore.naver.com/minidata_life"
 # 2026-12-22 2030 에디토리얼 리뉴얼 — Pretendard 가변 폰트(서브셋) CDN
 PRETENDARD_LINK = (
@@ -1371,6 +1375,29 @@ CSS = """
   .finbanner .finb-buys a.pri{background:#3182F6; color:#FFFFFF; border-color:#3182F6}
   .finbanner .finb-buys a.ghost{background:#EBF3FF; color:#1B64DA; border-color:#C6DCFF}
   @media(max-width:420px){.finbanner .finb-buys a{font-size:12px; padding:9px 11px}}
+  /* ── EDITORIAL 3부작 올인원 번들 히어로 배너 ── */
+  .edibanner{display:grid; grid-template-columns:1fr; gap:0; margin:14px 0 18px; overflow:hidden;
+    border-radius:22px; border:1px solid #F4DED4; background:#FFFFFF;
+    box-shadow:0 20px 44px -30px rgba(240,80,48,.42), 0 2px 6px rgba(26,29,33,.04)}
+  @media(min-width:820px){.edibanner{grid-template-columns:minmax(0,1.02fr) minmax(0,1fr)}}
+  .edibanner .edib-img{display:block; aspect-ratio:16/9; overflow:hidden; background:#FCFBF7}
+  .edibanner .edib-img img{display:block; width:100%; height:100%; object-fit:cover}
+  .edibanner .edib-body{padding:18px 20px 20px; display:flex; flex-direction:column; gap:8px; justify-content:center}
+  .edibanner .edib-k{margin:0; font-size:11.5px; font-weight:900; letter-spacing:.03em; color:#6C4DF6}
+  .edibanner h3{margin:0; font-size:clamp(20px,2.4vw,26px); line-height:1.3; letter-spacing:-.03em; font-weight:900; color:#1A1D21}
+  .edibanner .edib-d{margin:0; font-size:13.5px; line-height:1.65; color:#4B5160}
+  .edibanner .edib-price{margin:2px 0 0; display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; font-size:13px; color:#4B5160}
+  .edibanner .edib-price .off{display:inline-block; align-self:center; background:linear-gradient(135deg,#FF6A45 0%,#E23E1A 100%); color:#FFFFFF; border-radius:999px; padding:5px 11px; font-size:12px; font-weight:900}
+  .edibanner .edib-price s{font-size:14px; color:#8A8F9C}
+  .edibanner .edib-price strong{font-size:27px; font-weight:900; letter-spacing:-.03em; color:#F05030}
+  .edibanner .edib-price em{font-style:normal; font-size:12.5px; color:#4B5160; font-weight:700}
+  .edibanner .edib-buys{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px}
+  .edibanner .edib-buys a{display:inline-flex; align-items:center; justify-content:center; min-height:40px; padding:9px 14px; border-radius:11px;
+    font-size:13px; font-weight:900; text-decoration:none; line-height:1.2;
+    background:#FFFFFF; color:#1A1D21; border:1px solid #E7E3DA}
+  .edibanner .edib-buys a.pri{background:#F05030; color:#FFFFFF; border-color:#F05030}
+  .edibanner .edib-buys a.ghost{background:#FFEDE6; color:#C23A1E; border-color:#FFD2C2}
+  @media(max-width:420px){.edibanner .edib-buys a{font-size:12px; padding:9px 11px}}
 </style>
 """
 
@@ -1400,6 +1427,33 @@ def _finance_bundle_banner():
     )
 
 
+def _editorial_bundle_banner():
+    return (
+        '<article class="edibanner" id="editorial-bundle">'
+        f'<a class="edib-img" href="{EDITORIAL_BUNDLE_PAYHIP}" target="_blank" rel="noopener" tabindex="-1">'
+        '<img src="/shop-img/cover-editorial-bundle.jpg" '
+        'alt="MINIDATA EDITORIAL 3부작 올인원 번들 — 첫 줄·본문·결제 문장까지, 탈-AI 콘텐츠 3권 한 번에 (가이드북 3권 97쪽 + HTML 라이브러리 3종 + 엑셀 12시트) $14.90 · 19,900원" '
+        'width="960" height="540"></a>'
+        '<div class="edib-body">'
+        '<p class="edib-k">✍️ BEST VALUE · EDITORIAL 3부작 올인원 번들 · 44% OFF</p>'
+        '<h3>첫 줄·본문·결제 문장까지,<br>탈-AI 콘텐츠 3권 한 번에</h3>'
+        '<p class="edib-d">탈(脫)-AI 인스타·블로그 콘텐츠 키트(Vol.01) + 첫 3초 후킹 100선(Vol.02) + 전환 카피 60선(Vol.03) — '
+        '가이드북 PDF 3권 97쪽 + HTML 라이브러리 3종 + 엑셀 3종 12시트를 한 번에.</p>'
+        '<p class="edib-price"><span class="off">44% OFF</span><s>$26.70</s><strong>$14.90</strong>'
+        '<em>스마트스토어 19,900원 · 정가 38,700원 → 49% OFF</em></p>'
+        '<div class="edib-buys">'
+        f'<a class="pri" href="{EDITORIAL_BUNDLE_PAYHIP}" target="_blank" rel="noopener">Payhip에서 $14.90에 받기 →</a>'
+        f'<a href="{EDITORIAL_BUNDLE_KOFI}" target="_blank" rel="noopener">Ko-fi ($14.90)</a>'
+        f'<a href="{EDITORIAL_BUNDLE_STORE}" target="_blank" rel="noopener">네이버 스마트스토어 (19,900원)</a>'
+        '</div>'
+        '</div></article>'
+    )
+
+
+EDITORIAL_SERIES = [x for x in PLAYBOOK if ("탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트" in x["title"]
+    or "첫 3초에 멈추게 하는 문장 100" in x["title"] or "결제 버튼을 누르게 하는 문장 60" in x["title"])][:3]
+
+
 FINANCE_SERIES = [PLAYBOOK[0]] + [x for x in PLAYBOOK if ("MINIDATA FINANCE Vol. 02" in x["title"] or "연말정산 · 신혼부부 절세 올인원 팩" in x["title"])][:2]
 
 
@@ -1409,6 +1463,11 @@ def _buy_links(buys, primary_count=1):
         cls = "" if i < primary_count else " class=\"ghost\""
         out.append(f'<a{cls} href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{html.escape(label)} →</a>')
     return "".join(out)
+
+
+def _desc_html(text):
+    """PLAYBOOK desc의 의도된 <b>만 살리고 나머지는 이스케이프한다."""
+    return html.escape(text).replace("&lt;b&gt;", "<b>").replace("&lt;/b&gt;", "</b>")
 
 
 def _cards(items, url_path):
@@ -1442,7 +1501,7 @@ def _cards(items, url_path):
             f'{cover}'
             f'<p class="ptag">{html.escape(it["tag"])}</p>'
             f'<h3>{html.escape(it["title"])}</h3>'
-            f'<p class="d">{html.escape(it["desc"])}</p>'
+            f'<p class="d">{_desc_html(it["desc"])}</p>'
             f'<p class="price">{html.escape(it["price"])}</p>'
             f'{audio_html}'
             f'<div class="buys">{_buy_links(it["buy"])}</div>'
@@ -1694,6 +1753,7 @@ def render_shop(page, url_path):
     <ul class="quick">
       <li><a href="{FREE_SAMPLE_URL}" target="_blank" rel="noopener">무료 샘플 <b>8컷 · $0</b></a></li>
       <li><a href="{BUNDLE_URL}" target="_blank" rel="noopener">올인원 번들 <b>$9.90 · 70% OFF</b></a></li>
+      <li><a href="{EDITORIAL_BUNDLE_PAYHIP}" target="_blank" rel="noopener">EDITORIAL 3부작 번들 <b>$14.90 · 44% OFF</b></a></li>
       <li><a href="{SMARTSTORE}" target="_blank" rel="noopener">스마트스토어 <b>미니데이터</b></a></li>
       <li><a href="{KMONG_SQL}" target="_blank" rel="noopener">크몽 <b>승인 4종</b></a></li>
       <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>68세트</b></a></li>
@@ -1706,6 +1766,13 @@ def render_shop(page, url_path):
       <li><a href="/shop/fixed_cost_calc.html" target="_blank" rel="noopener">고정비 누수 진단기 <b>무료</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec" id="editorial-series">
+    <h2>MINIDATA EDITORIAL — 첫 줄·본문·결제 문장 3부작 (Vol.01 · Vol.02 · Vol.03)</h2>
+    <p class="sec-sub">Vol.01 <b>탈(脫)-AI 인스타·블로그 콘텐츠 키트</b>(본문), Vol.02 <b>첫 3초 후킹 문장 100선</b>(첫 줄), Vol.03 <b>전환 카피 60선</b>(결제 문장) — 가이드북 PDF 3권 97쪽 + HTML 라이브러리 3종 + 엑셀 12시트, 2026.12.22 확인 기준. 3권을 한 번에 받는 <b>올인원 번들($14.90 · 19,900원)</b>이 시리즈 맨 위에 있습니다.</p>
+    {_editorial_bundle_banner()}
+    {_cards(EDITORIAL_SERIES, url_path)}
   </section>
 
   <section class="shop-sec" id="finance-series">
