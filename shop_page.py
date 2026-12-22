@@ -834,6 +834,27 @@ DBA_KITS = [
 
 AUDIO = [
     {
+        "tag": "신작 · Ko-fi · Payhip · 네이버 스마트스토어",
+        "title": "Midnight Desk — 수면·집중용 로파이 & 앰비언트 루프팩 Vol.1 ($7.90)",
+        "desc": "햇살 드는 창가 책상, iced latte, 민트빛 헤드폰. 잠·공부·집중·카페를 위한 따뜻한 인스트루멘탈 6곡(16:34). 전곡 −14 LUFS / −1.5 dBTP 이하 마스터, 0.5초 페이드인 / 2.8초 페이드아웃, MP3 320 kbps·48 kHz 스테레오. 30초 프리뷰 6곡 + 2030 감성 커버 2종 + 트랙리스트·라이선스 가이드(KR/EN PDF).",
+        "price": "$7.90 · 9,900원",
+        "img": "/shop-img/cover-midnight-desk.jpg",
+        "audio": [
+            ("01", "Rainy Window Study", "/shop-audio/midnight-desk-01_rainy_window_study.mp3"),
+            ("02", "Warm Rhodes 2AM", "/shop-audio/midnight-desk-02_warm_rhodes_2am.mp3"),
+            ("03", "Quiet Library Tape", "/shop-audio/midnight-desk-03_quiet_library_tape.mp3"),
+            ("04", "Soft Cafe Vinyl", "/shop-audio/midnight-desk-04_soft_cafe_vinyl.mp3"),
+            ("05", "Deep Sleep Cloud", "/shop-audio/midnight-desk-05_deep_sleep_cloud.mp3"),
+            ("06", "Dawn Espresso", "/shop-audio/midnight-desk-06_dawn_espresso.mp3"),
+        ],
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/aed890139e"),
+            ("Payhip", "https://payhip.com/b/FwopY"),
+            ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13968766597"),
+        ],
+        "note": "MD–001 · 로열티프리(개인·상업·수익화 영상 OK) · ZIP 4파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+    },
+    {
         "tag": "Ko-fi · Payhip · Gumroad · 번들",
         "title": "로파이 BGM 3팩 번들 Vol.1+2+3 — 22곡 ($9.99)",
         "desc": "Vol.1 나이트 데스크 6곡 + Vol.2 비 오는 밤 6곡 + Vol.3 겨울 벽난로 10곡, 총 22곡(44분). 세 팩을 한 번에 받는 로열티프리 MP3 번들 — 커버·곡목록·라이선스 README 포함.",
