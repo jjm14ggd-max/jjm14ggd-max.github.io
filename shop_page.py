@@ -335,6 +335,19 @@ KMONG_KITS = [
 
 PLAYBOOK = [
     {
+        "tag": "새 자료 · 탈(脫)-AI 인스타·블로그 콘텐츠 키트 · A4 35쪽 가이드북 + 프롬프트 40선 + 30일 캘린더 엑셀 · 확인일 2026-12-22",
+        "img": "/shop-img/cover-human-content-kit.jpg",
+        "title": "탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트 — 12패턴·훅 30선·Before/After 16쌍·프롬프트 40선·30일 캘린더 ($8.90)",
+        "desc": "AI 티를 지우고 조회수와 저장을 남기는 실전 매뉴얼. A4 35쪽 에디토리얼 매거진 가이드북(PART 1 AI 티 나는 12패턴과 제거 공식·한 장 치트시트, PART 2 릴스 첫 3초 훅 30선(정보형 8·비교형 8·실패담형 7·숫자형 7)+15초 대본 2편, PART 3 블로그 5단 구조+Before/After 16쌍, PART 4 협찬·구매평·제휴 문장 20선+표기 규정 6, PART 5 30일 캘린더+주간 루틴 4시간 5분, 부록 프롬프트 40선 지도) + 프롬프트 라이브러리 40선(검색·필터·복사 HTML 워크북 + MD) + 30일 콘텐츠 캘린더 &amp; 성과 추적 XLSX 6시트(드롭다운 2종·조건부 서식 4규칙·차트 2개·수식 971셀 재계산 오류 0건).",
+        "price": "$8.90",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/f5e2afac7c"),
+            ("Payhip", "https://payhip.com/b/jc2VK"),
+            ("네이버 스마트스토어 (12,900원)", "https://smartstore.naver.com/minidata_life/products/13968762774"),
+        ],
+        "note": "2026년 12월 22일 등록. 가이드북 A4 35쪽(페이지 넘침 0건·본문 충족률 82~100%·PDF 북마크 33항목), HTML 워크북 검색·필터·복사 동작 확인, 엑셀 수식 971셀 재계산 오류 0건·교차 검증 16/16 통과. 허위 후기·수익 보장 없음. 스마트스토어는 주문 시 판매자센터에서 다운로드 파일을 수동 발송합니다.",
+    },
+    {
         "tag": "새 자료 · 2026년 귀속 연말정산 · 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트 · 확인일 2026-12-22",
         "img": "/shop-img/cover-yearend-tax-2027.jpg",
         "title": "2027 연말정산 · 신혼부부 절세 올인원 팩 — 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트 ($9.90)",
@@ -971,6 +984,13 @@ CSS = """
     padding:8px 12px; border-radius:10px; background:var(--accent, #ffd21e); color:#14140f}
   .pcard .buys a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
   .pcard .note{margin:0; font-size:12px; line-height:1.6; color:var(--muted); opacity:.9}
+  .pcard .paudio{display:grid; gap:5px; margin:2px 0 0; padding:10px 11px; border-radius:12px; border:1px solid var(--line, #2a2d34); background:rgba(255,255,255,.03)}
+  .pcard .paudio .pa-h{margin:0 0 2px; font-size:11px; font-weight:900; letter-spacing:.04em; color:var(--accent, #ffd21e)}
+  .pcard .pa-row{display:grid; grid-template-columns:22px 1fr auto; align-items:center; gap:7px}
+  .pcard .pa-row .pa-n{font-size:11px; font-weight:800; color:var(--muted)}
+  .pcard .pa-row .pa-t{font-size:11.5px; font-weight:700; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .pcard .pa-row audio{height:28px; width:170px; max-width:46vw}
+  @media(max-width:520px){.pcard .pa-row{grid-template-columns:22px 1fr}.pcard .pa-row audio{grid-column:2 / -1; width:100%}}
   .chans{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0; margin:0; list-style:none}
   @media(min-width:720px){.chans{grid-template-columns:repeat(4,1fr)}}
   .chans a{display:block; padding:13px 14px; border-radius:14px; border:1px solid var(--line, #2a2d34);
@@ -1056,6 +1076,16 @@ def _cards(items, url_path):
         else:
             cover = ""
             cls = "pcard"
+        if it.get("audio"):
+            pa_rows = "".join(
+                f'<div class="pa-row"><span class="pa-n">{html.escape(n)}</span>'
+                f'<span class="pa-t">{html.escape(t)}</span>'
+                f'<audio controls preload="none" src="{html.escape(u, quote=True)}"></audio></div>'
+                for n, t, u in it["audio"]
+            )
+            audio_html = f'<div class="paudio"><p class="pa-h">🎧 30초 미리듣기 — 실제 마스터 음원</p>{pa_rows}</div>'
+        else:
+            audio_html = ""
         cards.append(
             f'<article class="{cls}">'
             f'{cover}'
@@ -1063,6 +1093,7 @@ def _cards(items, url_path):
             f'<h3>{html.escape(it["title"])}</h3>'
             f'<p class="d">{html.escape(it["desc"])}</p>'
             f'<p class="price">{html.escape(it["price"])}</p>'
+            f'{audio_html}'
             f'<div class="buys">{_buy_links(it["buy"])}</div>'
             f'{note}'
             "</article>"
@@ -1210,8 +1241,8 @@ def render_shop(page, url_path):
   </section>
 
   <section class="shop-sec">
-    <h2>새 자료 — 2027 연말정산 · 신혼부부 절세 올인원 팩(가이드북 PDF 38쪽 + 엑셀 6시트), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩, 폰 &amp; 아이패드 배경화면 + 아이콘 세트, 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩, 의왕역 SK VIEW 특공 당첨 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 이직·연봉협상, 월급 방어, 부업 파이프라인</h2>
-    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
+    <h2>새 자료 — 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(가이드북 PDF 35쪽 + 프롬프트 40선 + 30일 캘린더 엑셀 6시트), 2027 연말정산 · 신혼부부 절세 올인원 팩, 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩, 폰 &amp; 아이패드 배경화면 + 아이콘 세트, 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩, 의왕역 SK VIEW 특공 당첨 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 이직·연봉협상, 월급 방어, 부업 파이프라인</h2>
+    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
     {_cards(PLAYBOOK, url_path)}
   </section>
 
