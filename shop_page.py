@@ -12,6 +12,9 @@ import html
 LINE_AUTHOR = "https://store.line.me/stickershop/author/6897645"
 KO_FI = "https://ko-fi.com/minidata/shop"
 PAYHIP = "https://payhip.com/minidata"
+# 2026-12-22 뮤즈-피클 수익화 회의: 올인원 번들($9.90 · 첫 10건 한정) + 무료 샘플 8컷($0)
+BUNDLE_URL = "https://payhip.com/b/jXiGP"
+FREE_SAMPLE_URL = "https://payhip.com/b/zmFWw"
 GUMROAD = "https://minidata.gumroad.com"
 MARPPLE = "https://marpple.shop/kr/minidata"
 REDBUBBLE = "https://www.redbubble.com/people/minidata/shop"
@@ -992,6 +995,26 @@ CSS = """
   .start strong{display:block; font-size:14.5px; font-weight:900; line-height:1.35; color:var(--fg)}
   .start .p{display:block; font-size:12.5px; font-weight:800; color:var(--fg); margin-top:6px}
   .start .n{display:block; font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.5}
+  .feature{display:grid; grid-template-columns:1fr; gap:14px; margin:16px 0 0}
+  @media(min-width:760px){.feature{grid-template-columns:1.08fr .92fr}}
+  .fbanner{display:flex; flex-direction:column; overflow:hidden; border-radius:20px;
+    border:1px solid var(--line, #2a2d34); background:var(--surface, #15171b);
+    transition:transform .22s ease, border-color .22s ease, box-shadow .22s ease}
+  @media (hover:hover){.fbanner:hover{transform:translateY(-3px); border-color:var(--accent-line, #2a2d34);
+    box-shadow:0 18px 40px -24px rgba(0,0,0,.5)}}
+  .fbanner .fb-img{display:block; aspect-ratio:16/9; overflow:hidden; border-bottom:1px solid var(--line, #2a2d34); background:#0b1020}
+  .fbanner .fb-img img{display:block; width:100%; height:100%; object-fit:cover}
+  .fbanner .fb-body{padding:15px 17px 17px; display:flex; flex-direction:column; gap:7px}
+  .fbanner .fb-k{font-size:11.5px; font-weight:900; letter-spacing:.05em; color:var(--accent, #ffd21e); text-transform:uppercase}
+  .fbanner h3{margin:0; font-size:19px; line-height:1.35; letter-spacing:-.02em; font-weight:900}
+  .fbanner p{margin:0; font-size:13.5px; line-height:1.65; color:var(--muted)}
+  .fbanner .fb-price{display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:2px}
+  .fbanner .fb-price strong{font-size:23px; font-weight:900; color:var(--fg)}
+  .fbanner .fb-price s{font-size:12.5px; color:var(--muted)}
+  .fbanner .fb-cta{align-self:flex-start; margin-top:4px; display:inline-flex; align-items:center; gap:6px;
+    font-size:13.5px; font-weight:900; text-decoration:none; padding:10px 14px; border-radius:11px;
+    background:var(--accent, #ffd21e); color:#14140f}
+  .fbanner .fb-note{font-size:12px; color:var(--muted)}
 </style>
 """
 
@@ -1078,6 +1101,51 @@ def _start_strip():
     return '<div class="start">' + "".join(cards) + "</div>"
 
 
+FEATURE = [
+    {
+        "kicker": "🔥 70% OFF · FIRST 10 BUYERS ONLY",
+        "title": "올인원 카와이 스티커 번들 — 8 Packs · 192 Stickers ($9.90)",
+        "desc": "뭉치·삐요·펭구·도치·파카·달이·루미·코비 8종 × 24컷 = 192장 투명 PNG(740×640). 낱개 8종을 따로 사면 $31.92 → 번들 $9.90 (70% OFF, 첫 10건 한정). Payhip 첫 10건에 실제 판매 한도를 걸어 두었습니다.",
+        "price": "$9.90",
+        "compare": "정가 $31.92 (8 × $3.99)",
+        "img": "/shop-img/cover-bundle-allinone.jpg",
+        "url": BUNDLE_URL,
+        "cta": "Payhip에서 $9.90에 받기 →",
+        "note": "8 ZIP · 캐릭터별 24 PNG(740×640) + START_HERE 가이드 · 즉시 다운로드",
+    },
+    {
+        "kicker": "🎁 FREE · $0 · 먼저 써 보기",
+        "title": "달이 아기 해달 무료 샘플 8컷 (Free Sample · $0)",
+        "desc": "보송보송 크림 베이지 아기 해달 달이의 24컷 중 표정 좋은 8컷을 무료로. 740×640 투명 PNG · 가입 없이 바로 다운로드. 파일 안에 올인원 번들 링크가 들어 있습니다.",
+        "price": "$0",
+        "compare": "무료 · 즉시 다운로드",
+        "img": "/shop-img/cover-free-sample-dari.jpg",
+        "url": FREE_SAMPLE_URL,
+        "cta": "Payhip에서 무료로 받기 →",
+        "note": "대사 6컷 + 리액션 2컷 · READ_ME_FIRST.html + GUIDE.txt 포함",
+    },
+]
+
+
+def _feature():
+    cards = []
+    for it in FEATURE:
+        cards.append(
+            '<article class="fbanner">'
+            f'<a class="fb-img" href="{html.escape(it["url"], quote=True)}" target="_blank" rel="noopener" tabindex="-1">'
+            f'<img src="{html.escape(it["img"], quote=True)}" alt="{html.escape(it["title"])}" width="960" height="540"></a>'
+            '<div class="fb-body">'
+            f'<p class="fb-k">{html.escape(it["kicker"])}</p>'
+            f'<h3>{html.escape(it["title"])}</h3>'
+            f'<p>{html.escape(it["desc"])}</p>'
+            f'<p class="fb-price"><strong>{html.escape(it["price"])}</strong><s>{html.escape(it["compare"])}</s></p>'
+            f'<a class="fb-cta" href="{html.escape(it["url"], quote=True)}" target="_blank" rel="noopener">{html.escape(it["cta"])}</a>'
+            f'<p class="fb-note">{html.escape(it["note"])}</p>'
+            '</div></article>'
+        )
+    return '<div class="feature">' + "".join(cards) + '</div>'
+
+
 def render_shop(page, url_path):
     title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
     desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 44세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
@@ -1092,6 +1160,7 @@ def render_shop(page, url_path):
 
     show = _showcase("https://payhip.com/b/Maopr")
     start = _start_strip()
+    feature = _feature()
     content = f"""
 <main class="wrap">
   <section class="shop-hero">
@@ -1099,7 +1168,10 @@ def render_shop(page, url_path):
     <h1>캐릭터 굿즈부터 DBA 실무 키트까지,<br><em>한 페이지에서</em> 고르세요</h1>
     <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
        실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
+    <p style="font-weight:800; color:var(--fg)">처음 오셨다면: 무료 샘플 8컷($0)로 먼저 써보고, 마음에 들면 8종 192컷 올인원 번들($9.90 · 70% OFF · 첫 10건 한정)로 받으세요.</p>
     <ul class="quick">
+      <li><a href="{BUNDLE_URL}" target="_blank" rel="noopener">올인원 번들 <b>$9.90 · 70% OFF</b></a></li>
+      <li><a href="{FREE_SAMPLE_URL}" target="_blank" rel="noopener">무료 샘플 <b>8컷 · $0</b></a></li>
       <li><a href="{KMONG_SQL}" target="_blank" rel="noopener">크몽 <b>승인 4종</b></a></li>
       <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>44세트</b></a></li>
       <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
@@ -1110,6 +1182,12 @@ def render_shop(page, url_path):
       <li><a href="https://ko-fi.com/s/82ee2e4316" target="_blank" rel="noopener">2027 무료 체험판 <b>3종</b></a></li>
       <li><a href="/tools/" target="_blank" rel="noopener">무료 도구 <b>7종</b></a></li>
     </ul>
+  </section>
+
+  <section class="shop-sec" id="feature">
+    <h2>🔥 올인원 스티커 번들 &amp; 무료 샘플</h2>
+    <p class="sec-sub">8종 192컷을 한 번에: <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정) · 먼저 써보기: <b>무료 샘플 8컷 $0</b></p>
+    {feature}
   </section>
 
   <section class="shop-sec">
