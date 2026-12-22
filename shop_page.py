@@ -349,6 +349,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/384f05273a"),
             ("Payhip", "https://payhip.com/b/dDJKx"),
+            ("Gumroad", "https://minidata.gumroad.com/l/2027-godsaeng-money-planner-goodnotes"),
             ("네이버 스마트스토어 (12,900원)", "https://smartstore.naver.com/minidata_life/products/13968973585"),
         ],
         "note": "2026년 12월 22일 등록. PDF 90쪽·내부 링크 507/507 정상·북마크 90·텍스트 겹침 0건, 엑셀 수식 894개 재계산 오류 0건(예시·빈양식)·독립 기대값 대조 22/22 일치. 예시 숫자(가상): 연 수입 38,400,000·지출 22,000,000·저축 12,000,000·저축률 31.3%·순자산 +16,800,000·습관 평균 83.9%. 기존 '2027 습관 트래커·캘린더'와 별개의 상위 에디션입니다. 일반 기록·정리 도구이며 투자·세무·법률 자문이 아닙니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 파일을 수동 발송합니다.",
@@ -401,6 +402,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/f5e2afac7c"),
             ("Payhip", "https://payhip.com/b/jc2VK"),
+            ("Gumroad", "https://minidata.gumroad.com/l/de-ai-instagram-blog-content-kit"),
             ("네이버 스마트스토어 (12,900원)", "https://smartstore.naver.com/minidata_life/products/13968762774"),
         ],
         "note": "2026년 12월 22일 등록. 가이드북 A4 35쪽(페이지 넘침 0건·본문 충족률 82~100%·PDF 북마크 33항목), HTML 워크북 검색·필터·복사 동작 확인, 엑셀 수식 971셀 재계산 오류 0건·교차 검증 16/16 통과. 허위 후기·수익 보장 없음. 스마트스토어는 주문 시 판매자센터에서 다운로드 파일을 수동 발송합니다.",
@@ -414,6 +416,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/c1c0eda208"),
             ("Payhip", "https://payhip.com/b/xkePy"),
+            ("Gumroad", "https://minidata.gumroad.com/l/2027-yearend-tax-newlywed-pack"),
             ("네이버 스마트스토어 (14,900원)", "https://smartstore.naver.com/minidata_life/products/13968718708"),
         ],
         "note": "2026년 12월 22일 확인 기준(국세청 연말정산 종합 안내, 2026.12.16 보도자료, 법령 원문). 엑셀은 수식 엔진 재계산 오류 0건(기본 시나리오·빈 양식), 핵심 셀 19개 독립 검산 일치, 의료비 700만원 한도 경계 테스트 통과. 가이드북 A4 38쪽 페이지 넘침 0건. 일반 정보이며 세무 자문이 아닙니다. 스마트스토어는 주문 시 판매자센터에서 다운로드 파일을 수동 발송합니다.",
@@ -531,6 +534,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/fe559b7761"),
             ("Payhip", "https://payhip.com/b/nOXS8"),
+            ("Gumroad", "https://minidata.gumroad.com/l/pengu-fluffy-sky-blue-penguin-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13966065025"),
         ],
         "note": "망그러진 곰 화풍 신작. 파스텔 아이스블루 몸통 + 코코아 펜선, 크림&연노랑 니트 목도리, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50411839, Pengu the Fluffy Sky-Blue Penguin: 24 · Birds)은 심사 중입니다.",
@@ -879,7 +883,7 @@ DBA_KITS = [
 
 AUDIO = [
     {
-        "tag": "신작 · Ko-fi · Payhip · 네이버 스마트스토어",
+        "tag": "신작 · Ko-fi · Payhip · Gumroad · 네이버 스마트스토어",
         "title": "Midnight Desk — 수면·집중용 로파이 & 앰비언트 루프팩 Vol.1 ($7.90)",
         "desc": "햇살 드는 창가 책상, iced latte, 민트빛 헤드폰. 잠·공부·집중·카페를 위한 따뜻한 인스트루멘탈 6곡(16:34). 전곡 −14 LUFS / −1.5 dBTP 이하 마스터, 0.5초 페이드인 / 2.8초 페이드아웃, MP3 320 kbps·48 kHz 스테레오. 30초 프리뷰 6곡 + 2030 감성 커버 2종 + 트랙리스트·라이선스 가이드(KR/EN PDF).",
         "price": "$7.90 · 9,900원",
@@ -895,9 +899,10 @@ AUDIO = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/aed890139e"),
             ("Payhip", "https://payhip.com/b/FwopY"),
+            ("Gumroad", "https://minidata.gumroad.com/l/midnight-desk-lofi-ambient-loop-pack-vol1"),
             ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13968766597"),
         ],
-        "note": "MD–001 · 로열티프리(개인·상업·수익화 영상 OK) · ZIP 4파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+        "note": "MD–001 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트, Gumroad ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
     {
         "tag": "Ko-fi · Payhip · Gumroad · 번들",
@@ -1192,6 +1197,7 @@ CSS = """
   .bcard .bbtn.kr{background:#191F28; color:#FFFFFF}
   .bcard .bbtn.pp{background:#3182F6; color:#FFFFFF}
   .bcard .bbtn.kf{background:#FFFFFF; border:1px solid #E5E8EB; color:#191F28}
+  .bcard .bbtn.gr{background:#FF90E8; color:#191F28}
   @media(hover:hover){.bcard .bbtn:hover{text-decoration:none; filter:brightness(.96)}}
   @media(max-width:400px){.bcard .bbtn{font-size:11.5px}}
 
@@ -1343,6 +1349,7 @@ HERO_ITEMS = [
         "smartstore": "https://smartstore.naver.com/minidata_life/products/13968718708",
         "payhip": "https://payhip.com/b/xkePy",
         "kofi": "https://ko-fi.com/s/c1c0eda208",
+        "gumroad": "https://minidata.gumroad.com/l/2027-yearend-tax-newlywed-pack",
     },
     {
         "rank": "BEST 02",
@@ -1356,6 +1363,7 @@ HERO_ITEMS = [
         "smartstore": "https://smartstore.naver.com/minidata_life/products/13968762774",
         "payhip": "https://payhip.com/b/jc2VK",
         "kofi": "https://ko-fi.com/s/f5e2afac7c",
+        "gumroad": "https://minidata.gumroad.com/l/de-ai-instagram-blog-content-kit",
     },
     {
         "rank": "BEST 03",
@@ -1369,6 +1377,7 @@ HERO_ITEMS = [
         "smartstore": "https://smartstore.naver.com/minidata_life/products/13968766597",
         "payhip": "https://payhip.com/b/FwopY",
         "kofi": "https://ko-fi.com/s/aed890139e",
+        "gumroad": "https://minidata.gumroad.com/l/midnight-desk-lofi-ambient-loop-pack-vol1",
         "audio": AUDIO[0]["audio"],
     },
     {
@@ -1396,6 +1405,7 @@ HERO_ITEMS = [
         "smartstore": "https://smartstore.naver.com/minidata_life/products/13968973585",
         "payhip": "https://payhip.com/b/dDJKx",
         "kofi": "https://ko-fi.com/s/384f05273a",
+        "gumroad": "https://minidata.gumroad.com/l/2027-godsaeng-money-planner-goodnotes",
     },
 ]
 
@@ -1434,7 +1444,9 @@ def _hero_2030():
             f'<a class="bbtn kr" href="{html.escape(it["smartstore"], quote=True)}" target="_blank" rel="noopener">스마트스토어</a></div>'
             '<div class="brow"><span class="blabel gl">해외</span>'
             f'<a class="bbtn pp" href="{html.escape(it["payhip"], quote=True)}" target="_blank" rel="noopener">Payhip</a>'
-            f'<a class="bbtn kf" href="{html.escape(it["kofi"], quote=True)}" target="_blank" rel="noopener">Ko-fi</a></div>'
+            f'<a class="bbtn kf" href="{html.escape(it["kofi"], quote=True)}" target="_blank" rel="noopener">Ko-fi</a>'
+            + (f'<a class="bbtn gr" href="{html.escape(it["gumroad"], quote=True)}" target="_blank" rel="noopener">Gumroad</a>' if it.get("gumroad") else "")
+            + '</div>'
             '</div>'
             '</div></article>'
         )
@@ -1443,7 +1455,7 @@ def _hero_2030():
         '<p class="eyebrow">MINIDATA SHOP · 2030 BESTSELLER</p>'
         '<h1>지금 가장 많이 찾는<br><em>주력 5종</em></h1>'
         '<p class="hero-lead">20·30대가 실제로 담아 가는 5가지. 표지를 누르면 해외 Payhip 페이지로 열리고, '
-        '아래 버튼에서 <b>국내 스마트스토어</b>와 <b>해외 Payhip·Ko-fi</b>를 나눠 바로 구매할 수 있어요.</p>'
+        '아래 버튼에서 <b>국내 스마트스토어</b>와 <b>해외 Payhip·Ko-fi·Gumroad</b>를 나눠 바로 구매할 수 있어요.</p>'
         '<div class="bgrid">' + "".join(cards) + '</div>'
         '</section>'
     )
