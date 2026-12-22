@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>#AWR — 미니데이터</title>
-<meta name="description" content="AWR 태그의 글 1편">
+<meta name="description" content="AWR 태그의 글 2편">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="website">
 <meta property="og:title" content="#AWR — 미니데이터">
-<meta property="og:description" content="AWR 태그의 글 1편">
+<meta property="og:description" content="AWR 태그의 글 2편">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/tags/AWR/">
 <meta property="og:site_name" content="미니데이터">
 
@@ -42,10 +42,23 @@
 <section class="wrap-narrow page-head">
   <a class="back" href="/tags/">← 전체 태그</a>
   <h1>#AWR</h1>
-  <p class="lede">1편의 글</p>
+  <p class="lede">2편의 글</p>
 </section>
 <section class="wrap listing">
-  <div class="cards"><article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
+  <div class="cards"><article class="card" data-tags="Oracle|AWR|ASH|log file sync|latch|cache buffers chains|LGWR|대기 이벤트|DBA|장애 대응">
+  <a class="card-hit" href="/posts/2026-12-22_oracle-log-file-sync-cbc-latch/">
+    <div class="card-top">
+      <time datetime="2026-12-22">2026.12.22</time>
+      <span class="dot"></span>
+      <span>36분</span>
+      <span class="series">운영 설계 노트 · Oracle 19c 대기 이벤트 · Commit / Concurrency</span>
+    </div>
+    <h2>Oracle AWR log file sync vs latch: cache buffers chains — 커밋 대기와 핫 블록 경합을 가르는 실무 해부</h2>
+    <p class="card-desc">AWR 상위 대기 이벤트에 늘 같이 올라오는 log file sync와 latch: cache buffers chains는 이름만 보면 둘 다 기다림이지만 뿌리가 정반대다. log file sync는 커밋에서 LGWR의 로그 쓰기와 post까지의 왕복 전체를 전경 세션이 재는 Commit 클래스 대기이고, CBC latch는 버퍼 캐시 해시 체인을 보호하는 child latch를 잡기 위한 Concurrency 대기로 스핀으로 CPU를 먼저 태운다. 커밋 경로의 세부 단계, 해시 체인과 latch의 구조, p1 파라미터와 시간 모델, AWR·ASH·히스토그램으로 커밋 횟수 vs 로그 I/O vs LGWR CPU vs 핫 블록을 가르는 진단 SQL과 대응 우선순위를 Oracle 19c 문서 기준으로 정리했다. 글 안의 숫자는 모두 예시다.</p>
+    <div class="card-tags"><span class="tag">#Oracle</span><span class="tag">#AWR</span><span class="tag">#ASH</span><span class="tag">#log file sync</span><span class="tag">#latch</span><span class="tag">#cache buffers chains</span><span class="tag">#LGWR</span><span class="tag">#대기 이벤트</span><span class="tag">#DBA</span><span class="tag">#장애 대응</span></div>
+  </a>
+</article>
+<article class="card" data-tags="Oracle|AWR|장애대응|SQL 튜닝|실행계획|DBA">
   <a class="card-hit" href="/posts/2026-12-11-oracle-awr-ora01555/">
     <div class="card-top">
       <time datetime="2026-12-11">2026.12.11</time>
