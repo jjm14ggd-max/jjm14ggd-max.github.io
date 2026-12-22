@@ -15,6 +15,12 @@ PAYHIP = "https://payhip.com/minidata"
 # 2026-12-22 뮤즈-피클 수익화 회의: 올인원 번들($9.90 · 첫 10건 한정) + 무료 샘플 8컷($0)
 BUNDLE_URL = "https://payhip.com/b/jXiGP"
 FREE_SAMPLE_URL = "https://payhip.com/b/zmFWw"
+SMARTSTORE = "https://smartstore.naver.com/minidata_life"
+# 2026-12-22 2030 에디토리얼 리뉴얼 — Pretendard 가변 폰트(서브셋) CDN
+PRETENDARD_LINK = (
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/'
+    'dist/web/variable/pretendardvariable-dynamic-subset.min.css">'
+)
 GUMROAD = "https://minidata.gumroad.com"
 MARPPLE = "https://marpple.shop/kr/minidata"
 REDBUBBLE = "https://www.redbubble.com/people/minidata/shop"
@@ -1121,6 +1127,101 @@ CSS = """
     font-size:13.5px; font-weight:900; text-decoration:none; padding:10px 14px; border-radius:11px;
     background:var(--accent, #ffd21e); color:#14140f}
   .fbanner .fb-note{font-size:12px; color:var(--muted)}
+
+  /* ── 2030 / MZ 에디토리얼 라이트 톤 (샵 전용 · 오프화이트 #F8F9FA) ── */
+  .shop2030{
+    --bg:#F8F9FA; --bg-soft:#F1F3F5; --surface:#FFFFFF; --surface-2:#F2F4F6;
+    --line:#E5E8EB; --line-soft:#EDF0F3; --text:#191F28; --text-soft:#4E5968;
+    --muted:#6B7684; --fg:#191F28; --accent:#3182F6; --accent-2:#1B64DA;
+    --accent-soft:rgba(49,130,246,.10); --accent-line:rgba(49,130,246,.35);
+    background:#F8F9FA; color:#191F28; word-break:keep-all;
+    font-family:"Pretendard Variable", Pretendard, var(--sans);
+    padding-bottom:40px;
+  }
+  .shop2030 .shop-hero-2030{padding:38px 0 6px}
+  .shop2030 .shop-hero-2030 .eyebrow{margin:0 0 10px; font-size:12px; font-weight:800; letter-spacing:.14em; color:#3182F6; text-transform:uppercase}
+  .shop2030 .shop-hero-2030 h1{margin:0 0 12px; font-size:clamp(32px,6.6vw,54px); line-height:1.12; letter-spacing:-.045em; font-weight:800; color:#191F28}
+  .shop2030 .shop-hero-2030 h1 em{font-style:normal; color:#3182F6}
+  .shop2030 .shop-hero-2030 .hero-lead{margin:0 0 20px; max-width:46em; color:#4E5968; font-size:15.5px; line-height:1.72}
+  .bgrid{display:grid; grid-template-columns:1fr; gap:14px}
+  @media(min-width:620px){.bgrid{grid-template-columns:1fr 1fr}}
+  @media(min-width:1020px){.bgrid{grid-template-columns:repeat(4,1fr); gap:14px}}
+  .bcard{display:flex; flex-direction:column; background:#FFFFFF; border:1px solid #E5E8EB; border-radius:20px; overflow:hidden;
+    box-shadow:0 1px 2px rgba(16,30,48,.04), 0 10px 28px -18px rgba(16,30,48,.18);
+    transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease}
+  @media(hover:hover){.bcard:hover{transform:translateY(-4px); border-color:#C9D6E8; box-shadow:0 22px 44px -22px rgba(16,30,48,.28)}}
+  .bcard .bcover{position:relative; display:block; aspect-ratio:16/9; overflow:hidden; background:#EEF1F5; border-bottom:1px solid #EDF0F3}
+  .bcard .bcover img{display:block; width:100%; height:100%; object-fit:cover; transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+  @media(hover:hover){.bcard:hover .bcover img{transform:scale(1.04)}}
+  .bcard .bbadge{display:inline-block; padding:3px 8px; border-radius:99px; background:#EEF1F5; color:#4E5968; font-size:10px; font-weight:800; letter-spacing:.05em; line-height:1.35}
+  .bcard .bbadge.best1{background:#3182F6; color:#FFFFFF}
+  .bcard .bbody{display:flex; flex-direction:column; gap:6px; padding:14px 15px 15px; flex:1}
+  .bcard .bhead{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .bcard .bk{margin:0; font-size:11.5px; font-weight:800; letter-spacing:.01em; color:#3182F6}
+  .bcard h3{margin:0; font-size:16.5px; line-height:1.32; letter-spacing:-.025em; font-weight:800; color:#191F28}
+  .bcard .bbenefit{margin:0; font-size:12.5px; line-height:1.6; color:#4E5968}
+  .bcard .bprice{display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; margin-top:2px}
+  .bcard .bprice strong{font-size:20px; font-weight:800; letter-spacing:-.02em; color:#191F28}
+  .bcard .bprice span{font-size:11.5px; font-weight:600; color:#6B7684}
+  .bcard .bpreview{border:1px solid #E5E8EB; border-radius:12px; background:#F8F9FA; padding:7px 9px; margin-top:2px}
+  .bcard .bpreview summary{cursor:pointer; font-size:11.5px; font-weight:800; color:#191F28; list-style:none; display:flex; align-items:center; gap:5px}
+  .bcard .bpreview summary::-webkit-details-marker{display:none}
+  .bcard .bpreview summary::after{content:"＋"; margin-left:auto; color:#3182F6; font-weight:800}
+  .bcard .bpreview[open] summary::after{content:"－"}
+  .bcard .bpreview .paudio{display:grid; gap:5px; margin:6px 0 0; padding:8px; border-radius:10px; border:1px solid #E5E8EB; background:#FFFFFF}
+  .bcard .bpreview .pa-row{display:grid; grid-template-columns:20px 1fr; gap:2px 6px; align-items:center}
+  .bcard .bpreview .pa-n{font-size:10.5px; font-weight:800; color:#6B7684}
+  .bcard .bpreview .pa-t{font-size:11.5px; font-weight:700; color:#191F28; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .bcard .bpreview audio{grid-column:2 / -1; width:100%; height:28px}
+  .bcard .bbuy{display:flex; flex-direction:column; gap:6px; margin-top:auto; padding-top:8px}
+  .bcard .brow{display:flex; align-items:center; gap:6px}
+  .bcard .blabel{flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; width:38px; padding:4px 0; border-radius:7px; font-size:10.5px; font-weight:800; letter-spacing:.02em}
+  .bcard .blabel.kr{background:#E8F8EE; color:#0A7A3E}
+  .bcard .blabel.gl{background:#EAF2FE; color:#1B64DA}
+  .bcard .bbtn{flex:1; display:inline-flex; align-items:center; justify-content:center; min-height:34px; padding:7px 8px; border-radius:10px; font-size:12px; font-weight:800; text-decoration:none; line-height:1.2; white-space:nowrap}
+  .bcard .bbtn.kr{background:#191F28; color:#FFFFFF}
+  .bcard .bbtn.pp{background:#3182F6; color:#FFFFFF}
+  .bcard .bbtn.kf{background:#FFFFFF; border:1px solid #E5E8EB; color:#191F28}
+  @media(hover:hover){.bcard .bbtn:hover{text-decoration:none; filter:brightness(.96)}}
+  @media(max-width:400px){.bcard .bbtn{font-size:11.5px}}
+
+  /* 라이트 톤에 맞춘 기존 섹션 오버라이드 */
+  .shop2030 .quick{margin-top:18px}
+  .shop2030 .quick a{background:#FFFFFF; border-color:#E5E8EB; color:#4E5968}
+  .shop2030 .quick a b{color:#3182F6}
+  .shop2030 .shop-sec > h2{color:#191F28; letter-spacing:-.03em}
+  .shop2030 .shop-sec > p.sec-sub{color:#6B7684}
+  .shop2030 .pcard{border-color:#E5E8EB; background:#FFFFFF; box-shadow:0 1px 2px rgba(16,30,48,.03)}
+  .shop2030 .pcard .pcover{background:#EEF1F5}
+  .shop2030 .pcard .ptag{color:#3182F6; text-transform:none; letter-spacing:.01em}
+  .shop2030 .pcard h3{color:#191F28}
+  .shop2030 .pcard p.d{color:#4E5968}
+  .shop2030 .pcard .price{color:#191F28}
+  .shop2030 .pcard .buys a{background:#3182F6; color:#FFFFFF}
+  .shop2030 .pcard .buys a.ghost{background:#FFFFFF; color:#191F28; border-color:#E5E8EB}
+  .shop2030 .pcard .paudio{background:#F8F9FA; border-color:#E5E8EB}
+  .shop2030 .pcard .paudio .pa-h{color:#3182F6}
+  .shop2030 .pcard .paudio .pa-t{color:#191F28}
+  .shop2030 .fbanner{background:#FFFFFF; border-color:#E5E8EB; box-shadow:0 1px 2px rgba(16,30,48,.03)}
+  .shop2030 .fbanner .fb-img{background:#EEF1F5}
+  .shop2030 .fbanner .fb-k{color:#3182F6; text-transform:none; letter-spacing:.02em}
+  .shop2030 .fbanner h3{color:#191F28}
+  .shop2030 .fbanner .fb-price strong{color:#191F28}
+  .shop2030 .fbanner .fb-cta{background:#3182F6; color:#FFFFFF}
+  .shop2030 .show a{background:#FFFFFF; border-color:#E5E8EB}
+  .shop2030 .show img{background:#F2F4F6}
+  .shop2030 .show strong{color:#191F28}
+  .shop2030 .show-foot a{background:#3182F6; color:#FFFFFF}
+  .shop2030 .show-foot a.ghost{background:#FFFFFF; color:#191F28; border-color:#E5E8EB}
+  .shop2030 .start a{background:#FFFFFF; border-color:#E5E8EB}
+  .shop2030 .start .k{color:#3182F6}
+  .shop2030 .start strong{color:#191F28}
+  .shop2030 .start .p{color:#191F28}
+  .shop2030 .chans a{background:#FFFFFF; border-color:#E5E8EB}
+  .shop2030 .chans a strong{color:#191F28}
+  .shop2030 .invite div{border-color:#D5DAE0}
+  .shop2030 .fine{color:#6B7684}
+  @media(min-width:1040px){.shop2030 .pgrid{grid-template-columns:repeat(3,1fr); gap:16px}}
 </style>
 """
 
@@ -1183,7 +1284,7 @@ def _showcase(free_url):
     )
     return ('<ul class="show">' + lis + '</ul>'
             '<div class="show-foot">'
-            f'<a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE에서 44세트 전체 보기 →</a>'
+            f'<a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE에서 68세트 전체 보기 →</a>'
             '<a class="ghost" href="/tools/">무료 DBA 도구 7종</a>'
             f'<a class="ghost" href="{free_url}">무료 $0 랩 받기</a>'
             '</div>'
@@ -1218,18 +1319,114 @@ def _start_strip():
     return '<div class="start">' + "".join(cards) + "</div>"
 
 
-FEATURE = [
+# ---------------------------------------------------------------- 2030 히어로: 주력 4종
+HERO_ITEMS = [
     {
-        "kicker": "🔥 70% OFF · FIRST 10 BUYERS ONLY",
-        "title": "올인원 카와이 스티커 번들 — 8 Packs · 192 Stickers ($9.90)",
-        "desc": "뭉치·삐요·펭구·도치·파카·달이·루미·코비 8종 × 24컷 = 192장 투명 PNG(740×640). 낱개 8종을 따로 사면 $31.92 → 번들 $9.90 (70% OFF, 첫 10건 한정). Payhip 첫 10건에 실제 판매 한도를 걸어 두었습니다.",
+        "rank": "BEST 01",
+        "kicker": "2027 연말정산 · 신혼부부 절세",
+        "title": "2027 연말정산·신혼부부 절세 올인원 팩",
+        "benefit": "혼인세액공제·맞벌이 월세 17%·연금저축 900만원까지 — 예상 환급액 자동 계산 엑셀 6시트 + 가이드북 38쪽.",
         "price": "$9.90",
-        "compare": "정가 $31.92 (8 × $3.99)",
-        "img": "/shop-img/cover-bundle-allinone.jpg",
-        "url": BUNDLE_URL,
-        "cta": "Payhip에서 $9.90에 받기 →",
-        "note": "8 ZIP · 캐릭터별 24 PNG(740×640) + START_HERE 가이드 · 즉시 다운로드",
+        "kr": "스마트스토어 14,900원",
+        "img": "/shop-img/cover-yearend-tax-2027.jpg",
+        "alt": "2027 연말정산·신혼부부 절세 올인원 팩 표지",
+        "smartstore": "https://smartstore.naver.com/minidata_life/products/13968718708",
+        "payhip": "https://payhip.com/b/xkePy",
+        "kofi": "https://ko-fi.com/s/c1c0eda208",
     },
+    {
+        "rank": "BEST 02",
+        "kicker": "탈(脫)-AI 인스타 · 블로그 콘텐츠",
+        "title": "탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트",
+        "benefit": "AI 티 나는 12패턴 제거 공식 + 릴스 훅 30선 + Before/After 16쌍 + 30일 캘린더. 가이드북 35쪽·프롬프트 40선·엑셀 6시트.",
+        "price": "$8.90",
+        "kr": "스마트스토어 12,900원",
+        "img": "/shop-img/cover-human-content-kit.jpg",
+        "alt": "탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트 표지",
+        "smartstore": "https://smartstore.naver.com/minidata_life/products/13968762774",
+        "payhip": "https://payhip.com/b/jc2VK",
+        "kofi": "https://ko-fi.com/s/f5e2afac7c",
+    },
+    {
+        "rank": "BEST 03",
+        "kicker": "Midnight Desk — LO-FI & AMBIENT VOL.1",
+        "title": "Midnight Desk 로파이 & 앰비언트 루프팩 Vol.1",
+        "benefit": "공부·집중·수면·카페용 따뜻한 인스트루멘탈 6곡(16:34) · MP3 320kbps · 로열티프리(개인·상업·수익화 영상 OK).",
+        "price": "$7.90",
+        "kr": "스마트스토어 9,900원",
+        "img": "/shop-img/cover-midnight-desk.jpg",
+        "alt": "Midnight Desk 로파이 & 앰비언트 루프팩 Vol.1 표지",
+        "smartstore": "https://smartstore.naver.com/minidata_life/products/13968766597",
+        "payhip": "https://payhip.com/b/FwopY",
+        "kofi": "https://ko-fi.com/s/aed890139e",
+        "audio": AUDIO[0]["audio"],
+    },
+    {
+        "rank": "BEST 04",
+        "kicker": "커스텀 반려동물 · 커플 수채화 초상화",
+        "title": "커스텀 반려동물·커플 수채화 초상화 주문권",
+        "benefit": "사진 한 장이 인스타 프사·폰 배경화면 9:16 수채화로 — 스타일 6종 · 수정 2회 · 영업일 4~5일.",
+        "price": "$14.90",
+        "kr": "스마트스토어 19,000원",
+        "img": "/shop-img/cover-custom-portrait-2026.jpg",
+        "alt": "커스텀 반려동물·커플 수채화 초상화 주문권 표지",
+        "smartstore": "https://smartstore.naver.com/minidata_life/products/13968802425",
+        "payhip": "https://payhip.com/b/PZk2l",
+        "kofi": "https://ko-fi.com/s/65e151ac33",
+    },
+]
+
+
+def _hero_2030():
+    cards = []
+    for it in HERO_ITEMS:
+        audio = ""
+        if it.get("audio"):
+            rows = "".join(
+                f'<div class="pa-row"><span class="pa-n">{html.escape(n)}</span>'
+                f'<span class="pa-t">{html.escape(t)}</span>'
+                f'<audio controls preload="none" src="{html.escape(u, quote=True)}"></audio></div>'
+                for n, t, u in it["audio"]
+            )
+            audio = (
+                '<details class="bpreview">'
+                '<summary>🎧 30초 미리듣기 — 6곡</summary>'
+                f'<div class="paudio">{rows}</div>'
+                '</details>'
+            )
+        badge_cls = "bbadge best1" if it["rank"] == "BEST 01" else "bbadge"
+        cards.append(
+            '<article class="bcard">'
+            f'<a class="bcover" href="{html.escape(it["payhip"], quote=True)}" target="_blank" rel="noopener" tabindex="-1">'
+            f'<img src="{html.escape(it["img"], quote=True)}" alt="{html.escape(it["alt"])}" width="1280" height="720" loading="eager" fetchpriority="high"></a>'
+            '<div class="bbody">'
+            f'<div class="bhead"><span class="{badge_cls}">{html.escape(it["rank"])}</span>'
+            f'<p class="bk">{html.escape(it["kicker"])}</p></div>'
+            f'<h3>{html.escape(it["title"])}</h3>'
+            f'<p class="bbenefit">{html.escape(it["benefit"])}</p>'
+            f'<p class="bprice"><strong>{html.escape(it["price"])}</strong><span>{html.escape(it["kr"])}</span></p>'
+            f'{audio}'
+            '<div class="bbuy">'
+            '<div class="brow"><span class="blabel kr">국내</span>'
+            f'<a class="bbtn kr" href="{html.escape(it["smartstore"], quote=True)}" target="_blank" rel="noopener">스마트스토어</a></div>'
+            '<div class="brow"><span class="blabel gl">해외</span>'
+            f'<a class="bbtn pp" href="{html.escape(it["payhip"], quote=True)}" target="_blank" rel="noopener">Payhip</a>'
+            f'<a class="bbtn kf" href="{html.escape(it["kofi"], quote=True)}" target="_blank" rel="noopener">Ko-fi</a></div>'
+            '</div>'
+            '</div></article>'
+        )
+    return (
+        '<section class="shop-hero shop-hero-2030" id="bestsellers">'
+        '<p class="eyebrow">MINIDATA SHOP · 2030 BESTSELLER</p>'
+        '<h1>지금 가장 많이 찾는<br><em>주력 4종</em></h1>'
+        '<p class="hero-lead">20·30대가 실제로 담아 가는 4가지. 표지를 누르면 해외 Payhip 페이지로 열리고, '
+        '아래 버튼에서 <b>국내 스마트스토어</b>와 <b>해외 Payhip·Ko-fi</b>를 나눠 바로 구매할 수 있어요.</p>'
+        '<div class="bgrid">' + "".join(cards) + '</div>'
+        '</section>'
+    )
+
+
+FEATURE = [
     {
         "kicker": "🎁 FREE · $0 · 먼저 써 보기",
         "title": "달이 아기 해달 무료 샘플 8컷 (Free Sample · $0)",
@@ -1240,6 +1437,17 @@ FEATURE = [
         "url": FREE_SAMPLE_URL,
         "cta": "Payhip에서 무료로 받기 →",
         "note": "대사 6컷 + 리액션 2컷 · READ_ME_FIRST.html + GUIDE.txt 포함",
+    },
+    {
+        "kicker": "🔥 70% OFF · FIRST 10 BUYERS ONLY",
+        "title": "올인원 카와이 스티커 번들 — 8 Packs · 192 Stickers ($9.90)",
+        "desc": "뭉치·삐요·펭구·도치·파카·달이·루미·코비 8종 × 24컷 = 192장 투명 PNG(740×640). 낱개 8종을 따로 사면 $31.92 → 번들 $9.90 (70% OFF, 첫 10건 한정). Payhip 첫 10건에 실제 판매 한도를 걸어 두었습니다.",
+        "price": "$9.90",
+        "compare": "정가 $31.92 (8 × $3.99)",
+        "img": "/shop-img/cover-bundle-allinone.jpg",
+        "url": BUNDLE_URL,
+        "cta": "Payhip에서 $9.90에 받기 →",
+        "note": "8 ZIP · 캐릭터별 24 PNG(740×640) + START_HERE 가이드 · 즉시 다운로드",
     },
 ]
 
@@ -1264,9 +1472,10 @@ def _feature():
 
 
 def render_shop(page, url_path):
-    title = "샵 — 캐릭터 이모티콘·다꾸 스티커·DBA 실무 키트 | 미니데이터"
-    desc = ("미니데이터가 직접 만든 캐릭터 이모티콘 44세트, 다꾸 PNG·GIF·배경 팩, DBA 실무 키트, "
-            "로파이 BGM과 무료 웹 도구까지 한 페이지에서 고르는 통합 샵.")
+    title = "샵 — 지금 가장 많이 찾는 주력 4종 | 미니데이터"
+    desc = ("2027 연말정산·신혼부부 절세 올인원 팩, 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트, "
+            "Midnight Desk 로파이 6곡, 커스텀 반려동물·커플 수채화 초상화 — 20·30대가 가장 많이 찾는 주력 4종과 "
+            "68세트 캐릭터 스티커·다꾸·문서 템플릿·무료 도구를 한 페이지에서. 국내 스마트스토어·해외 Payhip·Ko-fi.")
     url = "https://jjm14ggd-max.github.io/shop/"
 
     chans = "".join(
@@ -1275,22 +1484,22 @@ def render_shop(page, url_path):
         for name, handle, why, u in CHANNELS
     )
 
+    hero = _hero_2030()
     show = _showcase("https://payhip.com/b/Maopr")
     start = _start_strip()
     feature = _feature()
     content = f"""
-<main class="wrap">
-  <section class="shop-hero">
-    <p class="eyebrow">SHOP · 미니데이터</p>
-    <h1>캐릭터 굿즈부터 DBA 실무 키트까지,<br><em>한 페이지에서</em> 고르세요</h1>
-    <p>직접 그리고 직접 실측해서 만든 것만 올립니다. 디지털 상품은 결제 즉시 내려받고,
-       실물 굿즈는 마플샵에서 배송합니다. 아래 버튼은 각 판매처의 실제 상품 페이지로 바로 갑니다.</p>
-    <p style="font-weight:800; color:var(--fg)">처음 오셨다면: 무료 샘플 8컷($0)로 먼저 써보고, 마음에 들면 8종 192컷 올인원 번들($9.90 · 70% OFF · 첫 10건 한정)로 받으세요.</p>
+<div class="shop2030">
+<div class="wrap">
+  {hero}
+
+  <section class="shop-sec" style="padding-top:14px">
     <ul class="quick">
-      <li><a href="{BUNDLE_URL}" target="_blank" rel="noopener">올인원 번들 <b>$9.90 · 70% OFF</b></a></li>
       <li><a href="{FREE_SAMPLE_URL}" target="_blank" rel="noopener">무료 샘플 <b>8컷 · $0</b></a></li>
+      <li><a href="{BUNDLE_URL}" target="_blank" rel="noopener">올인원 번들 <b>$9.90 · 70% OFF</b></a></li>
+      <li><a href="{SMARTSTORE}" target="_blank" rel="noopener">스마트스토어 <b>미니데이터</b></a></li>
       <li><a href="{KMONG_SQL}" target="_blank" rel="noopener">크몽 <b>승인 4종</b></a></li>
-      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>44세트</b></a></li>
+      <li><a href="{LINE_AUTHOR}" target="_blank" rel="noopener">LINE 이모티콘 <b>68세트</b></a></li>
       <li><a href="{MARPPLE}" target="_blank" rel="noopener">마플샵 굿즈 <b>6종</b></a></li>
       <li><a href="{KO_FI}" target="_blank" rel="noopener">Ko-fi <b>스티커·키트</b></a></li>
       <li><a href="{PAYHIP}" target="_blank" rel="noopener">Payhip <b>스토어</b></a></li>
@@ -1302,8 +1511,8 @@ def render_shop(page, url_path):
   </section>
 
   <section class="shop-sec" id="feature">
-    <h2>🔥 올인원 스티커 번들 &amp; 무료 샘플</h2>
-    <p class="sec-sub">8종 192컷을 한 번에: <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정) · 먼저 써보기: <b>무료 샘플 8컷 $0</b></p>
+    <h2>🎁 무료 샘플 $0 → 대표 8종 올인원 번들 $9.90 (10건 한정)</h2>
+    <p class="sec-sub">달이 아기 해달 <b>무료 샘플 8컷($0)</b>으로 먼저 써보고, 마음에 들면 8종 192컷 <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정)로 담으세요.</p>
     {feature}
   </section>
 
@@ -1314,7 +1523,7 @@ def render_shop(page, url_path):
   </section>
 
   <section class="shop-sec">
-    <h2>새 자료 — 커스텀 반려동물·커플 수채화 초상화 주문권(투명 PNG + 폰 배경화면 9:16 + 스타일 6종), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(가이드북 PDF 35쪽 + 프롬프트 40선 + 30일 캘린더 엑셀 6시트), 2027 연말정산 · 신혼부부 절세 올인원 팩, 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩, 폰 &amp; 아이패드 배경화면 + 아이콘 세트, 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩, 의왕역 SK VIEW 특공 당첨 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 이직·연봉협상, 월급 방어, 부업 파이프라인</h2>
+    <h2>새 자료 — 캐릭터 스티커·다꾸·문서 템플릿 전체 보기</h2>
     <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 커스텀 반려동물·커플 수채화 초상화 주문권(사진 한 장 → 인스타 프사·폰 배경화면 9:16 완성, 스타일 6종·수정 2회·4~5일, 투명 PNG 300dpi + 배경화면 + 프로필 아이콘), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
     {_cards(PLAYBOOK, url_path)}
   </section>
@@ -1327,7 +1536,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec">
     <h2>지금 팔리는 캐릭터</h2>
-    <p class="sec-sub">LINE 스토어에 공개된 44세트 중 대표 15종. 신작은 맨 앞에 있습니다. 눌러서 실제 스티커를 보세요. 미리캔버스(디자인허브)에도 배경·패턴·프레임 7종이 승인·판매 중입니다.</p>
+    <p class="sec-sub">LINE 스토어에 공개된 68세트 중 대표 15종. 신작은 맨 앞에 있습니다. 눌러서 실제 스티커를 보세요. 미리캔버스(디자인허브)에도 배경·패턴·프레임 7종이 승인·판매 중입니다.</p>
     {show}
   </section>
 
@@ -1376,8 +1585,9 @@ def render_shop(page, url_path):
       모든 상품은 미니데이터가 직접 만든 파일이며, 본명·연락처 같은 개인정보는 상품에 넣지 않습니다.
     </p>
   </section>
-</main>
+</div>
+</div>
 """
     return page(title, desc, url, content, "website",
-                og_image="https://jjm14ggd-max.github.io/shop-img/cover-ai-prompts-150.jpg",
-                extra_head=CSS)
+                og_image="https://jjm14ggd-max.github.io/shop-img/cover-yearend-tax-2027.jpg",
+                extra_head=PRETENDARD_LINK + CSS)
