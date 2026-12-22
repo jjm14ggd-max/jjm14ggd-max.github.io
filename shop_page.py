@@ -363,6 +363,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/6c4bfb1260"),
             ("Payhip", "https://payhip.com/b/tTGib"),
+            ("Gumroad", "https://minidata.gumroad.com/l/kongi-hazelnut-cream-baby-squirrel-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13968958420"),
         ],
         "note": "망그러진 곰 화풍 신작. 헤이즐넛 크림 몸통 + 크림색 볼·귀 안쪽, 커다랗고 몽글몽글 말린 꼬리, 작은 도토리·네잎클로버 머리핀, 도토리·해바라기씨·네잎클로버 잎·별 쿠션, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50488616, Kongi the Hazelnut-Cream Squirrel: 24)은 심사 중입니다.",
@@ -376,6 +377,7 @@ PLAYBOOK = [
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/885a170bfa"),
             ("Payhip", "https://payhip.com/b/rYLmI"),
+            ("Gumroad", "https://minidata.gumroad.com/l/dino-pastel-mint-baby-dino-goodnotes-stickers"),
             ("네이버 스마트스토어 (5,900원)", "https://smartstore.naver.com/minidata_life/products/13968899830"),
         ],
         "note": "망그러진 곰 화풍 신작. 파스텔 민트 몸통 + 크림색 배·등, 둥근 피치빛 뿔, 별·구름 머리핀, 공룡알·작은 나뭇잎·별 쿠션·우유컵, 탈 AI 손그림. 구매자 개인·상업 프로젝트 사용 가능, 파일 자체 재판매·재배포 금지. 스마트스토어는 주문 시 판매자센터에서 다운로드 링크를 수동 발송합니다. LINE 이모티콘(#50487152, Dino the Pastel-Mint Baby Dino: 24)은 심사 중입니다.",
@@ -389,6 +391,7 @@ PLAYBOOK = [
         "buy": [
             ("Payhip", "https://payhip.com/b/PZk2l"),
             ("Ko-fi", "https://ko-fi.com/s/65e151ac33"),
+            ("Gumroad", "https://minidata.gumroad.com/l/custom-pet-couple-watercolor-portrait"),
             ("네이버 스마트스토어 (19,000원)", "https://smartstore.naver.com/minidata_life/products/13968802425"),
         ],
         "note": "1인/1마리 상반신 기본(크몽 STANDARD 15,000원 상당) · 커플·2마리(DELUXE 29,000원) · 가족·풀씬·4K·배경 3종(PREMIUM 49,000원)은 주문 후 업그레이드. 사진은 제작 목적으로만 사용 후 30일 이내 파기. 디지털 주문 제작 상품(실물 배송 없음)이라 구매 직후 받는 파일은 주문 키트 PDF·PNG입니다.",
@@ -902,7 +905,28 @@ AUDIO = [
             ("Gumroad", "https://minidata.gumroad.com/l/midnight-desk-lofi-ambient-loop-pack-vol1"),
             ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13968766597"),
         ],
-        "note": "MD–001 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트, Gumroad ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+        "note": "MD–001 · 시리즈 Vol.1 — 아래 Daylight Café(MD–002)와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트, Gumroad ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+    },
+    {
+        "tag": "신작 · 시리즈 Vol.2 · Ko-fi · Payhip · 네이버 스마트스토어",
+        "title": "Daylight Café — 아침·브런치·포커스 로파이 루프팩 Vol.2 ($7.90)",
+        "desc": "해 드는 창가 브런치 테이블, 크림빛 라떼, 민트 그린 헤드폰. 아침과 브런치, 공부와 딥워크를 위한 인스트루멘탈 6곡(16:21). 전곡 −14 LUFS / −1.5 dBTP 이하 마스터, 0.5초 페이드인 / 2.8초 페이드아웃, MP3 320 kbps·48 kHz 스테레오. 30초 프리뷰 6곡 + 모닝 커버 2종 + 트랙리스트·라이선스 가이드(KR/EN PDF). 시리즈 1탄 Midnight Desk(MD–001)와 세트.",
+        "price": "$7.90 · 9,900원",
+        "img": "/shop-img/cover-daylight-cafe.jpg",
+        "audio": [
+            ("01", "Morning Sunlight Latte", "/shop-audio/daylight-cafe-01_morning_sunlight_latte.mp3"),
+            ("02", "Bakery Corner Guitar", "/shop-audio/daylight-cafe-02_bakery_corner_guitar.mp3"),
+            ("03", "Fresh Linen Desk", "/shop-audio/daylight-cafe-03_fresh_linen_desk.mp3"),
+            ("04", "Sunday Brunch Rhodes", "/shop-audio/daylight-cafe-04_sunday_brunch_rhodes.mp3"),
+            ("05", "Green Tea Terrace", "/shop-audio/daylight-cafe-05_green_tea_terrace.mp3"),
+            ("06", "Afternoon Flow State", "/shop-audio/daylight-cafe-06_afternoon_flow_state.mp3"),
+        ],
+        "buy": [
+            ("Ko-fi", "KOFI_MD002_PLACEHOLDER"),
+            ("Payhip", "PAYHIP_MD002_PLACEHOLDER"),
+            ("네이버 스마트스토어 9,900원", "SMARTSTORE_MD002_PLACEHOLDER"),
+        ],
+        "note": "MD–002 · 아침 햇살 브런치 카페 무드(세이지 민트 + 버터 옐로우) · 시리즈 Vol.1 Midnight Desk와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
     {
         "tag": "Ko-fi · Payhip · Gumroad · 번들",
@@ -1064,8 +1088,8 @@ CSS = """
   .pcard p.d{margin:0; font-size:13.5px; line-height:1.65; color:var(--muted)}
   .pcard .price{font-size:13px; font-weight:900; color:var(--fg)}
   .pcard .buys{display:flex; flex-wrap:wrap; gap:7px; margin-top:2px}
-  .pcard .buys a{display:inline-flex; align-items:center; gap:5px; font-size:12.5px; font-weight:800; text-decoration:none;
-    padding:8px 12px; border-radius:10px; background:var(--accent, #ffd21e); color:#14140f}
+  .pcard .buys a{display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:12.5px; font-weight:800; text-decoration:none;
+    min-height:44px; padding:10px 14px; border-radius:10px; background:var(--accent, #ffd21e); color:#14140f}
   .pcard .buys a.ghost{background:transparent; color:var(--fg); border:1px solid var(--line, #2a2d34)}
   .pcard .note{margin:0; font-size:12px; line-height:1.6; color:var(--muted); opacity:.9}
   .pcard .paudio{display:grid; gap:5px; margin:2px 0 0; padding:10px 11px; border-radius:12px; border:1px solid var(--line, #2a2d34); background:rgba(255,255,255,.03)}
@@ -1073,8 +1097,8 @@ CSS = """
   .pcard .pa-row{display:grid; grid-template-columns:22px 1fr auto; align-items:center; gap:7px}
   .pcard .pa-row .pa-n{font-size:11px; font-weight:800; color:var(--muted)}
   .pcard .pa-row .pa-t{font-size:11.5px; font-weight:700; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .pcard .pa-row audio{height:28px; width:170px; max-width:46vw}
-  @media(max-width:520px){.pcard .pa-row{grid-template-columns:22px 1fr}.pcard .pa-row audio{grid-column:2 / -1; width:100%}}
+  .pcard .pa-row audio{height:32px; width:170px; max-width:46vw}
+  @media(max-width:520px){.pcard .pa-row{grid-template-columns:22px 1fr; row-gap:2px}.pcard .pa-row audio{grid-column:2 / -1; width:100%; max-width:100%; height:40px}}
   .chans{display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0; margin:0; list-style:none}
   @media(min-width:720px){.chans{grid-template-columns:repeat(4,1fr)}}
   .chans a{display:block; padding:13px 14px; border-radius:14px; border:1px solid var(--line, #2a2d34);
@@ -1392,6 +1416,7 @@ HERO_ITEMS = [
         "smartstore": "https://smartstore.naver.com/minidata_life/products/13968802425",
         "payhip": "https://payhip.com/b/PZk2l",
         "kofi": "https://ko-fi.com/s/65e151ac33",
+        "gumroad": "https://minidata.gumroad.com/l/custom-pet-couple-watercolor-portrait",
     },
     {
         "rank": "BEST 05",
