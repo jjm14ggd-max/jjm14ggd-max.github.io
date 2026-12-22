@@ -1145,7 +1145,17 @@ CSS = """
   .shop2030 .shop-hero-2030 .hero-lead{margin:0 0 20px; max-width:46em; color:#4E5968; font-size:15.5px; line-height:1.72}
   .bgrid{display:grid; grid-template-columns:1fr; gap:14px}
   @media(min-width:620px){.bgrid{grid-template-columns:1fr 1fr}}
-  @media(min-width:1020px){.bgrid{grid-template-columns:repeat(4,1fr); gap:14px}}
+  @media(min-width:1020px){.bgrid{grid-template-columns:repeat(3,1fr); gap:14px}}
+  @media(min-width:1180px){
+    .bgrid{grid-template-columns:repeat(5,1fr); gap:12px}
+    .bcard .bbody{padding:12px 12px 13px; gap:5px}
+    .bcard h3{font-size:15px}
+    .bcard .bbenefit{font-size:12px; line-height:1.55}
+    .bcard .bprice strong{font-size:18px}
+    .bcard .bprice span{font-size:11px}
+    .bcard .bbtn{font-size:11px; min-height:32px; padding:6px 6px}
+    .bcard .blabel{width:34px; font-size:10px}
+  }
   .bcard{display:flex; flex-direction:column; background:#FFFFFF; border:1px solid #E5E8EB; border-radius:20px; overflow:hidden;
     box-shadow:0 1px 2px rgba(16,30,48,.04), 0 10px 28px -18px rgba(16,30,48,.18);
     transition:transform .22s ease, box-shadow .22s ease, border-color .22s ease}
@@ -1374,6 +1384,19 @@ HERO_ITEMS = [
         "payhip": "https://payhip.com/b/PZk2l",
         "kofi": "https://ko-fi.com/s/65e151ac33",
     },
+    {
+        "rank": "BEST 05",
+        "kicker": "2027 신년 갓생 · 머니 플랜",
+        "title": "2027 갓생·머니 플랜 올인원 플래너",
+        "benefit": "하이퍼링크 PDF 90쪽(53주 주간 플랜·12개월 캘린더·습관 트래커) + 자동 집계 엑셀 5시트(수식 894개·차트 3종) + 빈양식·빠른 시작 가이드 8쪽.",
+        "price": "$8.90",
+        "kr": "스마트스토어 12,900원",
+        "img": "/shop-img/cover-godsaeng-planner-2027.jpg",
+        "alt": "2027 갓생·머니 플랜 올인원 플래너 표지",
+        "smartstore": "https://smartstore.naver.com/minidata_life/products/13968973585",
+        "payhip": "https://payhip.com/b/dDJKx",
+        "kofi": "https://ko-fi.com/s/384f05273a",
+    },
 ]
 
 
@@ -1418,8 +1441,8 @@ def _hero_2030():
     return (
         '<section class="shop-hero shop-hero-2030" id="bestsellers">'
         '<p class="eyebrow">MINIDATA SHOP · 2030 BESTSELLER</p>'
-        '<h1>지금 가장 많이 찾는<br><em>주력 4종</em></h1>'
-        '<p class="hero-lead">20·30대가 실제로 담아 가는 4가지. 표지를 누르면 해외 Payhip 페이지로 열리고, '
+        '<h1>지금 가장 많이 찾는<br><em>주력 5종</em></h1>'
+        '<p class="hero-lead">20·30대가 실제로 담아 가는 5가지. 표지를 누르면 해외 Payhip 페이지로 열리고, '
         '아래 버튼에서 <b>국내 스마트스토어</b>와 <b>해외 Payhip·Ko-fi</b>를 나눠 바로 구매할 수 있어요.</p>'
         '<div class="bgrid">' + "".join(cards) + '</div>'
         '</section>'
@@ -1472,9 +1495,9 @@ def _feature():
 
 
 def render_shop(page, url_path):
-    title = "샵 — 지금 가장 많이 찾는 주력 4종 | 미니데이터"
+    title = "샵 — 지금 가장 많이 찾는 주력 5종 | 미니데이터"
     desc = ("2027 연말정산·신혼부부 절세 올인원 팩, 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트, "
-            "Midnight Desk 로파이 6곡, 커스텀 반려동물·커플 수채화 초상화 — 20·30대가 가장 많이 찾는 주력 4종과 "
+            "Midnight Desk 로파이 6곡, 커스텀 반려동물·커플 수채화 초상화, 2027 갓생·머니 플랜 올인원 플래너 — 20·30대가 가장 많이 찾는 주력 5종과 "
             "68세트 캐릭터 스티커·다꾸·문서 템플릿·무료 도구를 한 페이지에서. 국내 스마트스토어·해외 Payhip·Ko-fi.")
     url = "https://jjm14ggd-max.github.io/shop/"
 
