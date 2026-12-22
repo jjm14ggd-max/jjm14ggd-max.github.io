@@ -349,6 +349,19 @@ KMONG_KITS = [
 
 PLAYBOOK = [
     {
+        "tag": "새 자료 · MINIDATA LIFE Vol. 02 · 할인 쿠폰 & 이벤트 카드 템플릿 20종 · PPTX 20장 편집본 + PNG 20장 + 스토리 8장 + 가이드 10쪽 · 확인일 2026-12-22",
+        "img": "/shop-img/cover-life-vol02-coupon-20.jpg",
+        "title": "할인 쿠폰 & 이벤트 카드 템플릿 20종 — MINIDATA LIFE Vol. 02 (PPTX 20장 + PNG 20장 + 스토리 8장 + 가이드 10쪽) ($5.99)",
+        "desc": "쿠폰 카드를 새로 디자인하지 말고, 글자·금액·기간만 바꿔 30초 만에. 광원 1개·보케·4각 스파클·그라디언트 티켓 노치 카드·반투명 띠지 7원칙으로 만든 20종(5 레이아웃 × 4 팔레트). 회원가입 쿠폰(4,000원) · 시즌 타임세일(50%) · 1+1 오픈 이벤트 · 무료배송 첫구매 웰컴 · 팔로우·리뷰 감사 쿠폰(10%). PPTX 20장(1080×1080, 모든 문구 텍스트 상자 편집 가능) + PNG 20장 + 스토리 1080×1920 8장 + 가이드 PDF 10쪽 + Pretendard 폰트 5종. 상업용 사용 가능(재판매·재배포 금지).",
+        "price": "$5.99",
+        "buy": [
+            ("Ko-fi", "https://ko-fi.com/s/3fc458079b"),
+            ("Payhip", "https://payhip.com/b/w1uUq"),
+            ("네이버 스마트스토어 (9,900원)", "https://smartstore.naver.com/minidata_life/products/13969676738"),
+        ],
+        "note": "2026년 12월 22일 확인. 5 레이아웃 × 4 팔레트(블랙틸·크림코랄·네이비시안·세이지버터) = 20장. DOM 겹침 0·넘침 0, 개인정보 0건, ZIP 19.4MB(PPTX 20장·PNG 28장·가이드 10쪽·폰트 5종). 스마트스토어는 주문 시 ZIP을 이메일·톡톡으로 수동 발송합니다.",
+    },
+    {
         "tag": "새 자료 · MINIDATA FINANCE Vol. 03 · 고정비·구독료 누수 다이어트 키트 · 가이드북 32쪽 + 자동 트래커 엑셀 5시트 + 웹 누수 진단기 · 확인일 2026-12-22",
         "img": "/shop-img/cover-finance-vol03-fixed-cost-kit.jpg",
         "title": "고정비·구독료 누수 다이어트 키트 — MINIDATA FINANCE Vol. 03 (가이드북 32쪽 + 자동 트래커 엑셀 5시트 + 웹 누수 진단기) ($8.90)",
@@ -1454,7 +1467,9 @@ EDITORIAL_SERIES = [x for x in PLAYBOOK if ("탈(脫)-AI 인스타·블로그 �
     or "첫 3초에 멈추게 하는 문장 100" in x["title"] or "결제 버튼을 누르게 하는 문장 60" in x["title"])][:3]
 
 
-FINANCE_SERIES = [PLAYBOOK[0]] + [x for x in PLAYBOOK if ("MINIDATA FINANCE Vol. 02" in x["title"] or "연말정산 · 신혼부부 절세 올인원 팩" in x["title"])][:2]
+FINANCE_SERIES = [x for x in PLAYBOOK if "MINIDATA FINANCE Vol. 03" in x["title"]][:1] + [x for x in PLAYBOOK if ("MINIDATA FINANCE Vol. 02" in x["title"] or "연말정산 · 신혼부부 절세 올인원 팩" in x["title"])][:2]
+
+LIFE_SERIES = [x for x in PLAYBOOK if "MINIDATA LIFE" in x["title"]][:3]
 
 
 def _buy_links(buys, primary_count=1):
@@ -1729,7 +1744,7 @@ def _feature():
 
 def render_shop(page, url_path):
     title = "샵 — 지금 가장 많이 찾는 주력 5종 | 미니데이터"
-    desc = ("월급 자동관리·통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02), 2027 연말정산·신혼부부 절세 올인원 팩, 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트, "
+    desc = ("할인 쿠폰 & 이벤트 카드 템플릿 20종(MINIDATA LIFE Vol.02), 월급 자동관리·통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02), 2027 연말정산·신혼부부 절세 올인원 팩, 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트, "
             "Midnight Desk 로파이 6곡, 커스텀 반려동물·커플 수채화 초상화, 2027 갓생·머니 플랜 올인원 플래너 — 20·30대가 가장 많이 찾는 주력 5종과 "
             "68세트 캐릭터 스티커·다꾸·문서 템플릿·무료 도구를 한 페이지에서. 국내 스마트스토어·해외 Payhip·Ko-fi.")
     url = "https://jjm14ggd-max.github.io/shop/"
@@ -1782,6 +1797,12 @@ def render_shop(page, url_path):
     {_cards(FINANCE_SERIES, url_path)}
   </section>
 
+  <section class="shop-sec" id="life-series">
+    <h2>MINIDATA LIFE — 할인 쿠폰 &amp; 이벤트 카드 템플릿 (Vol.02)</h2>
+    <p class="sec-sub">광원 1개·티켓 노치 카드·4가지 톤 팔레트의 <b>할인 쿠폰 &amp; 이벤트 카드 20종</b>. 글자·금액·기간만 바꿔 30초 만에 내 가게 쿠폰 카드로 — PPTX 편집본 20장 + PNG 20장 + 스토리 8장 + 가이드 10쪽.</p>
+    {_cards(LIFE_SERIES, url_path)}
+  </section>
+
   <section class="shop-sec" id="feature">
     <h2>🎁 무료 샘플 $0 → 대표 8종 올인원 번들 $9.90 (10건 한정)</h2>
     <p class="sec-sub">달이 아기 해달 <b>무료 샘플 8컷($0)</b>으로 먼저 써보고, 마음에 들면 8종 192컷 <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정)로 담으세요.</p>
@@ -1796,7 +1817,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec">
     <h2>새 자료 — 캐릭터 스티커·다꾸·문서 템플릿 전체 보기</h2>
-    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 고정비·구독료 누수 다이어트 키트(MINIDATA FINANCE Vol.03, 가이드북 PDF 32쪽 + 자동 트래커 엑셀 5시트·수식 365개·차트 2종 + 웹 누수 진단기 /shop/fixed_cost_calc.html), 월급 자동관리 &amp; 통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02, 가이드북 PDF 31쪽 + 자동 계산 엑셀 5시트·수식 385개·차트 3종 + 인터랙티브 웹 계산기 /shop/salary_split_calc.html), 커스텀 반려동물·커플 수채화 초상화 주문권(사진 한 장 → 인스타 프사·폰 배경화면 9:16 완성, 스타일 6종·수정 2회·4~5일, 투명 PNG 300dpi + 배경화면 + 프로필 아이콘), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
+    <p class="sec-sub">전부 직접 만들고 실측한 자료입니다. 할인 쿠폰 &amp; 이벤트 카드 템플릿 20종(MINIDATA LIFE Vol.02, PPTX 20장 + PNG 20장 + 스토리 8장 + 가이드 10쪽), 고정비·구독료 누수 다이어트 키트(MINIDATA FINANCE Vol.03, 가이드북 PDF 32쪽 + 자동 트래커 엑셀 5시트·수식 365개·차트 2종 + 웹 누수 진단기 /shop/fixed_cost_calc.html), 월급 자동관리 &amp; 통장 쪼개기 올인원 키트(MINIDATA FINANCE Vol.02, 가이드북 PDF 31쪽 + 자동 계산 엑셀 5시트·수식 385개·차트 3종 + 인터랙티브 웹 계산기 /shop/salary_split_calc.html), 커스텀 반려동물·커플 수채화 초상화 주문권(사진 한 장 → 인스타 프사·폰 배경화면 9:16 완성, 스타일 6종·수정 2회·4~5일, 투명 PNG 300dpi + 배경화면 + 프로필 아이콘), 탈(脫)-AI 인스타·블로그 실전 콘텐츠 키트(AI 티 나는 12패턴과 제거 공식·릴스 3초 훅 30선·Before/After 16쌍·협찬 문장 20선·30일 캘린더, 가이드북 PDF 35쪽 + 프롬프트 40선 HTML·MD + 엑셀 6시트 수식 971셀 오류 0건), 2027 연말정산 · 신혼부부 절세 올인원 팩(2026년 귀속 기준, 혼인세액공제·맞벌이 월세·고향사랑 40%까지 반영, 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트·수식 194개 차트 2종, 오류 0건 검산), 신혼·결혼 준비 예산 &amp; 체크리스트 올인원 팩(엑셀 13시트 + 가이드 PDF 18쪽 + 체크리스트 PDF 4쪽 + 노션 템플릿), 폰 &amp; 아이패드 배경화면 + 아이콘 세트(배경 18종 + 아이콘 53종 + 3분 가이드), 릴스·쇼츠 썸네일 &amp; 자막 템플릿 팩(썸네일 30종 + 투명 에셋 43종 + 카피 공식 30선 PDF 19쪽), 의왕역 SK VIEW 특공 84m² 실제 당첨 팩, 부동산 매매·전세·임장 올인원 팩, AI 실무 프롬프트 150선, 2027 새해 목표·습관 트래커, 2026 가계부 대시보드, 경력직 이직 키트, 월급 방어·연말정산 키트, 부업 파이프라인 기록.</p>
     {_cards(PLAYBOOK, url_path)}
   </section>
 
