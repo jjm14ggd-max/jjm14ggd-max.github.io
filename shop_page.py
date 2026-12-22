@@ -937,11 +937,11 @@ AUDIO = [
             ("06", "Afternoon Flow State", "/shop-audio/daylight-cafe-06_afternoon_flow_state.mp3"),
         ],
         "buy": [
-            ("Ko-fi", "KOFI_MD002_PLACEHOLDER"),
-            ("Payhip", "PAYHIP_MD002_PLACEHOLDER"),
-            ("네이버 스마트스토어 9,900원", "SMARTSTORE_MD002_PLACEHOLDER"),
+            ("Ko-fi", "https://ko-fi.com/s/b233ee1386"),
+            ("Payhip", "https://payhip.com/b/7dMJx"),
+            ("네이버 스마트스토어 9,900원", "https://smartstore.naver.com/minidata_life/products/13969351338"),
         ],
-        "note": "MD–002 · 아침 햇살 브런치 카페 무드(세이지 민트 + 버터 옐로우) · 시리즈 Vol.1 Midnight Desk와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip·Ko-fi ZIP 4파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
+        "note": "MD–002 · 아침 햇살 브런치 카페 무드(세이지 민트 + 버터 옐로우) · 시리즈 Vol.1 Midnight Desk와 세트 · 로열티프리(개인·상업·수익화 영상 OK) · Payhip ZIP 4파트 / Ko-fi ZIP 8파트 · 스마트스토어는 주문 후 판매자센터에서 다운로드 링크 발송",
     },
     {
         "tag": "Ko-fi · Payhip · Gumroad · 번들",
