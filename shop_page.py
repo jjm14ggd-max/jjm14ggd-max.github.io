@@ -1737,6 +1737,9 @@ def _hero_2030():
         '<p class="l30-t"><span class="l30-chip">🎟️ LAUNCH30 · 30% OFF</span>'
         'Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력 → '
         '연말정산 팩 <s>$9.90</s> <strong>$6.93</strong> · FINANCE 번들 <s>$14.90</s> <strong>$10.43</strong> · EDITORIAL 번들 <s>$14.90</s> <strong>$10.43</strong></p>'
+        '<p class="l30-t"><span class="l30-chip" style="background:#0E9F6E">🎁 무료 이벤트</span>'
+        '<a href="/posts/2026-12-23-sticker-free-sample-free20-line66-catalog/" style="color:inherit"><b>손그림 스티커 8종 192컷(jXiGP) 선착순 10명 한정 무료(FREE20)</b></a> + '
+        '마감 후에도 <a href="https://payhip.com/b/zmFWw" target="_blank" rel="noopener" style="color:inherit"><b>달이 8컷 무료 샘플(zmFWw)</b></a> 상시 무료 →</p>'
         '<p class="l30-n">📱 모바일은 PayPal 권장 · 카드 결제는 PC 브라우저에서도 가능</p>'
         '</div>'
         '<div class="bgrid">' + "".join(cards) + '</div>'
@@ -1854,7 +1857,7 @@ def render_shop(page, url_path):
 
   <section class="shop-sec" id="feature">
     <h2>🎁 무료 샘플 $0 → 대표 8종 올인원 번들 $9.90 (10건 한정)</h2>
-    <p class="sec-sub">달이 아기 해달 <b>무료 샘플 8컷($0)</b>으로 먼저 써보고, 마음에 들면 8종 192컷 <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정)로 담으세요.</p>
+    <p class="sec-sub">달이 아기 해달 <b>무료 샘플 8컷($0)</b>으로 먼저 써보고, 마음에 들면 8종 192컷 <b>올인원 번들 $9.90</b>(정가 $31.92 · 70% OFF · 첫 10건 한정)로 담으세요. <a href="/posts/2026-12-23-sticker-free-sample-free20-line66-catalog/"><b>🎁 선착순 10명 한정 무료 쿠폰 FREE20 이벤트 안내 →</b></a></p>
     {feature}
   </section>
 
