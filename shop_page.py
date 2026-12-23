@@ -1740,7 +1740,7 @@ def _hero_2030():
         '<p class="l30-t"><span class="l30-chip" style="background:#0E9F6E">🎁 무료 이벤트</span>'
         '<a href="/posts/2026-12-23-sticker-free-sample-free20-line66-catalog/" style="color:inherit"><b>손그림 스티커 8종 192컷(jXiGP) 선착순 10명 한정 무료(FREE20)</b></a> + '
         '마감 후에도 <a href="https://payhip.com/b/zmFWw" target="_blank" rel="noopener" style="color:inherit"><b>달이 8컷 무료 샘플(zmFWw)</b></a> 상시 무료 →</p>'
-        '<p class="l30-n">📱 모바일은 PayPal 권장 · 카드 결제는 PC 브라우저에서도 가능</p>'
+        '<p class="l30-n">💳 PayPal · 직불/신용카드 결제 지원</p>'
         '</div>'
         '<div class="bgrid">' + "".join(cards) + '</div>'
         '</section>'
