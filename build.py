@@ -715,6 +715,10 @@ def render_index(posts):
       <a class="btn btn-ghost" href="/tools/">무료 도구 7종</a>
       <a class="btn btn-ghost" href="/roadmap/">커리어 노선도</a>
       <a class="btn btn-ghost" href="/portfolio/summary/">1장 요약</a></p>
+    <p class="hero-promo">
+      <a class="hero-promo-calc" href="/shop/rent_tax_calc.html">🧮 무료 월세 세액공제 계산기 →</a>
+      <a class="hero-promo-coupon" href="/shop/">🎟️ LAUNCH30 30% OFF · 주력 3종 →</a>
+    </p>
     <div class="hero-meta">
       <span>최근 업데이트 {human_date(latest)}</span>
       <span class="dot"></span>

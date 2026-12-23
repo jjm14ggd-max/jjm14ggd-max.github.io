@@ -1619,6 +1619,46 @@ html[data-theme="dark"] .post-body .post-cta .post-cta-btn.primary {
 .hero-cta .btn {
   margin-top: 0;
 }
+.hero-promo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.hero-promo a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  transition: border-color .15s ease, filter .15s ease;
+}
+.hero-promo-calc {
+  background: var(--accent);
+  color: #fff;
+}
+.hero-promo-calc:hover {
+  filter: brightness(1.06);
+}
+.hero-promo-coupon {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-line);
+}
+.hero-promo-coupon:hover {
+  filter: none;
+  border-color: var(--accent);
+}
+@media (max-width: 520px) {
+  .hero-promo { gap: 6px; }
+  .hero-promo a { font-size: 13px; padding: 7px 12px; }
+}
 @media (min-width: 760px) {
   .pf-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
