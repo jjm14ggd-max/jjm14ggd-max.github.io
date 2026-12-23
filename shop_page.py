@@ -510,6 +510,7 @@ PLAYBOOK = [
         "title": "2027 연말정산 · 신혼부부 절세 올인원 팩 — 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트 ($9.90)",
         "desc": "2026년 귀속(2027년 1~2월 정산) 기준. 혼인세액공제(1인당 50만원), 맞벌이 월세 17%/15%, 출산·입양 세액공제, 주택청약·전세대출·주택담보대출, 신용카드 25% 문턱·2026년 자녀 수 한도, 연금저축·IRP 900만원, 고향사랑기부금 40% 구간, 의료비 3%·난임 30%·산후조리원 200만원, 교육비 2026년 확대, 보험료·표준세액공제까지. 가이드북 A4 38쪽(PART 1~8+부록, 실전 Q&A 20, 놓치기 쉬운 7가지 실수) + 엑셀 6시트(수식 194개·차트 2종: 대시보드 환급 시뮬레이션, 신혼부부 절세체크·맞벌이 몰아주기, 월세·신용카드 계산, 연금·기부·의료비, 서류체크리스트, 세법기준·출처).",
         "price": "$9.90",
+        "coupon": "🎟️ LAUNCH30 입력 시 30% OFF → $6.93 (Payhip 결제 화면 Add coupon)",
         "buy": [
             ("Ko-fi", "https://ko-fi.com/s/c1c0eda208"),
             ("Payhip", "https://payhip.com/b/xkePy"),
@@ -1292,7 +1293,23 @@ CSS = """
   .shop2030 .shop-hero-2030 .eyebrow{margin:0 0 10px; font-size:12px; font-weight:800; letter-spacing:.14em; color:#3182F6; text-transform:uppercase}
   .shop2030 .shop-hero-2030 h1{margin:0 0 12px; font-size:clamp(32px,6.6vw,54px); line-height:1.12; letter-spacing:-.045em; font-weight:800; color:#191F28}
   .shop2030 .shop-hero-2030 h1 em{font-style:normal; color:#3182F6}
-  .shop2030 .shop-hero-2030 .hero-lead{margin:0 0 20px; max-width:46em; color:#4E5968; font-size:15.5px; line-height:1.72}
+  .shop2030 .shop-hero-2030 .hero-lead{margin:0 0 14px; max-width:46em; color:#4E5968; font-size:15.5px; line-height:1.72}
+  /* ── LAUNCH30 30% 쿠폰 안내 스트립 (2026-12-23) ── */
+  .shop2030 .l30{margin:0 0 16px; padding:13px 15px 12px; border-radius:16px; background:#F1F7FF; border:1px solid #CFE2FF; display:flex; flex-direction:column; gap:6px}
+  .shop2030 .l30 .l30-t{margin:0; font-size:13.5px; line-height:1.8; color:#191F28; font-weight:600; word-break:keep-all}
+  .shop2030 .l30 .l30-chip{display:inline-block; margin-right:6px; padding:3px 10px; border-radius:999px; background:#3182F6; color:#FFFFFF; font-size:11.5px; font-weight:900; letter-spacing:.02em; white-space:nowrap; vertical-align:1px}
+  .shop2030 .l30 .l30-t b{font-weight:900; color:#1B64DA}
+  .shop2030 .l30 .l30-t s{color:#8B95A1; font-size:12px}
+  .shop2030 .l30 .l30-t strong{color:#1B64DA; font-weight:900; font-size:14.5px}
+  .shop2030 .l30 .l30-n{margin:0; font-size:12.5px; line-height:1.5; color:#4E5968; font-weight:600; word-break:keep-all}
+  @media(max-width:420px){.shop2030 .l30{padding:12px 13px}.shop2030 .l30 .l30-t{font-size:12.5px}.shop2030 .l30 .l30-n{font-size:12px}}
+  .bcard .bcoupon{margin:0; padding:5px 8px; border-radius:9px; background:#F1F7FF; border:1px solid #CFE2FF; font-size:12px; font-weight:800; line-height:1.5; color:#1B64DA; word-break:keep-all}
+  .bcard .bcoupon strong{font-size:14px; font-weight:900; color:#1B64DA}
+  .finbanner .finb-coupon{margin:2px 0 0; padding:6px 10px; border-radius:10px; background:#EBF3FF; border:1px solid #C6DCFF; font-size:12.5px; font-weight:800; line-height:1.55; color:#1B64DA; word-break:keep-all}
+  .finbanner .finb-coupon strong{font-size:15px; font-weight:900; color:#1B64DA}
+  .edibanner .edib-coupon{margin:2px 0 0; padding:6px 10px; border-radius:10px; background:#FFEDE6; border:1px solid #FFD2C2; font-size:12.5px; font-weight:800; line-height:1.55; color:#C23A1E; word-break:keep-all}
+  .edibanner .edib-coupon strong{font-size:15px; font-weight:900; color:#C23A1E}
+  .shop2030 .pcard .pcoupon{margin:4px 0 0; padding:5px 8px; border-radius:9px; background:#F1F7FF; border:1px solid #CFE2FF; font-size:12px; font-weight:800; line-height:1.5; color:#1B64DA; word-break:keep-all}
   .bgrid{display:grid; grid-template-columns:1fr; gap:14px}
   @media(min-width:620px){.bgrid{grid-template-columns:1fr 1fr}}
   @media(min-width:1020px){.bgrid{grid-template-columns:repeat(3,1fr); gap:14px}}
@@ -1448,6 +1465,7 @@ def _finance_bundle_banner():
         '가이드북 PDF 3권 101쪽 + 자동 계산 엑셀 16시트(수식 944개) + 웹 계산기 2종을 한 번에.</p>'
         '<p class="finb-price"><span class="off">46% OFF</span><s>$27.70</s><strong>$14.90</strong>'
         '<em>스마트스토어 19,900원 · 정가 40,700원 → 51% OFF</em></p>'
+        '<p class="finb-coupon">🎟️ Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력 시 30% 추가 할인 → <strong>$10.43</strong> (정가 대비 62% OFF)</p>'
         '<div class="finb-buys">'
         f'<a class="pri" href="{FINANCE_BUNDLE_PAYHIP}" target="_blank" rel="noopener">Payhip에서 $14.90에 받기 →</a>'
         f'<a href="{FINANCE_BUNDLE_KOFI}" target="_blank" rel="noopener">Ko-fi ($14.90)</a>'
@@ -1473,6 +1491,7 @@ def _editorial_bundle_banner():
         '가이드북 PDF 3권 97쪽 + HTML 라이브러리 3종 + 엑셀 3종 12시트를 한 번에.</p>'
         '<p class="edib-price"><span class="off">44% OFF</span><s>$26.70</s><strong>$14.90</strong>'
         '<em>스마트스토어 19,900원 · 정가 38,700원 → 49% OFF</em></p>'
+        '<p class="edib-coupon">🎟️ Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력 시 30% 추가 할인 → <strong>$10.43</strong> (정가 대비 61% OFF)</p>'
         '<div class="edib-buys">'
         f'<a class="pri" href="{EDITORIAL_BUNDLE_PAYHIP}" target="_blank" rel="noopener">Payhip에서 $14.90에 받기 →</a>'
         f'<a href="{EDITORIAL_BUNDLE_KOFI}" target="_blank" rel="noopener">Ko-fi ($14.90)</a>'
@@ -1537,7 +1556,8 @@ def _cards(items, url_path):
             f'<h3>{html.escape(it["title"])}</h3>'
             f'<p class="d">{_desc_html(it["desc"])}</p>'
             f'<p class="price">{html.escape(it["price"])}</p>'
-            f'{audio_html}'
+            + (f'<p class="pcoupon">{html.escape(it["coupon"])}</p>' if it.get("coupon") else "")
+            + f'{audio_html}'
             f'<div class="buys">{_buy_links(it["buy"])}</div>'
             f'{note}'
             "</article>"
@@ -1597,6 +1617,7 @@ HERO_ITEMS = [
         "title": "2027 연말정산·신혼부부 절세 올인원 팩",
         "benefit": "혼인세액공제·맞벌이 월세 17%·연금저축 900만원까지 — 예상 환급액 자동 계산 엑셀 6시트 + 가이드북 38쪽.",
         "price": "$9.90",
+        "coupon": "$6.93",
         "kr": "스마트스토어 14,900원",
         "img": "/shop-img/cover-yearend-tax-2027.jpg",
         "alt": "2027 연말정산·신혼부부 절세 올인원 팩 표지",
@@ -1693,7 +1714,8 @@ def _hero_2030():
             f'<h3>{html.escape(it["title"])}</h3>'
             f'<p class="bbenefit">{html.escape(it["benefit"])}</p>'
             f'<p class="bprice"><strong>{html.escape(it["price"])}</strong><span>{html.escape(it["kr"])}</span></p>'
-            f'{audio}'
+            + (f'<p class="bcoupon">🎟️ <b>LAUNCH30</b> 입력 시 30% OFF → <strong>${html.escape(it["coupon"])}</strong></p>' if it.get("coupon") else "")
+            + f'{audio}'
             '<div class="bbuy">'
             '<div class="brow"><span class="blabel kr">국내</span>'
             f'<a class="bbtn kr" href="{html.escape(it["smartstore"], quote=True)}" target="_blank" rel="noopener">스마트스토어</a></div>'
@@ -1711,6 +1733,12 @@ def _hero_2030():
         '<h1>지금 가장 많이 찾는<br><em>주력 5종</em></h1>'
         '<p class="hero-lead">20·30대가 실제로 담아 가는 5가지. 표지를 누르면 해외 Payhip 페이지로 열리고, '
         '아래 버튼에서 <b>국내 스마트스토어</b>와 <b>해외 Payhip·Ko-fi·Gumroad</b>를 나눠 바로 구매할 수 있어요.</p>'
+        '<div class="l30" role="note">'
+        '<p class="l30-t"><span class="l30-chip">🎟️ LAUNCH30 · 30% OFF</span>'
+        'Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력 → '
+        '연말정산 팩 <s>$9.90</s> <strong>$6.93</strong> · FINANCE 번들 <s>$14.90</s> <strong>$10.43</strong> · EDITORIAL 번들 <s>$14.90</s> <strong>$10.43</strong></p>'
+        '<p class="l30-n">📱 모바일은 PayPal 권장 · 카드 결제는 PC 브라우저에서도 가능</p>'
+        '</div>'
         '<div class="bgrid">' + "".join(cards) + '</div>'
         '</section>'
     )
