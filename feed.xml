@@ -6,7 +6,862 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Tue, 22 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Wed, 23 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <item>
+    <title>2027 월급 자동관리 &amp; 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/</guid>
+    <pubDate>Wed, 23 Dec 2026 09:00:00 +0900</pubDate>
+    <description>2027년 1월 한 달을 4주로 나눠 고정비·구독료 누수 점검 → 통장 쪼개기·자동이체 세팅 → 해지·결합 신청을 끝내는 월급 자동관리 가이드. 고정비 비율 30% 기준선, 2026년 12월 요금 기준 누수 점검표, 무료 누수 진단기와 월급 자동배분 계산기 사용법, 급여일 D+1~D+3 자동이체 타임라인, 15항목 체크리스트와 흔한 실수까지 정리했습니다. 투자·세무 자문이 아니며 예시 숫자는 가상입니다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>2027 월급·고정비 셋업 가이드 ① · 필명 미니데이터</strong><br />
+기준일: 2026-12-23 · 2027년 1월 1일(금) ~ 1월 31일(일) · 2026년 12월 공개 요금·제도 기준, 2027.1.1 시행분까지 반영<br />
+일반 정보이며 투자·세무·법률 자문이 아닙니다. 아래 예시 숫자·가구는 모두 가상의 참고값이고, 요금·할인·환불 조건은 서비스·카드사 사정에 따라 바뀔 수 있습니다. 글 아래에 제가 만든 키트를 소개하는 부분이 포함되어 있습니다.<br />
+요약: 2027년 1월은 <strong>점검 → 자동이체 → 실행</strong> 순서로 끝냅니다. 1주차에 고정비·구독료 누수를 찾고, 2주차에 통장 4·6칸과 급여일 D+1~D+3 자동이체를 세팅하고, 3~4주차에 해지·다운그레이드·결합 신청을 마무리하면 됩니다.</p>
+</blockquote>
+<div class="post-cta" role="note" aria-label="MINIDATA FINANCE 3부작 올인원 번들 안내">
+<p class="post-cta-kicker">🎟️ LAUNCH30 · 30% OFF</p>
+<p class="post-cta-title">이 가이드의 계산기 2종과 3권을 한 번에 — <strong>MINIDATA FINANCE 3부작 올인원 번들</strong></p>
+<p class="post-cta-sub">연말정산·신혼 절세(Vol.01) + 월급 자동관리(Vol.02) + 고정비 누수 다이어트(Vol.03) · 가이드북 PDF 3권 101쪽 + 자동 계산 엑셀 16시트 + 웹 계산기 2종</p>
+<p class="post-cta-price"><s>$14.90</s> → <strong>$10.43</strong> <span class="post-cta-code">쿠폰 LAUNCH30</span> <span class="post-cta-off">정가 $27.70 대비 62% OFF</span></p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">Payhip에서 $10.43에 받기 →</a><a class="post-cta-btn" href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">스마트스토어 19,900원</a><a class="post-cta-btn" href="https://ko-fi.com/s/811add56c9" target="_blank" rel="noopener">Ko-fi $14.90</a></p>
+<p class="post-cta-note">📱 모바일은 PayPal 결제 권장 · 카드 결제는 PC 브라우저에서도 가능 · Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력</p>
+</div>
+
+<hr />
+<h2 id="0-한눈에-보기--2027년-1월-4주-셋업-캘린더">0. 한눈에 보기 — 2027년 1월 4주 셋업 캘린더</h2>
+<p>새해 계획을 거창하게 세울 필요 없습니다. <strong>1월 한 달, 4주, 하루 10~30분</strong>이면 월급 관리 구조를 끝낼 수 있습니다. 1월 1일(금)은 신정 공휴일이니 1주차는 1월 2일(토)부터 실행해도 됩니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>주차</th>
+<th>기간</th>
+<th>할 일</th>
+<th>무료 도구·글</th>
+<th>걸리는 시간</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1주차</td>
+<td>1/1(금)~1/7(목)</td>
+<td>카드·통신·구독 청구서로 고정비 누수 진단</td>
+<td><a href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">무료 고정비 누수 진단기</a></td>
+<td>10분</td>
+</tr>
+<tr>
+<td>2주차</td>
+<td>1/8(금)~1/14(목)</td>
+<td>통장 4·6칸 설계, 급여일 D+1~D+3 자동이체 등록</td>
+<td><a href="https://jjm14ggd-max.github.io/shop/salary_split_calc.html">무료 월급 자동배분 계산기</a></td>
+<td>15분</td>
+</tr>
+<tr>
+<td>3주차</td>
+<td>1/15(금)~1/21(목)</td>
+<td>구독 해지·다운그레이드, iOS→웹 결제, 선택약정·결합 신청</td>
+<td><a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">숨은 구독료·통신비·배달팁 누수 점검표</a></td>
+<td>30분</td>
+</tr>
+<tr>
+<td>4주차</td>
+<td>1/22(금)~1/31(일)</td>
+<td>다음 급여일 자동이체 확인, 아낀 돈 이체, 2월 예산 확정</td>
+<td>이 글의 <a href="#5-4주차--확인정착-체크리스트-15">15항목 체크리스트</a></td>
+<td>10분</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>무료 계산기 2종</strong> — 설치·회원가입 없이 브라우저에서 바로 열립니다.<br />
+① <a href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">고정비 누수 진단기</a> · ② <a href="https://jjm14ggd-max.github.io/shop/salary_split_calc.html">월급 자동배분 계산기</a></p>
+</blockquote>
+<hr />
+<h2 id="1-왜-고정비-먼저-월급-구조-다음인가">1. 왜 "고정비 먼저, 월급 구조 다음"인가</h2>
+<p>통장 쪼개기부터 시작하면 보통 석 달 안에 중단합니다. 이유는 간단합니다. <strong>고정비가 얼마인지 모르는 상태에서 비율을 정하면 고정비 칸이 금세 비어 버리기</strong> 때문입니다. 그래서 순서는 항상 이렇습니다.</p>
+<ol>
+<li><strong>고정비·구독료 누수를 먼저 찾습니다.</strong> 매달 같은 날 빠져나가는 돈을 전부 적으면 "내가 쓸 수 있는 생활비"가 보입니다.</li>
+<li><strong>확인된 고정비를 기준으로</strong> 통장 칸과 자동이체 금액을 정합니다.</li>
+<li>해지·결합 신청 같은 <strong>실행</strong>을 하고, 아낀 돈을 바로 저축으로 옮깁니다.</li>
+</ol>
+<p>2027년 1월은 특히 이 순서가 잘 맞습니다. 연봉 인상·연말정산 정산·카드 갱신·구독 인상이 1~2월에 겹쳐 청구서가 바뀌기 때문에, <strong>1월 청구서가 2027년의 가장 정확한 출발점</strong>입니다. (요금·프로모션은 1월 공지로 달라질 수 있으니 내 청구서 금액을 기준으로 확인하세요.)</p>
+<h3 id="고정비-비율-기준선--월-실수령의-30">고정비 비율 기준선 — 월 실수령의 30%</h3>
+<p>여기서 고정비는 카드 사용액 전체가 아니라 <strong>매달 같은 날 비슷하게 나가는 돈</strong>(월세·관리비·통신·보험·대출·구독·렌탈 등)만 셉니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>월 실수령 (가상)</th>
+<th>30% 안정선</th>
+<th>40% 점검선</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300만원</td>
+<td>90만원</td>
+<td>120만원</td>
+</tr>
+<tr>
+<td>350만원</td>
+<td>105만원</td>
+<td>140만원</td>
+</tr>
+<tr>
+<td>400만원</td>
+<td>120만원</td>
+<td>160만원</td>
+</tr>
+<tr>
+<td>450만원</td>
+<td>135만원</td>
+<td>180만원</td>
+</tr>
+<tr>
+<td>500만원</td>
+<td>150만원</td>
+<td>200만원</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>30% 이하</strong> — 안정 구간</li>
+<li><strong>30~40%</strong> — 점검 필요 (생활비를 줄이기 전에 고정비부터)</li>
+<li><strong>40% 이상</strong> — 즉시 정리</li>
+</ul>
+<h3 id="목표를-작게-쪼개면--연-100만-원--월-83333원">목표를 작게 쪼개면 — 연 100만 원 = 월 83,333원</h3>
+<p>연 100만 원은 <strong>월 83,333원, 하루 2,740원</strong>입니다. 커피 한 잔 값이 매달 새는 셈입니다. 작은 금액도 1년으로 바꾸면 우선순위가 보입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>월 요금(2026.12 기준 예시)</th>
+<th>1년</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>배민클럽</td>
+<td>3,990원</td>
+<td>47,880원</td>
+</tr>
+<tr>
+<td>쿠팡 와우</td>
+<td>7,890원</td>
+<td>94,680원</td>
+</tr>
+<tr>
+<td>넷플릭스 스탠다드</td>
+<td>13,500원</td>
+<td>162,000원</td>
+</tr>
+<tr>
+<td>ChatGPT Plus</td>
+<td>29,000원</td>
+<td>348,000원</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="2-1주차--고정비구독료-누수-점검-10분">2. 1주차 — 고정비·구독료 누수 점검 (10분)</h2>
+<h3 id="먼저-무료-누수-진단기부터">먼저 무료 누수 진단기부터</h3>
+<p><strong>10초 무료 고정비 누수 진단기 → <a href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">jjm14ggd-max.github.io/shop/fixed_cost_calc.html</a></strong></p>
+<ul>
+<li>구독·멤버십 12종(넷플릭스·TVING·Disney+·웨이브·유튜브 프리미엄·ChatGPT Plus·Claude Pro·Google AI Pro·쿠팡 와우·네이버 멤버십·컬리멤버스·배민클럽)을 체크합니다.</li>
+<li>휴대폰·인터넷+TV·배달 주문·카드 연회비·월 카드 사용액 등을 슬라이더와 입력칸으로 내 청구서 값에 맞춥니다.</li>
+<li>결과는 <strong>연간 새는 고정비 · 월 누수 · 30일 실행 목표 · 10년 복리 기회비용(연 3/5/7%) · 항목별 분해 · 카드 연회비 손익분기 · 지금 바로 줄일 수 있는 것</strong>까지 한 화면에 나옵니다.</li>
+</ul>
+<p>진단기 기본값(예시)으로 열면 <strong>연 2,304,660원 · 월 192,055원</strong>, 10년 복리(연 5%) 28,987,766원, 30일 실행 목표 월 118,582원이 나옵니다. 내 실제 청구서 금액을 넣으면 숫자는 바로 달라집니다.</p>
+<h3 id="1주차에-챙길-서류-3장">1주차에 챙길 서류 3장</h3>
+<ol>
+<li><strong>카드 명세서</strong>(지난 3개월) — 카드사 앱에서 정기결제·자동결제 메뉴를 확인</li>
+<li><strong>휴대폰·인터넷+TV 청구서</strong> — 약정 만료일, 선택약정 25% 적용 여부, 결합할인</li>
+<li><strong>앱스토어·플레이스토어 구독 내역</strong> — 영수증에 Apple·Google로 찍히는 구독</li>
+</ol>
+<h3 id="2027년-1월에-바로-보는-5곳">2027년 1월에 바로 보는 5곳</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>볼 곳</th>
+<th>2026.12 기준 예시</th>
+<th>줄이는 법</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>유튜브 프리미엄 결제 경로</td>
+<td>iOS 앱 19,500원 vs 웹 14,900원</td>
+<td>웹으로 변경 → 연 55,200원 차이</td>
+</tr>
+<tr>
+<td>AI 구독 2개 이상</td>
+<td>ChatGPT Plus 29,000 · Claude Pro 약 30,175 · Google AI Pro 29,000원</td>
+<td>한 달만 쓰면 Go 13,000·AI Plus 7,500원</td>
+</tr>
+<tr>
+<td>쇼핑·콘텐츠 멤버십</td>
+<td>쿠팡 와우 7,890 · 네이버 멤버십 4,900 · 컬리멤버스 1,900 · 배민클럽 3,990원</td>
+<td>지난달 사용 횟수로 본전 계산</td>
+</tr>
+<tr>
+<td>통신</td>
+<td>3사 평균 36,050원 vs 알뜰폰 평균 17,570원</td>
+<td>선택약정 25% 확인, 데이터 사용량에 맞춰 조정</td>
+</tr>
+<tr>
+<td>카드 연회비</td>
+<td>15,000~20,000원/년 · 전월실적 30~40만원</td>
+<td>연회비 ÷ 혜택률 = 손익분기 사용액 확인</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>요금은 2026년 12월 공개 자료를 교차 확인한 값입니다. 2027년 1월 공지·청구서 금액이 다르면 내 금액을 기준으로 판단하세요. 15개 항목 전체는 <a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">2027 숨은 구독료·통신비·배달팁 누수 점검표</a>에 정리해 두었습니다.</p>
+</blockquote>
+<hr />
+<h2 id="3-2주차--월급-자동관리-세팅-15분">3. 2주차 — 월급 자동관리 세팅 (15분)</h2>
+<h3 id="무료-월급-자동배분-계산기">무료 월급 자동배분 계산기</h3>
+<p><strong>월 실수령액만 넣으면 6칸 금액이 나오는 계산기 → <a href="https://jjm14ggd-max.github.io/shop/salary_split_calc.html">jjm14ggd-max.github.io/shop/salary_split_calc.html</a></strong></p>
+<ul>
+<li>월 실수령액을 넣으면 <strong>6칸 통장 금액 · 추천 자동이체 날짜 · 연간 예상 저축 · 연금 세액공제 · ISA 한도 잔여 · 비상금 D-Day</strong>를 실시간으로 계산합니다.</li>
+<li>맞벌이·신혼 공동통장 공식 3종(5:5 · 소득비례 · 목표저축 우선) 비교도 같은 계산기에서 할 수 있습니다.</li>
+</ul>
+<h3 id="처음부터-6칸을-다-만들지-마세요">처음부터 6칸을 다 만들지 마세요</h3>
+<p><strong>4칸(고정비 · 생활비 · 비상금 · 저축·투자)으로 시작</strong>하고, 비상금이 월 필수지출 3개월치를 채웠을 때 목표 저축·ISA·연금을 나눠 6칸으로 확장하면 됩니다. 6칸 합계가 월 수입의 90%를 넘으면 작은 지출 하나로 자동이체가 밀릴 수 있으니 <strong>5~15%는 여유 통장</strong>에 남겨 두세요.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>칸</th>
+<th>비중 가이드</th>
+<th>추천 계좌</th>
+<th>이체일 (급여일 25일 예시)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. 고정비</td>
+<td>25~30%</td>
+<td>급여 통장(자동이체 묶음), 신혼은 공동통장</td>
+<td>D+1 (26일)</td>
+</tr>
+<tr>
+<td>2. 생활비</td>
+<td>25~30%</td>
+<td>생활비 통장 + 체크카드 1장</td>
+<td>D+1 (26일)</td>
+</tr>
+<tr>
+<td>3. 비상금</td>
+<td>5~10%</td>
+<td>파킹통장·RP형 CMA</td>
+<td>D+2 (27일)</td>
+</tr>
+<tr>
+<td>4. 목표 저축</td>
+<td>8~15%</td>
+<td>적금·주택청약종합저축</td>
+<td>D+2 (27일)</td>
+</tr>
+<tr>
+<td>5. 투자(ISA)</td>
+<td>8~15%</td>
+<td>증권사 중개형 ISA</td>
+<td>D+2 (27일)</td>
+</tr>
+<tr>
+<td>6. 연금</td>
+<td>5~10%</td>
+<td>연금저축펀드 600 + IRP 300</td>
+<td>D+3 (28일)</td>
+</tr>
+<tr>
+<td>+ 여유</td>
+<td>5~15%</td>
+<td>아무 입출금 통장</td>
+<td>D+1 (26일)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="예시--월-실수령-400만-원-가상">예시 — 월 실수령 400만 원 (가상)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>칸</th>
+<th>금액</th>
+<th>비중</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>고정비</td>
+<td>1,100,000원</td>
+<td>27.5%</td>
+</tr>
+<tr>
+<td>생활비</td>
+<td>1,000,000원</td>
+<td>25.0%</td>
+</tr>
+<tr>
+<td>비상금</td>
+<td>240,000원</td>
+<td>6.0%</td>
+</tr>
+<tr>
+<td>목표 저축</td>
+<td>400,000원</td>
+<td>10.0%</td>
+</tr>
+<tr>
+<td>ISA 투자</td>
+<td>400,000원</td>
+<td>10.0%</td>
+</tr>
+<tr>
+<td>연금</td>
+<td>320,000원</td>
+<td>8.0%</td>
+</tr>
+<tr>
+<td>+ 여유</td>
+<td>540,000원</td>
+<td>13.5%</td>
+</tr>
+<tr>
+<td><strong>합계</strong></td>
+<td><strong>4,000,000원</strong></td>
+<td><strong>100%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="2주차-5단계">2주차 5단계</h3>
+<ol>
+<li><strong>급여 통장 1개</strong>를 정합니다. (월급이 들어오는 통장)</li>
+<li>용도별 통장 4~6개를 만들고 <strong>별칭</strong>(고정비·생활비·비상금 등)을 붙입니다.</li>
+<li><strong>급여일 D+1~D+3</strong>에 자동이체를 겁니다. 급여일보다 앞에 두면 잔고 부족으로 밀립니다.</li>
+<li><strong>비상금 목표 = 월 필수지출 × 3~6개월</strong>로 잡고, 다 채울 때까지 비상금 칸을 늘립니다.</li>
+<li><strong>연금저축 600 + IRP·DC 300 = 900만원</strong> 한도는 2027년에 납입한 금액이 2027년 귀속입니다. 1월에 매달 자동이체로 세팅해 두면 12월에 몰아넣지 않아도 됩니다.</li>
+</ol>
+<blockquote>
+<p>통장 쪼개기 비율·자동이체 D-Day·신혼 공동통장 공식 3종은 <a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율</a>에 자세히 정리해 두었습니다.</p>
+</blockquote>
+<hr />
+<h2 id="4-3주차--해지다운그레이드결합-신청-30분">4. 3주차 — 해지·다운그레이드·결합 신청 (30분)</h2>
+<p>진단기에서 나온 <strong>"지금 바로 줄일 수 있는 것"</strong>부터 하나씩 실행합니다. 이번 주에 끝낼 순서는 이렇습니다.</p>
+<ol>
+<li><strong>지난달 2회 미만 사용한 구독·멤버십</strong> → 해지 또는 광고형·라이트 요금제로 변경</li>
+<li><strong>iOS 앱 결제 구독</strong> → 웹 결제로 변경 (유튜브 프리미엄 기준 연 55,200원 차이)</li>
+<li><strong>AI 구독은 하나만 남기기</strong> → 사용량이 적으면 저가 요금제(Go 13,000·AI Plus 7,500원)로</li>
+<li><strong>통신</strong> → 선택약정 25% 적용 여부 확인 → 데이터 사용량에 맞춰 요금제 조정 → 알뜰폰 24개월 총액과 비교</li>
+<li><strong>인터넷+TV</strong> → 약정 만료일 확인, 재약정·결합할인 재신청(월 3,300~16,500원)</li>
+<li><strong>카드</strong> → 연회비 ÷ 혜택률 = 손익분기 사용액 확인, 안 쓰는 카드 정리, 전월실적 제외 항목 확인</li>
+<li><strong>보험·렌탈</strong> → 중복 특약·마일리지 특약·약정 만료일 확인</li>
+<li><strong>해지한 금액은 다음 날</strong> 비상금·목표 저축 자동이체로 옮깁니다.</li>
+</ol>
+<h3 id="해지-확인-3단계">해지 확인 3단계</h3>
+<ul>
+<li>해지 완료 화면을 <strong>캡처</strong>해 둡니다.</li>
+<li><strong>다음 달 청구서</strong>에서 빠졌는지 확인합니다.</li>
+<li>카드사·통신사 <strong>자동결제 목록</strong>에서 삭제됐는지 확인합니다.</li>
+</ul>
+<h3 id="아낀-돈의-10년-복리-가정">아낀 돈의 10년 복리 (가정)</h3>
+<p>연 100만 원을 10년간 연 5% 복리로 굴리면 <strong>12,577,893원</strong>이 됩니다(수익률은 가정이며 보장이 아닙니다). 중요한 건 금액이 아니라 <strong>해지한 다음 날 바로 다른 계좌로 옮기는 것</strong>입니다. 그대로 두면 한 달 뒤 다시 쓰게 됩니다.</p>
+<blockquote>
+<p>해지 경로·환불 조건 12개 서비스, 유지·공유·해지 판단 기준은 <a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">숨은 구독료·통신비·배달팁 누수 점검표</a>에서 확인하세요.</p>
+</blockquote>
+<hr />
+<h2 id="5-4주차--확인정착-체크리스트-15">5. 4주차 — 확인·정착 체크리스트 15</h2>
+<ul>
+<li>[ ] 카드 명세서·휴대폰·구독 청구서 3종을 한곳에 모았다</li>
+<li>[ ] 무료 누수 진단기로 <strong>연간 새는 고정비</strong>를 확인했다</li>
+<li>[ ] 안 쓰는 구독·멤버십 1개 이상을 해지했다</li>
+<li>[ ] iOS 앱 결제 구독을 웹 결제로 바꿨다</li>
+<li>[ ] 멤버십은 지난달 사용 횟수로 본전 계산을 했다</li>
+<li>[ ] 선택약정 25%·인터넷 결합할인을 확인하거나 신청했다</li>
+<li>[ ] 카드 연회비 손익분기 사용액을 계산했다</li>
+<li>[ ] <strong>고정비 비율(월 실수령 대비 30%)</strong>을 확인했다</li>
+<li>[ ] 급여 통장과 용도별 통장을 분리했다</li>
+<li>[ ] 급여일 <strong>D+1~D+3</strong> 자동이체를 등록했다</li>
+<li>[ ] 비상금 목표(월 필수지출 3~6개월)를 정했다</li>
+<li>[ ] 연금저축 600 + IRP 300 한도를 확인하고 자동이체를 걸었다</li>
+<li>[ ] 해지 완료 캡처와 다음 달 청구서 확인 일정을 잡았다</li>
+<li>[ ] 아낀 돈을 다음 날 저축 자동이체로 옮겼다</li>
+<li>[ ] 2월 급여일 자동이체가 정상 실행되는지 확인할 일정을 잡았다</li>
+</ul>
+<hr />
+<h2 id="6-흔히-하는-실수-6가지">6. 흔히 하는 실수 6가지</h2>
+<ol>
+<li><strong>통장부터 만들고 고정비를 모른다</strong> — 고정비 칸이 비어 자동이체가 밀립니다.</li>
+<li><strong>비상금 없이 ISA·연금부터 넣는다</strong> — 예상치 못한 지출이 생기면 해지·중도인출로 이어집니다.</li>
+<li><strong>자동이체 날짜가 급여일보다 앞에 있다</strong> — 급여일 D+1~D+3에 건다.</li>
+<li><strong>생활비 통장에 카드 여러 장을 연결한다</strong> — 체크카드 1장으로 고정합니다.</li>
+<li><strong>해지한 돈을 그대로 둔다</strong> — 다음 날 비상금·목표 저축으로 옮깁니다.</li>
+<li><strong>고정비 비율을 카드 사용액 전체로 착각한다</strong> — 매달 비슷하게 나가는 돈만 셉니다.</li>
+</ol>
+<hr />
+<h2 id="7-자주-묻는-질문">7. 자주 묻는 질문</h2>
+<p><strong>Q. 꼭 1월에 해야 하나요?</strong>
+A. 언제든 시작할 수 있지만, 1월은 연봉·연말정산·구독료 인상이 겹쳐 청구서가 바뀌는 달이라 새 기준을 잡기 가장 좋습니다. 1월 한 달만 잡으면 2월부터는 확인만 하면 됩니다.</p>
+<p><strong>Q. 통장은 몇 개가 좋나요?</strong>
+A. 처음에는 <strong>4칸</strong>(고정비·생활비·비상금·저축·투자)으로 시작하고, 비상금이 3개월치를 채우면 6칸으로 확장하세요. 통장이 많을수록 관리가 어려워집니다.</p>
+<p><strong>Q. 급여일이 25일인데 자동이체는 언제 걸까요?</strong>
+A. <strong>급여일 D+1~D+3</strong>입니다. 예시 표처럼 25일 급여라면 26일 고정비·여유, 27일 비상금·목표 저축·ISA, 28일 연금 순으로 겁니다.</p>
+<p><strong>Q. 고정비 30%는 세전인가요, 세후인가요?</strong>
+A. <strong>월 실수령액(세후)</strong> 기준입니다. 카드 사용액 전체가 아니라 매달 같은 날 비슷하게 나가는 돈만 셉니다.</p>
+<p><strong>Q. 무료 계산기만으로 충분한가요?</strong>
+A. 숫자를 계산하는 데는 계산기 2종으로 충분합니다. 실행 순서·30일 캘린더·엑셀 트래커·해지 경로·협상 스크립트까지 한 파일로 갖고 싶다면 아래 3부작 번들을 보세요.</p>
+<p><strong>Q. 맞벌이·신혼 공동통장은 어떻게 나누나요?</strong>
+A. ① 5:5 ② 소득비례 ③ 목표저축 우선 세 가지 공식이 있고, 무료 월급 자동배분 계산기에서 세 공식을 나란히 비교할 수 있습니다. 자세한 내용은 <a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">6칸 통장 쪼개기 글</a>에 있습니다.</p>
+<hr />
+<h2 id="8-이-가이드의-도구를-그대로-담은--minidata-finance-3부작-번들">8. 이 가이드의 도구를 그대로 담은 — MINIDATA FINANCE 3부작 번들</h2>
+<p>글에서 쓴 무료 계산기 2종과 가이드·엑셀을 한 번에 받을 수 있게 묶었습니다.</p>
+<ul>
+<li><strong>구성</strong>: 가이드북 PDF 3권 <strong>101쪽</strong> + 자동 계산 엑셀 <strong>16시트(수식 944개)</strong> + 웹 계산기 2종</li>
+<li><strong>쓰는 순서</strong>: Vol.01로 연말정산·절세 공제를 챙기고 → Vol.02로 월급날 자동이체 구조를 잡고 → Vol.03으로 매달 새는 고정비를 정리합니다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시리즈</th>
+<th>무엇을 다루나</th>
+<th>구성</th>
+<th>개별 가격</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Vol.01 · 2027 연말정산·신혼부부 절세 올인원 팩</strong></td>
+<td>2026년 귀속 연말정산·혼인세액공제·맞벌이 월세·고향사랑기부금</td>
+<td>가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트</td>
+<td><a href="https://payhip.com/b/xkePy">$9.90 · Payhip</a> · <a href="https://smartstore.naver.com/minidata_life/products/13968718708">스마트스토어 14,900원</a></td>
+</tr>
+<tr>
+<td><strong>Vol.02 · 월급 자동관리 &amp; 통장 쪼개기 올인원 키트</strong></td>
+<td>통장 쪼개기 4·6칸, 자동이체 D-Day, 공동통장 공식 3종, 비상금·ISA·연금</td>
+<td>가이드북 PDF 31쪽 + 엑셀 5시트 + 웹 계산기</td>
+<td><a href="https://payhip.com/b/l1Eq6">$8.90 · Payhip</a> · <a href="https://smartstore.naver.com/minidata_life/products/13969395991">스마트스토어 12,900원</a></td>
+</tr>
+<tr>
+<td><strong>Vol.03 · 고정비·구독료 누수 다이어트 키트</strong></td>
+<td>구독·멤버십·통신·배달팁·카드 연회비 누수 점검과 30일 실행</td>
+<td>가이드북 PDF 32쪽 + 엑셀 5시트 + 웹 누수 진단기</td>
+<td><a href="https://payhip.com/b/0BMdf">$8.90 · Payhip</a> · <a href="https://smartstore.naver.com/minidata_life/products/13969475731">스마트스토어 12,900원</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>개별 정가 합계는 <strong>$27.70</strong>입니다. 3부작 번들은 <strong>$14.90</strong>이고, Payhip 결제 화면 <strong>Add coupon</strong>에 <code>LAUNCH30</code>을 입력하면 <strong>$10.43</strong>(정가 대비 62% OFF)입니다. 스마트스토어에서는 19,900원(정가 40,700원)입니다.</p>
+<h3 id="어디서-받을-수-있나">어디서 받을 수 있나</h3>
+<ul>
+<li><strong>Payhip (번들)</strong> → <a href="https://payhip.com/b/ThKfP">payhip.com/b/ThKfP</a> ($14.90 · <code>LAUNCH30</code> 입력 시 <strong>$10.43</strong>)</li>
+<li>네이버 스마트스토어 → <a href="https://smartstore.naver.com/minidata_life/products/13969551155">MINIDATA FINANCE 3부작 올인원 번들</a> (19,900원)</li>
+<li>Ko-fi → <a href="https://ko-fi.com/s/811add56c9">ko-fi.com/s/811add56c9</a> ($14.90)</li>
+<li>무료 고정비 누수 진단기 → <a href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">jjm14ggd-max.github.io/shop/fixed_cost_calc.html</a></li>
+<li>무료 월급 자동배분 계산기 → <a href="https://jjm14ggd-max.github.io/shop/salary_split_calc.html">jjm14ggd-max.github.io/shop/salary_split_calc.html</a></li>
+<li>통합 샵 → <a href="https://jjm14ggd-max.github.io/shop/#finance-series">jjm14ggd-max.github.io/shop/#finance-series</a></li>
+</ul>
+<p>스마트스토어는 주문 확인 후 판매자센터에서 다운로드 파일(ZIP)을 수동 발송합니다. 이 글과 파일의 숫자는 모두 가상의 예시이고, 투자·세무·법률 자문이 아닙니다. 요금·할인·환불 조건은 결제 직전 공식 안내가 우선합니다.</p>
+<hr />
+<h2 id="9-함께-보면-좋은-글">9. 함께 보면 좋은 글</h2>
+<ul>
+<li><a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">2026 귀속 신혼부부·직장인 연말정산 월세 세액공제 체크리스트</a></li>
+<li><a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율 (2027 직장인·신혼부부 무료 계산기 포함)</a></li>
+<li><a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">2027 숨은 구독료·통신비·배달팁 누수 점검표 (연 100만 원 아끼는 10초 무료 진단기 포함)</a></li>
+<li><a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a></li>
+<li><a href="/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/">2027년 갓생·월급 관리 동시에 끝내는 디지털 플래너 세팅법</a></li>
+</ul>
+<div class="post-cta" role="note" aria-label="MINIDATA FINANCE 3부작 올인원 번들 안내">
+<p class="post-cta-kicker">🎟️ LAUNCH30 · 30% OFF</p>
+<p class="post-cta-title">1월 셋업을 파일 하나로 — <strong>MINIDATA FINANCE 3부작 올인원 번들</strong></p>
+<p class="post-cta-sub">가이드북 PDF 3권 101쪽 + 자동 계산 엑셀 16시트(수식 944개) + 웹 계산기 2종 · 개별 정가 $27.70 → 번들 $14.90</p>
+<p class="post-cta-price"><s>$14.90</s> → <strong>$10.43</strong> <span class="post-cta-code">쿠폰 LAUNCH30</span> <span class="post-cta-off">정가 대비 62% OFF</span></p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">Payhip에서 $10.43에 받기 →</a><a class="post-cta-btn" href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">스마트스토어 19,900원</a><a class="post-cta-btn" href="https://ko-fi.com/s/811add56c9" target="_blank" rel="noopener">Ko-fi $14.90</a></p>
+<p class="post-cta-note">📱 모바일은 PayPal 결제 권장 · 카드 결제는 PC 브라우저에서도 가능 · Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력</p>
+</div>]]></content:encoded>
+  </item>
+  <item>
+    <title>2026 귀속 신혼부부·직장인 연말정산 월세 세액공제 체크리스트 (조건·계산·서류·맞벌이 주말부부)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-23-2026-rent-tax-credit-checklist/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-23-2026-rent-tax-credit-checklist/</guid>
+    <pubDate>Wed, 23 Dec 2026 09:00:00 +0900</pubDate>
+    <description>2026년 귀속(2027년 1~2월 정산) 월세 세액공제를 12월 31일 전에 확인할 체크리스트. 총급여 5,500만원 이하 17%·8,000만원 이하 15%, 연 1,000만원 한도, 무주택 세대주·전입신고·계약서 주소 일치·기준시가 4억원 요건과 서류 3종, 2026년부터 달라진 맞벌이 주말부부 각자 공제·다자녀 100㎡ 완화, 월세별 예시 계산, 무료 월세 세액공제 계산기까지 정리했습니다. 예시 금액은 가상입니다.</description>
+    <content:encoded><![CDATA[<blockquote>
+<p><strong>연말정산·신혼부부 절세 가이드 ② · 필명 미니데이터</strong><br />
+기준일: 2026-12-23 (Asia/Seoul) · <strong>2026년 귀속</strong>(2027년 1~2월 정산) · 근거: <strong>소득세법·조세특례제한법 제95조의2</strong>, 국세청 안내(2026.12.16 보도자료·자주묻는 Q&amp;A)<br />
+이 글은 일반 정보이며 세무 자문이 아닙니다. 아래 계산 사례와 금액은 모두 이해를 돕기 위한 <strong>예시 금액</strong>(가상)입니다. 공제 요건은 개인의 소득·세대·주택 상황에 따라 달라지니 최종 판단은 국세청(nts.go.kr)과 국세상담센터 126, 회사 연말정산 담당자에게 확인하세요.<br />
+요약: <strong>2026년 12월 31일</strong> 기준으로 ① 무주택 세대 ② 계약서 주소 = 전입신고 주소 ③ 총급여 8,000만원 이하를 확인하고, 월세는 계좌이체로 내고 <strong>주민등록등본·임대차계약서 사본·지급 증빙</strong>을 챙기면 됩니다. 월세 70만원·총급여 5,000만원이면 <strong>142만 8,000원</strong>(지방소득세 포함 157만 800원)입니다.</p>
+</blockquote>
+<div class="post-cta" role="note" aria-label="2027 연말정산·신혼부부 절세 올인원 팩 안내">
+<p class="post-cta-kicker">🎟️ LAUNCH30 · 30% OFF</p>
+<p class="post-cta-title">이 체크리스트를 조건 판정·환급액 자동 계산까지 — <strong>2027 연말정산·신혼부부 절세 올인원 팩</strong></p>
+<p class="post-cta-sub">가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트(수식 194개) · 2026년 귀속·소득세법/조세특례제한법 기준 · 예시 금액</p>
+<p class="post-cta-price"><s>$9.90</s> → <strong>$6.93</strong> <span class="post-cta-code">쿠폰 LAUNCH30</span></p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://payhip.com/b/xkePy" target="_blank" rel="noopener">Payhip에서 $6.93에 받기 →</a><a class="post-cta-btn" href="https://smartstore.naver.com/minidata_life/products/13968718708" target="_blank" rel="noopener">스마트스토어 14,900원</a><a class="post-cta-btn" href="https://ko-fi.com/s/c1c0eda208" target="_blank" rel="noopener">Ko-fi $9.90</a></p>
+<p class="post-cta-note">📱 모바일은 PayPal 결제 권장 · 카드 결제는 PC 브라우저에서도 가능 · Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력</p>
+</div>
+
+<hr />
+<h2 id="0-30초-자가진단--2026년-귀속-월세-세액공제-체크리스트">0. 30초 자가진단 — 2026년 귀속 월세 세액공제 체크리스트</h2>
+<p>월세 세액공제는 요건 하나만 어긋나도 0원이 됩니다. 아래 10줄을 먼저 확인하세요.</p>
+<ul>
+<li>[ ] <strong>2026년 12월 31일 현재 무주택 세대의 세대주</strong>다 (세대주가 주택 관련 공제를 받지 않으면 세대원도 가능)</li>
+<li>[ ] <strong>총급여 8,000만원 이하</strong>이고 종합소득금액 7,000만원 이하다</li>
+<li>[ ] 집이 <strong>국민주택규모(전용 85㎡) 이하</strong> 또는 계약일 기준 <strong>기준시가 4억원 이하</strong>다</li>
+<li>[ ] <strong>본인 또는 기본공제대상자 명의</strong>로 임대차계약을 맺었다</li>
+<li>[ ] <strong>계약서 주소와 주민등록 주소가 같고</strong>(전입신고), 그 집에 실제로 산다</li>
+<li>[ ] 월세를 <strong>계좌이체·무통장입금</strong> 등으로 내고 증빙이 있다</li>
+<li>[ ] 2026년 중에 주택을 산 적이 없다 (12월 31일 현재 유주택이면 공제 불가)</li>
+<li>[ ] 배우자·같은 주소의 직계존비속·형제자매 중 주택을 소유한 사람이 없다</li>
+<li>[ ] 월세 세액공제를 신청하면 <strong>표준세액공제(13만원)와 중복</strong>되지 않는다는 것을 안다</li>
+<li>[ ] 2027년 1~2월 회사에 낼 <strong>서류 3종</strong>을 준비했다</li>
+</ul>
+<p>특히 <strong>12월 31일 기준 무주택·전입신고</strong>는 연말이 지나면 되돌릴 수 없습니다. 오늘 확인하세요.</p>
+<p><strong>무료 월세 세액공제 계산기 → <a href="https://jjm14ggd-max.github.io/shop/rent_tax_calc.html">jjm14ggd-max.github.io/shop/rent_tax_calc.html</a></strong></p>
+<p>월세와 총급여만 넣으면 공제율(17%·15%), 연 1,000만원 한도, 예상 세액공제와 지방소득세 포함 금액을 바로 계산합니다. 맞벌이 주말부부 각자 공제 계산도 같은 페이지에 있습니다.</p>
+<p>이 글은 월세 세액공제만 다룹니다. 혼인세액공제·연금저축·고향사랑기부금 등 2026년 귀속 공제 7가지 전체는 <strong>무료 가이드 글</strong> <a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a>에 정리해 두었습니다.</p>
+<hr />
+<h2 id="1-2026년-귀속-월세-세액공제--공제율한도최대-공제액">1. 2026년 귀속 월세 세액공제 — 공제율·한도·최대 공제액</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>총급여</th>
+<th>종합소득금액</th>
+<th>공제율</th>
+<th>공제대상 월세 한도</th>
+<th>최대 세액공제</th>
+<th>지방소득세 포함 최대</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>5,500만원 이하</td>
+<td>4,500만원 이하</td>
+<td>17%</td>
+<td>연 1,000만원</td>
+<td>170만원</td>
+<td>187만원</td>
+</tr>
+<tr>
+<td>5,500만원 초과 ~ 8,000만원 이하</td>
+<td>7,000만원 이하</td>
+<td>15%</td>
+<td>연 1,000만원</td>
+<td>150만원</td>
+<td>165만원</td>
+</tr>
+<tr>
+<td>8,000만원 초과 등</td>
+<td>기준 초과</td>
+<td>대상 아님</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>공제 대상 월세는 연 1,000만원 한도</strong>입니다. "1,000만원을 돌려받는다"는 뜻이 아니라, 1,000만원까지의 월세에 공제율을 곱한다는 뜻입니다.</li>
+<li><strong>총급여</strong>는 연봉이 아니라 비과세 소득을 뺀 급여액입니다. 계약서의 연봉과 다를 수 있으니 회사 연말정산 담당자에게 본인 총급여를 확인하세요.</li>
+<li>근로소득 외 <strong>종합소득금액</strong>이 4,500만원(17% 구간)·7,000만원(15% 구간)을 넘으면 대상에서 빠집니다. 급여 외 사업·임대·금융소득이 크다면 세무 상담을 받으세요.</li>
+<li>지방소득세는 소득세액의 10%입니다. 세액공제가 142만 8,000원이면 지방소득세까지 <strong>157만 800원</strong>의 환급 효과입니다(2026년 귀속 예시 금액).</li>
+</ul>
+<hr />
+<h2 id="2-월세별-예상-공제액--2026년-귀속-예시-금액">2. 월세별 예상 공제액 — 2026년 귀속 예시 금액</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>월세 (월)</th>
+<th>연간 월세</th>
+<th>17% 구간 (총급여 5,500만원 이하)</th>
+<th>15% 구간 (총급여 5,500~8,000만원)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>40만원</td>
+<td>480만원</td>
+<td>81만 6,000원</td>
+<td>72만원</td>
+</tr>
+<tr>
+<td>50만원</td>
+<td>600만원</td>
+<td>102만원</td>
+<td>90만원</td>
+</tr>
+<tr>
+<td>60만원</td>
+<td>720만원</td>
+<td>122만 4,000원</td>
+<td>108만원</td>
+</tr>
+<tr>
+<td>70만원</td>
+<td>840만원</td>
+<td>142만 8,000원</td>
+<td>126만원</td>
+</tr>
+<tr>
+<td>80만원</td>
+<td>960만원</td>
+<td>163만 2,000원</td>
+<td>144만원</td>
+</tr>
+<tr>
+<td>90만원</td>
+<td>1,080만원 → 한도 1,000만원</td>
+<td>170만원</td>
+<td>150만원</td>
+</tr>
+</tbody>
+</table></div>
+<p>지방소득세 10%까지 포함하면 위 금액 × 1.1입니다. 예를 들어 월세 70만원·17% 구간이면 세액공제 142만 8,000원, 지방소득세 포함 <strong>157만 800원</strong>입니다. 위 표는 모두 <strong>2026년 귀속 예시 금액</strong>이며, 실제 공제액은 총급여·월세 지급액·요건 충족 여부에 따라 달라집니다.</p>
+<h3 id="계산-예시-3가지-가상의-사례">계산 예시 3가지 (가상의 사례)</h3>
+<ol>
+<li><strong>사회초년생 직장인</strong> — 총급여 4,800만원, 월세 60만원: 연 720만원 × 17% = <strong>122만 4,000원</strong> (지방소득세 포함 134만 6,400원). 12월 31일 기준 무주택 세대주, 계약서·전입 주소 일치, 기준시가 4억원 이하 전제입니다.</li>
+<li><strong>신혼 맞벌이 세대주</strong> — 총급여 6,500만원, 월세 80만원: 연 960만원 × 15% = <strong>144만원</strong> (지방소득세 포함 158만 4,000원).</li>
+<li><strong>월세 90만원</strong> — 총급여 6,500만원: 연 1,080만원이지만 한도가 1,000만원이라 1,000만원 × 15% = <strong>150만원</strong> (지방소득세 포함 165만원).</li>
+</ol>
+<p>내 숫자로 바로 확인하려면 위에서 안내한 <strong>무료 월세 세액공제 계산기</strong>를 쓰면 됩니다. 설치·회원가입 없이 브라우저에서 열립니다.</p>
+<hr />
+<h2 id="3-요건-①-사람--12월-31일-기준-무주택-세대">3. 요건 ① 사람 — 12월 31일 기준 무주택 세대</h2>
+<p>원칙은 <strong>과세기간 종료일(2026.12.31) 현재 무주택 세대의 세대주</strong>이면서 총급여 8,000만원 이하인 근로자입니다.</p>
+<ul>
+<li><strong>세대원도 가능한 경우</strong>: 세대주가 월세 세액공제, 주택청약종합저축 소득공제, 주택임차차입금 원리금상환액 소득공제, 장기주택저당차입금 이자상환액 소득공제를 받지 않았다면 요건을 갖춘 세대원이 공제받을 수 있습니다.</li>
+<li><strong>무주택 판단 범위</strong>: 본인과 배우자, 같은 주소에서 생계를 같이하는 직계존비속(그 배우자 포함)·형제자매의 주택까지 포함합니다. 세대를 분리했더라도 배우자가 주택을 소유하면 공제 대상이 아닙니다(국세청 안내).</li>
+<li><strong>과세연도 중 주택 취득</strong>: 12월 31일 현재 유주택자가 되면, 주택을 사기 전에 낸 월세도 공제받을 수 없습니다.</li>
+</ul>
+<h3 id="탈락-사유-세-가지">탈락 사유 세 가지</h3>
+<ol>
+<li>과세연도 중 주택을 취득해 12월 31일 현재 유주택</li>
+<li>배우자 또는 같은 주소의 부모·자녀·형제자매가 주택 보유</li>
+<li>총급여 8,000만원 초과 또는 종합소득금액 7,000만원 초과</li>
+</ol>
+<hr />
+<h2 id="4-요건-②-집--면적기준시가">4. 요건 ② 집 — 면적·기준시가</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>주택 요건</th>
+<th>2026년 귀속 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>국민주택규모</td>
+<td>전용면적 85㎡ 이하 (수도권을 제외한 도시지역이 아닌 읍·면은 100㎡ 이하)</td>
+</tr>
+<tr>
+<td>기준시가</td>
+<td>4억원 이하 (임대차계약 체결일 기준)</td>
+</tr>
+<tr>
+<td>다자녀 가구 (2026년 확대)</td>
+<td>기본공제대상 자녀·손자녀가 3명 이상이면 100㎡ 이하</td>
+</tr>
+<tr>
+<td>포함</td>
+<td>주거용 오피스텔, 고시원(2017.1.1 이후), 사글세</td>
+</tr>
+<tr>
+<td>제외</td>
+<td>기숙사, 주거용이 아닌 오피스텔, 상가 등</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>기준시가 4억원</strong>은 계약서를 쓴 날을 기준으로 판단합니다. 계약일과 실제 입주일이 다르거나 오래된 계약서라면 계약일 기준으로 다시 확인하세요.</li>
+<li>기준시가는 국토교통부 부동산공시가격 알리미의 공동주택·개별주택 공시가격에서 확인할 수 있습니다.</li>
+<li>전용면적은 계약서·건축물대장·등기사항전부증명서에서 확인하세요. 계약서에 공급면적만 적혀 있으면 관리사무소나 임대인에게 전용면적을 문의하세요.</li>
+<li>세대구분형 공동주택은 임차한 부분의 전용면적으로 판단합니다(국세청 예규).</li>
+</ul>
+<hr />
+<h2 id="5-요건-③-계약전입증빙">5. 요건 ③ 계약·전입·증빙</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>2026년 귀속 기준</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>계약 명의</td>
+<td>근로자 본인 또는 기본공제대상자(배우자 등). 기본공제대상자는 나이·소득 요건 충족 필요</td>
+</tr>
+<tr>
+<td>주소 일치</td>
+<td>임대차계약서 주소 = 주민등록표 등본 주소 (<strong>전입신고 필수</strong>)</td>
+</tr>
+<tr>
+<td>실제 거주</td>
+<td>공제받는 근로자가 그 집에 실제 거주해야 함</td>
+</tr>
+<tr>
+<td>확정일자</td>
+<td>필요 없음(2014년 귀속부터 폐지) · 집주인 동의도 필요 없음</td>
+</tr>
+<tr>
+<td>지급 증빙</td>
+<td>계좌이체 영수증, 무통장입금증 등. 현금으로 냈다면 임대인에게 영수증을 요청</td>
+</tr>
+<tr>
+<td>제외</td>
+<td>보증금, 관리비·공과금 중 월세가 아닌 부분, 국가·지자체에서 지원받은 월세</td>
+</tr>
+<tr>
+<td>연중 입주·이사</td>
+<td>실제 임차일수로 일할 계산 — 해당 과세기간 임차일수 ÷ 계약기간 일수 × 월세</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>12월 월세는 2026년 12월 31일까지</strong> 내야 2026년 귀속입니다. 2027년 1월에 내면 2027년 귀속이 됩니다.</li>
+<li>월세 세액공제를 받은 월세는 <strong>현금영수증 등 신용카드 소득공제와 중복 적용이 안 됩니다.</strong> 공제 대상이 아닌 경우에는 현금영수증을 발급받아 신용카드 등 사용금액 소득공제(30%)를 받을 수 있습니다.</li>
+<li>보증금 일부를 전세대출로 빌리고 월세를 내는 반전세라면, 주택임차자금 차입금 원리금 상환액 소득공제와 월세 세액공제를 함께 적용할 수 있습니다(국세청 2026.1.23 보도참고).</li>
+</ul>
+<hr />
+<h2 id="6-2026년에-달라진-점--맞벌이-주말부부도-각자-공제">6. 2026년에 달라진 점 — 맞벌이 주말부부도 각자 공제</h2>
+<h3 id="①-무주택-맞벌이-주말부부-각자-공제-202611-이후-지급-월세부터">① 무주택 맞벌이 주말부부 각자 공제 (2026.1.1 이후 지급 월세부터)</h3>
+<p>그동안 월세 세액공제는 세대당 1명만 받을 수 있었습니다. 2026년 귀속부터 세대주와 <strong>주소지가 다른 시·군·구</strong>에 사는 무주택 배우자도 요건을 갖추면 본인이 낸 월세를 각자 공제받을 수 있습니다.</p>
+<ul>
+<li><strong>요건</strong>: 세대주의 배우자 · 총급여 8,000만원 이하 · 세대주와 주소지가 각기 다른 시·군·구 · 계약서·주민등록 주소 일치 · 세대주·배우자와 주소지가 같은 직계존비속(그 배우자 포함)·형제자매가 12월 31일 기준 무주택</li>
+<li><strong>한도</strong>: <strong>부부 합산 연 1,000만원</strong>. 합산 월세가 1,000만원을 넘으면 초과분을 배우자 월세에서 먼저 뺍니다.</li>
+<li><strong>주의</strong>: 서울 강남구·송파구는 서로 다른 자치구이지만, 일반 시 안의 구(예: 수원시 장안구·팔달구)는 같은 시로 보아 요건을 충족하지 않을 수 있습니다. 국세상담센터 126에서 확인하세요.</li>
+</ul>
+<h4 id="예시--세대주-월세-60만원총급여-6000만원--배우자-월세-40만원총급여-5000만원">예시 — 세대주 월세 60만원(총급여 6,000만원) + 배우자 월세 40만원(총급여 5,000만원)</h4>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>구분</th>
+<th>공제대상 월세</th>
+<th>공제율</th>
+<th>세액공제</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>세대주</td>
+<td>720만원</td>
+<td>15%</td>
+<td>108만원</td>
+</tr>
+<tr>
+<td>배우자</td>
+<td>280만원 (480만원 − 초과분 200만원)</td>
+<td>17%</td>
+<td>47만 6,000원</td>
+</tr>
+<tr>
+<td><strong>합계</strong></td>
+<td><strong>1,000만원</strong></td>
+<td>—</td>
+<td><strong>155만 6,000원</strong> (지방소득세 포함 171만 1,600원)</td>
+</tr>
+</tbody>
+</table></div>
+<p>2026년 귀속 예시 금액, 가상의 사례입니다.</p>
+<h3 id="②-3자녀-이상-다자녀-가구-주택-면적-완화">② 3자녀 이상 다자녀 가구 주택 면적 완화</h3>
+<p>기본공제대상 자녀·손자녀가 3명 이상이면 2026.1.1 이후 지급분부터 <strong>100㎡ 이하</strong> 주택도 대상입니다(기존 85㎡). 기준시가 4억원 이하 요건은 그대로입니다.</p>
+<hr />
+<h2 id="7-서류-준비--2027년-12월-제출">7. 서류 준비 — 2027년 1~2월 제출</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>서류</th>
+<th>어디서 받나</th>
+<th>확인할 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>주민등록표 등본</td>
+<td>정부24·주민센터</td>
+<td>계약서 주소와 동일한지, 세대 구성</td>
+</tr>
+<tr>
+<td>임대차계약서 사본</td>
+<td>본인 보관</td>
+<td>주소·계약자 명의·월세·계약기간</td>
+</tr>
+<tr>
+<td>월세 지급 증빙</td>
+<td>은행 거래내역·무통장입금증·영수증</td>
+<td>2026년 1~12월 지급 내역</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>월세는 보통 연말정산 간소화 서비스에 조회되지 않습니다. 회사가 안내하는 기한까지 <strong>직접 제출</strong>하세요.</li>
+<li>2027년 1월 중순 간소화 서비스가 열리면 다른 공제 자료와 함께 확인하고, 빠진 서류는 직접 챙기면 됩니다.</li>
+<li>회사 마감일은 국세청 일정보다 이를 수 있습니다. 1월 초에 담당자에게 제출 기한을 확인하세요.</li>
+<li>이사·재계약이 있었다면 계약서와 전입신고일을 메모해 두면 연중 일할 계산이 쉬워집니다.</li>
+</ul>
+<hr />
+<h2 id="8-자주-걸리는-탈락-사유-8가지">8. 자주 걸리는 탈락 사유 8가지</h2>
+<ol>
+<li><strong>전입신고 누락·계약서와 주소 불일치</strong> — 계약서 주소와 주민등록 주소가 달라 공제 불가</li>
+<li><strong>12월 31일 현재 주택 보유</strong> — 연중 주택을 취득해 유주택자가 된 경우</li>
+<li><strong>배우자·같은 주소 부모·자녀 명의 주택 보유</strong> — 세대분리 배우자도 동일 세대로 봅니다</li>
+<li><strong>계약자 명의 불일치</strong> — 본인·기본공제대상자가 아닌 사람(독립 세대 자녀·지인 등) 명의 계약</li>
+<li><strong>총급여 8,000만원 초과</strong> — 연봉과 총급여를 혼동한 경우</li>
+<li><strong>85㎡ 초과·기준시가 4억원 초과</strong> — 계약일 기준으로 확인하지 않은 경우</li>
+<li><strong>실제 거주하지 않음</strong> — 타지 대학생 자녀의 오피스텔처럼 본인이 살지 않는 집</li>
+<li><strong>증빙 없음</strong> — 현금 월세로 영수증이 없거나, 12월 월세를 2027년 1월에 납부한 경우</li>
+</ol>
+<hr />
+<h2 id="9-자주-묻는-질문">9. 자주 묻는 질문</h2>
+<p><strong>Q. 연봉이 5,500만원인데 17%인가요?</strong>
+A. 기준은 연봉이 아니라 비과세 소득을 뺀 <strong>총급여</strong>입니다. 회사 담당자에게 본인 총급여가 5,500만원 이하인지 확인하세요. 정확히 5,500만원까지는 17% 구간입니다.</p>
+<p><strong>Q. 맞벌이인데 부부가 각각 받을 수 있나요?</strong>
+A. 원칙은 세대당 1명입니다. 2026년 귀속부터 <strong>주소지가 다른 시·군·구에 사는 무주택 맞벌이 주말부부</strong>만 각자 공제받을 수 있고, 한도는 부부 합산 연 1,000만원입니다.</p>
+<p><strong>Q. 월세 세액공제와 현금영수증 소득공제를 같이 받을 수 있나요?</strong>
+A. 같은 월세에 대해서는 중복 적용할 수 없습니다. 월세 세액공제를 받지 못하는 경우(총급여 초과 등)에는 현금영수증을 발급받아 신용카드 등 사용금액 소득공제(30%)를 받을 수 있습니다.</p>
+<p><strong>Q. 월세 세액공제를 받으면 표준세액공제는 못 받나요?</strong>
+A. 네. 표준세액공제(13만원)는 특별소득공제·특별세액공제·월세 세액공제를 하나도 신청하지 않았을 때 적용됩니다. 다만 월세 공제액이 13만원보다 크면 월세 세액공제가 유리합니다.</p>
+<p><strong>Q. 확정일자를 안 받았어요.</strong>
+A. 확정일자와 집주인 동의는 공제 요건이 아닙니다(2014년 귀속부터). 핵심은 <strong>계약서 주소·전입신고·지급 증빙</strong>입니다.</p>
+<p><strong>Q. 12월 31일이 지나서 전입신고를 했어요.</strong>
+A. 계약서 주소와 주민등록 주소가 일치하지 않았던 기간은 원칙적으로 공제 대상이 아닙니다. 이사했다면 집마다 계약 기간·전입일·월세 지급 내역을 각각 확인하세요.</p>
+<p><strong>Q. 보증금이 큰데 공제받나요?</strong>
+A. 보증금은 공제 대상이 아닙니다. 공제 대상은 실제로 낸 <strong>월세(사글세 포함)</strong>입니다.</p>
+<p><strong>Q. 중도 입사·퇴사·이사했어요.</strong>
+A. 해당 과세기간의 실제 임차일수로 일할 계산합니다. 회사 담당자에게 임차일수와 지급 내역을 함께 제출하세요.</p>
+<hr />
+<h2 id="10-이-체크리스트를-한-파일로--2027-연말정산신혼부부-절세-올인원-팩">10. 이 체크리스트를 한 파일로 — 2027 연말정산·신혼부부 절세 올인원 팩</h2>
+<p>이 글의 2026년 귀속 기준을 <strong>가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트</strong>로 묶었습니다.</p>
+<ul>
+<li><strong>가이드북 PDF(38쪽)</strong>: PART 1~8 · 실전 Q&amp;A 20 · 놓치기 쉬운 7가지 실수 · 2027년 1~2월 타임라인 · 부록 공제 요약표·세율표</li>
+<li><strong>자동 계산 엑셀(6시트)</strong>: 대시보드 환급 시뮬레이션 / 신혼부부 절세체크·맞벌이 몰아주기 / 월세·신용카드 계산(요건 판정 포함) / 연금·기부·의료비·교육비 / 서류 체크리스트 / 세법 기준·출처</li>
+<li>노란색 칸만 채우면 예상 환급액과 몰아주기 결과가 자동으로 계산됩니다. 총급여 7,000만원 기본 입력값과 예상 환급액은 이해를 돕기 위한 예시입니다.</li>
+</ul>
+<h3 id="어디서-받을-수-있나">어디서 받을 수 있나</h3>
+<ul>
+<li><strong>Payhip</strong> → <a href="https://payhip.com/b/xkePy">payhip.com/b/xkePy</a> ($9.90 · 결제 화면 <strong>Add coupon</strong>에 <code>LAUNCH30</code> 입력 시 <strong>$6.93</strong>)</li>
+<li>네이버 스마트스토어 → <a href="https://smartstore.naver.com/minidata_life/products/13968718708">2027 연말정산·신혼부부 절세 올인원 팩</a> (14,900원)</li>
+<li>Ko-fi → <a href="https://ko-fi.com/s/c1c0eda208">ko-fi.com/s/c1c0eda208</a> ($9.90)</li>
+<li>무료 월세 세액공제 계산기 → <a href="https://jjm14ggd-max.github.io/shop/rent_tax_calc.html">jjm14ggd-max.github.io/shop/rent_tax_calc.html</a></li>
+<li>통합 샵 → <a href="https://jjm14ggd-max.github.io/shop/">jjm14ggd-max.github.io/shop/</a></li>
+</ul>
+<p>스마트스토어는 주문 확인 후 판매자센터에서 다운로드 파일을 수동 발송합니다. 이 글은 일반 정보이며 세무 자문이 아닙니다. 공제 요건은 소득·세대·주택 상황에 따라 달라지니 최종 확인은 국세청과 회사 담당자에게 하세요.</p>
+<hr />
+<h2 id="11-함께-보면-좋은-글">11. 함께 보면 좋은 글</h2>
+<ul>
+<li><a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a></li>
+<li><a href="/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/">2027 월급 자동관리 &amp; 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)</a></li>
+<li><a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율 (2027 직장인·신혼부부 무료 계산기 포함)</a></li>
+<li><a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">2027 숨은 구독료·통신비·배달팁 누수 점검표 (연 100만 원 아끼는 10초 무료 진단기 포함)</a></li>
+</ul>
+<blockquote>
+<p>이 글은 <strong>2026년 귀속·소득세법/조세특례제한법</strong> 기준의 일반 정보이며 세무 자문이 아닙니다. 계산 사례와 금액은 모두 <strong>예시 금액</strong>(가상)입니다. 최종 확인은 국세청(국세상담센터 126)과 회사 연말정산 담당자에게 하세요.</p>
+</blockquote>
+<div class="post-cta" role="note" aria-label="2027 연말정산·신혼부부 절세 올인원 팩 안내">
+<p class="post-cta-kicker">🎟️ LAUNCH30 · 30% OFF</p>
+<p class="post-cta-title">12월 31일 전에 확인하고, 2월 정산은 자동으로 — <strong>2027 연말정산·신혼부부 절세 올인원 팩</strong></p>
+<p class="post-cta-sub">2026년 귀속·소득세법/조세특례제한법 기준 · 예시 금액 · 가이드북 PDF 38쪽 + 자동 계산 엑셀 6시트(수식 194개·차트 2종) · 월세 요건 판정 포함</p>
+<p class="post-cta-price"><s>$9.90</s> → <strong>$6.93</strong> <span class="post-cta-code">쿠폰 LAUNCH30</span></p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://payhip.com/b/xkePy" target="_blank" rel="noopener">Payhip에서 $6.93에 받기 →</a><a class="post-cta-btn" href="https://smartstore.naver.com/minidata_life/products/13968718708" target="_blank" rel="noopener">스마트스토어 14,900원</a><a class="post-cta-btn" href="https://ko-fi.com/s/c1c0eda208" target="_blank" rel="noopener">Ko-fi $9.90</a></p>
+<p class="post-cta-note">📱 모바일은 PayPal 결제 권장 · 카드 결제는 PC 브라우저에서도 가능 · Payhip 결제 화면 <b>Add coupon</b>에 <b>LAUNCH30</b> 입력</p>
+</div>]]></content:encoded>
+  </item>
   <item>
     <title>Oracle AWR log file sync vs latch: cache buffers chains — 커밋 대기와 핫 블록 경합을 가르는 실무 해부</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-22_oracle-log-file-sync-cbc-latch/</link>
@@ -2166,6 +3021,7 @@ A. 협찬·구매평·제휴 글에서 대가성 문구를 어떻게 쓰는지 �
 <p>스마트스토어는 주문 확인 후 판매자센터에서 다운로드 파일(ZIP)을 수동 발송합니다. 라이선스는 구매자 개인·업무용 사용이며 파일 재판매·재배포·공유는 불가합니다. 이 글과 파일의 숫자는 모두 가상의 예시이고, 투자·세무·법률 자문이 아닙니다. 금리·상품 조건·세제는 바뀔 수 있으니 가입·신청 전 금융회사 공시와 금융감독원 파인, 국세청 홈택스 안내를 확인하세요.</p>
 <h3 id="함께-보면-좋은-글">함께 보면 좋은 글</h3>
 <ul>
+<li><a href="/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/">2027 월급 자동관리 &amp; 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)</a></li>
 <li><a href="/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/">2027년 갓생·월급 관리 동시에 끝내는 디지털 플래너 세팅법 (통장 쪼개기 + 주간 습관 53주)</a></li>
 <li><a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a></li>
 </ul>]]></content:encoded>
@@ -2301,6 +3157,9 @@ A. 협찬·구매평·제휴 글에서 대가성 문구를 어떻게 쓰는지 �
 <li>국민주택규모(85㎡, 수도권·도시지역 외 100㎡) 이하 또는 기준시가 4억원 이하</li>
 </ol>
 <p>필요서류는 주민등록등본, 임대차계약서 사본, 계좌이체 영수증·무통장입금증입니다. 월세는 보통 간소화 서비스에 조회되지 않아 직접 회사에 내야 합니다. 12월 월세는 계좌이체로 내고 증빙을 남겨 두세요.</p>
+<blockquote>
+<p>월세 세액공제만 따로 더 깊게 보고 싶다면 — <a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">2026 귀속 신혼부부·직장인 연말정산 월세 세액공제 체크리스트</a>에 조건·계산 예시·서류·맞벌이 주말부부 계산과 무료 계산기를 정리했습니다.</p>
+</blockquote>
 <hr />
 <h2 id="4-연금저축irp--900만원-한도-연금저축에만-넣으면-600만원만-인정">4. 연금저축·IRP — 900만원 한도, 연금저축에만 넣으면 600만원만 인정</h2>
 <p>연금계좌 세액공제는 가장 확실한 절세 수단입니다. 납입액의 <strong>12~15%</strong>를 세금에서 빼주고, 한도는 <strong>연금저축 600만원 + IRP·DC 300만원 = 합산 900만원</strong>입니다.</p>
@@ -2579,7 +3438,14 @@ A. 아래에 같은 기준으로 정리한 가이드북(PDF 38쪽)과 자동 계
 <li>Payhip → <a href="https://payhip.com/b/xkePy">payhip.com/b/xkePy</a> ($9.90)</li>
 <li>통합 샵 → <a href="https://jjm14ggd-max.github.io/shop/">jjm14ggd-max.github.io/shop/</a></li>
 </ul>
-<p>스마트스토어는 주문 확인 후 판매자센터에서 다운로드 파일을 수동 발송합니다. 이 글은 일반 정보이며 세무 자문이 아닙니다. 공제 요건은 소득·세대·주택 상황에 따라 달라지니 최종 확인은 국세청과 회사 담당자에게 하세요.</p>]]></content:encoded>
+<p>스마트스토어는 주문 확인 후 판매자센터에서 다운로드 파일을 수동 발송합니다. 이 글은 일반 정보이며 세무 자문이 아닙니다. 공제 요건은 소득·세대·주택 상황에 따라 달라지니 최종 확인은 국세청과 회사 담당자에게 하세요.</p>
+<hr />
+<h3 id="함께-보면-좋은-글">함께 보면 좋은 글</h3>
+<ul>
+<li><a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">2026 귀속 신혼부부·직장인 연말정산 월세 세액공제 체크리스트 (조건·계산·서류·맞벌이 주말부부)</a></li>
+<li><a href="/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/">2027 월급 자동관리 &amp; 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)</a></li>
+<li><a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">2027 숨은 구독료·통신비·배달팁 누수 점검표 (연 100만 원 아끼는 10초 무료 진단기 포함)</a></li>
+</ul>]]></content:encoded>
   </item>
   <item>
     <title>2027 숨은 구독료·통신비·배달팁 누수 점검표 (연 100만 원 아끼는 10초 무료 진단기 포함)</title>
@@ -3728,6 +4594,7 @@ A. 아래에 같은 기준으로 정리한 가이드북(PDF 38쪽)과 자동 계
 <p><strong>쓰는 순서</strong>: Vol.01로 1~2월 연말정산·절세 공제를 챙기고 → Vol.02로 월급날 자동이체 구조를 잡고 → Vol.03으로 매달 새는 고정비·구독료를 정리하면 '버는 돈 → 지키는 돈 → 새지 않는 돈'이 한 세트로 완성됩니다. 시리즈 전체는 <a href="https://jjm14ggd-max.github.io/shop/#finance-series">통합 샵의 MINIDATA FINANCE 섹션</a>에서 볼 수 있습니다.</p>
 <h3 id="함께-보면-좋은-글">함께 보면 좋은 글</h3>
 <ul>
+<li><a href="/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/">2027 월급 자동관리 &amp; 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)</a></li>
 <li><a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율 (2027 직장인·신혼부부 무료 계산기 포함)</a></li>
 <li><a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a></li>
 <li><a href="/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/">2027년 갓생·월급 관리 동시에 끝내는 디지털 플래너 세팅법 (통장 쪼개기 + 주간 습관 53주)</a></li>

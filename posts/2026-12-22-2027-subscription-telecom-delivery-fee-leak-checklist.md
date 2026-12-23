@@ -505,6 +505,7 @@ OTT 2개와 AI 2개를 동시에 결제하고, 아이폰 앱으로 유튜브를 
 
 ### 함께 보면 좋은 글
 
+- [2027 월급 자동관리 & 고정비·구독료 누수 점검 가이드 (1월 4주 셋업 캘린더 + 무료 계산기 2종)](/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/)
 - [월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율 (2027 직장인·신혼부부 무료 계산기 포함)](/posts/2026-12-22-6-bucket-salary-split-ratio-guide/)
 - [2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트](/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/)
 - [2027년 갓생·월급 관리 동시에 끝내는 디지털 플래너 세팅법 (통장 쪼개기 + 주간 습관 53주)](/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/)
