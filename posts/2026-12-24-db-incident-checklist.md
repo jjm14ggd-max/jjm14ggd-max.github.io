@@ -5,10 +5,17 @@ series: "실무 장애 대응 노트 · 진단 순서"
 tags: [Oracle, PostgreSQL, MySQL, 장애 대응, 진단 순서, 대기 이벤트, 락, 실행계획, 복제 지연]
 summary: "새벽에 DB 장애 알림이 왔을 때 곧바로 인덱스를 추가하거나 세션을 죽이지 않기 위해, Oracle·PostgreSQL·MySQL에서 같은 순서로 쓰는 4단계 진단 절차를 정리했다. ① 증상 분류 ② 대기·락·세션 ③ 실행계획·복제 지연 ④ 변경 전 롤백 기준. 각 단계에서 먼저 보는 뷰와 짧은 참고 SQL, 운영 DB에 그대로 실행하지 않기 위한 버전·권한·환경 주의를 함께 적었다."
 hide_footer_cta: true
+hide_footer_promo: true
+hide_post_nav: true
 ---
 
+<div class="incident-4step" role="note" aria-label="4단계 한 줄 요약">
+<p class="incident-4step-line"><strong>4단계 한 줄 요약</strong> 증상 범위 → 대기·락 → 실행계획·복제 → 변경 전 롤백</p>
+<p class="incident-4step-link"><a href="https://www.inflearn.com/course/dont-guess-when-your?cid=346266" target="_blank" rel="noopener">인프런 PDF 85쪽 · Vol.1 미리보기 →</a></p>
+</div>
+
 > **실무 장애 대응 노트 · Oracle 19c · PostgreSQL 14+ · MySQL 8.0 기준**
-> **이 글의 SQL은 진단 예시다.** 운영 DB에 그대로 붙여넣지 않는다. 버전·권한·환경에 따라 뷰와 컬럼 이름, 볼 수 있는 범위가 다르다. 먼저 읽기 전용 계정이나 리플리카에서 확인하고, 필요한 문장만 골라 쓴다. `EXPLAIN ANALYZE`와 쓰기 문장은 실제로 실행된다.
+> **이 글의 SQL은 진단 예시다.** 운영 DB에 그대로 붙여넣지 않는다. 버전·권한·환경에 따라 뷰와 컬럼 이름, 볼 수 있는 범위가 다르다. 먼저 읽기 전용 계정이나 리플리카에서 확인하고, 필요한 문장만 골라 쓴다. `EXPLAIN ANALYZE`는 `SELECT`도 실제로 실행하고, 쓰기 문장은 데이터를 바꾼다.
 > 글 안의 수치는 전부 설명용 예시다. **필명**: 미니데이터
 
 새벽 2시 47분, 알림이 온다. "DB CPU 98%", "응답 시간 5초 초과". 잠이 덜 깬 상태에서 손이 먼저 가는 것은 세 가지다. 인덱스 하나 추가, 파라미터 하나 올리기, "일단 그 세션 죽여".
@@ -30,7 +37,7 @@ DBMS가 달라도 진단 순서는 같다. 이 글은 그 순서를 네 단계�
 
 ## 1단계 — 증상 분류: 첫 5분은 아무것도 바꾸지 않는다
 
-알림 문구는 증상이지 진단이 아니다. "CPU 98%"는 원인이 아니라 결과다. 첫 5분 동안은 조회만 하고, 아래 여섯 가지를 메모에 적는다. 나중에 장애가 끝나고 사후 분석을 할 때도 이 메모가 출발점이 된다.
+알림 문구는 증상이지 진단이 아니다. "CPU 98%"는 원인이 아니라 결과다. 첫 5분 동안은 조회만 하고, 아래 여섯 가지를 메모에 적는다. 나중에 장애가 끝나고 사후 분석을 할 때도 이 메모가 출발점이 된다. 다만 이 첫 5분 조회 원칙은 팀이 미리 승인해 둔 긴급 대응 런북(예: 이미 승인된 페일오버·트래픽 차단·세션 종료 절차)의 우선순위를 뒤집는 절대 규칙은 아니다. 승인된 런북이 먼저라면 그 절차를 따르고, 조회는 그다음에 붙인다.
 
 1. **언제 시작됐나** — 알림 시각, 첫 에러 시각, 마지막 정상 응답 시각
 2. **무엇이 느린가** — 전체 화면인지 특정 기능인지, 읽기인지 쓰기인지
@@ -88,17 +95,27 @@ SHOW GLOBAL VARIABLES LIKE 'max_connections';
 ### Oracle
 
 ```sql
--- Oracle 19c: 현재 활성 사용자 세션의 대기 클래스 분포
-SELECT NVL(wait_class, 'CPU') AS wait_class,
-       COUNT(*)               AS active_sessions
+-- Oracle 19c: 지금 대기 중인 활성 사용자 세션의 대기 클래스 분포 (STATE = 'WAITING'만)
+SELECT NVL(wait_class, 'Other') AS wait_class,
+       COUNT(*)                 AS waiting_sessions
 FROM   v$session
 WHERE  status = 'ACTIVE'
-  AND  type = 'USER'
+  AND  state  = 'WAITING'
+  AND  type   = 'USER'
 GROUP  BY wait_class
-ORDER  BY active_sessions DESC;
+ORDER  BY waiting_sessions DESC;
 ```
 
-`wait_class`가 NULL이면 대기 없이 CPU를 쓰는 세션이다. 예를 들어 `CPU`와 `Application`이 비슷하게 나오면 CPU 포화보다는 락 대기를 먼저 의심한다. RAC이면 `v$session` 대신 `gv$session`에 `inst_id`를 붙여 본다.
+```sql
+-- Oracle 19c: 지금 대기 중이 아닌 활성 사용자 세션 수 (CPU에서 실행 중)
+SELECT COUNT(*) AS on_cpu_sessions
+FROM   v$session
+WHERE  status = 'ACTIVE'
+  AND  (state IS NULL OR state <> 'WAITING')
+  AND  type   = 'USER';
+```
+
+`wait_class`는 지금 대기 중이 아닌 세션에도 **마지막 대기 이벤트의 클래스**가 남아 있다. 그래서 `NVL(wait_class, 'CPU')`만으로는 CPU에서 실행 중인 세션과 마지막 대기를 구분할 수 없다. 현재 대기 중인 세션은 `STATE = 'WAITING'`으로 걸러야 하고, 활성 세션 중 대기 밖의 세션을 CPU 실행 쪽으로 따로 센다. 예를 들어 `WAITING` 상위 클래스가 `Application`·`Concurrency`·`Cluster` 등으로 나오면 CPU 포화보다는 락·경합 대기를 먼저 의심한다. RAC이면 `v$session` 대신 `gv$session`에 `inst_id`를 붙여 본다.
 
 ```sql
 -- Oracle 19c: 다른 세션을 막고 있는 세션(블로킹 체인)
@@ -119,9 +136,9 @@ ORDER  BY seconds_in_wait DESC;
 ### PostgreSQL
 
 ```sql
--- PostgreSQL 14+: 활성 세션의 대기 유형 분포
-SELECT COALESCE(wait_event_type, 'CPU') AS wait_type,
-       wait_event,
+-- PostgreSQL 14+: 활성 세션의 대기 유형 분포 (NULL은 '관측 시 보고된 대기 없음')
+SELECT COALESCE(wait_event_type, '(none reported)') AS wait_type,
+       COALESCE(wait_event, '(none reported)')      AS wait_event_name,
        count(*) AS sessions
 FROM   pg_stat_activity
 WHERE  state = 'active'
@@ -131,7 +148,7 @@ ORDER  BY sessions DESC
 LIMIT  15;
 ```
 
-`wait_event_type`이 NULL이면 CPU를 쓰는 세션이다. 주요 유형은 `Lock`(관계·튜플·트랜잭션 ID 락), `IO`(파일 읽기·쓰기), `LWLock`(내부 경량 락), `Timeout`, `Client`다. `Client`의 `ClientRead`는 앱이 다음 요청을 보내길 기다리는 상태라 느린 쿼리와는 다르다.
+`wait_event_type`이 NULL이면 그 관측 시점에 **보고된 대기가 없다**는 뜻이지, CPU를 쓰고 있다고 확정하는 값은 아니다. 실제로 계산 중인 세션도 NULL이 되지만, 관측 순간 대기 필드가 비어 있을 뿐인 세션도 있으므로 활성 세션 수(`pg_stat_activity`의 `state = 'active'`)와 CPU 사용률을 함께 본다. 주요 유형은 `Lock`(관계·튜플·트랜잭션 ID 락), `IO`(파일 읽기·쓰기), `LWLock`(내부 경량 락), `Timeout`, `Client`다. `Client`의 `ClientRead`는 앱이 다음 요청을 보내길 기다리는 상태라 느린 쿼리와는 다르다.
 
 ```sql
 -- PostgreSQL 14+: 락을 기다리는 세션과 그 세션을 막는 PID
@@ -275,12 +292,18 @@ LIMIT  10;
 `pg_stat_statements`는 `shared_preload_libraries`에 등록돼 있어야 수집된다. PostgreSQL 13에서 `total_time`·`mean_time`이 `total_exec_time`·`mean_exec_time`으로 바뀌었으니 이전 버전에서는 컬럼 이름이 다르다.
 
 ```sql
--- PostgreSQL 14+: 실제 실행 계획과 버퍼 사용량 (SELECT 예시)
+-- PostgreSQL 14+: 운영에서는 먼저 계획만 본다 (문장을 실행하지 않음)
+EXPLAIN
+SELECT ...;
+```
+
+```sql
+-- PostgreSQL 14+: 실제 실행 통계와 버퍼 사용량 (문장을 실제로 실행함 — 승인된 검증 환경에서만)
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT ...;
 ```
 
-`EXPLAIN ANALYZE`는 문장을 **실제로 실행한다**. SELECT는 괜찮지만 UPDATE·DELETE·INSERT에 운영에서 그냥 붙이면 데이터가 바뀐다. 부득이하면 트랜잭션 안에서 실행하고 롤백하되, 시퀀스(`nextval`)는 롤백해도 되돌아오지 않고 트리거·잠금 같은 부작용도 남는다. 가능하면 스테이징이나 리플리카에서 먼저 본다.
+`EXPLAIN ANALYZE`는 문장을 **실제로 실행한다.** `SELECT`도 예외가 아니다. 결과를 만들기 위해 함수·서브쿼리·스캔이 그대로 돌고, 부하와 잠금이 발생할 수 있다. 그래서 운영에서는 일반 `EXPLAIN`과 이미 수집된 통계(`pg_stat_statements`, `pg_stat_user_tables` 등)부터 보고, `EXPLAIN (ANALYZE, BUFFERS)`는 승인된 검증 환경(스테이징·테스트 DB·리플리카)에서만 실행한다. `UPDATE`·`DELETE`·`INSERT`에 운영에서 붙이면 데이터가 바뀐다. 부득이한 검증에서 트랜잭션 안에서 실행하고 롤백하더라도 시퀀스(`nextval`)는 되돌아오지 않고, 트리거·잠금 같은 부작용도 남는다. 가능하면 스테이징이나 리플리카에서 먼저 본다.
 
 읽을 때는 `rows`(추정)와 `actual rows`, `loops`를 같이 본다. 예를 들어 Nested Loop 안쪽 노드가 `loops=50000`, `actual rows=1`이면 루프 수만큼 반복한 것이다. `Buffers: shared read`가 크면 캐시 미스, `shared hit`가 크면 논리 읽기가 많은 것이다.
 
@@ -302,12 +325,12 @@ LIMIT  10;
 타이머 단위는 피코초다. `sum_timer_wait`는 1조로 나누면 초, `avg_timer_wait`는 10억으로 나누면 밀리초다. `sum_rows_examined`가 `sum_rows_sent`보다 훨씬 크면 읽은 행에 비해 결과가 적다는 뜻이라 인덱스와 조건을 먼저 본다.
 
 ```sql
--- MySQL 8.0.18+: 실제 실행 통계 (SELECT 예시)
+-- MySQL 8.0.18+: 실제 실행 통계 (문장을 실제로 실행함 — 승인된 검증 환경에서만)
 EXPLAIN ANALYZE
 SELECT ...;
 ```
 
-일반 `EXPLAIN`은 `type`(ALL이면 전체 스캔), `key`(사용한 인덱스), `rows`(추정 행), `filtered`, `Extra`(Using filesort, Using temporary 등)를 본다. `EXPLAIN ANALYZE`는 각 단계의 실제 행 수와 시간을 보여준다. 8.0.18 이상에서 사용할 수 있고, 쓰기 문장에 쓰면 실제로 실행되므로 운영에서는 조심한다.
+일반 `EXPLAIN`은 `type`(ALL이면 전체 스캔), `key`(사용한 인덱스), `rows`(추정 행), `filtered`, `Extra`(Using filesort, Using temporary 등)를 본다. `EXPLAIN ANALYZE`는 각 단계의 실제 행 수와 시간을 보여주지만 문장을 실제로 실행하므로, 8.0.18 이상에서도 `SELECT`를 포함해 운영에서는 쓰지 않고 승인된 검증 환경에서만 사용한다. 쓰기 문장에 쓰면 데이터가 바뀐다.
 
 ### 복제 지연 — 읽기 리플리카라면 먼저 확인한다
 
@@ -377,9 +400,11 @@ PostgreSQL 스탠바이의 `now() - pg_last_xact_replay_timestamp()`도 주 DB�
 |---|---|---|
 | 세션 종료 | 되돌릴 수 없음. 트랜잭션은 롤백된다 | 큰 트랜잭션이면 롤백이 오래 걸린다. Oracle `ALTER SYSTEM KILL SESSION`, PostgreSQL `pg_terminate_backend`, MySQL `KILL` |
 | 인덱스 추가 | `DROP INDEX` | PostgreSQL `CREATE INDEX CONCURRENTLY`는 트랜잭션 안에서 못 쓰고 실패하면 INVALID 인덱스가 남는다. MySQL은 `ALGORITHM=INPLACE, LOCK=NONE`이 안 되면 테이블 복사로 떨어질 수 있다 |
-| 파라미터 변경 | 원래 값으로 되돌린다 | PostgreSQL은 `ALTER SYSTEM` 뒤 `pg_reload_conf()` 또는 재시작. MySQL `SET GLOBAL`은 재시작 시 사라지고, `SET PERSIST`는 `SET PERSIST … = DEFAULT`로 되돌린다. Oracle은 `SCOPE=BOTH`와 `SCOPE=SPFILE` 차이를 확인 |
+| 파라미터 변경 | 원래 값으로 되돌린다 | PostgreSQL은 `ALTER SYSTEM` 뒤 `pg_reload_conf()` 또는 재시작. MySQL `SET GLOBAL`은 재시작 시 사라지며, `SET PERSIST`는 런타임 값과 영속값을 각각 변경 전 기준으로 되돌려야 한다. Oracle은 `SCOPE=BOTH`와 `SCOPE=SPFILE` 차이를 확인 |
 | DDL·스키마 변경 | 별도 롤백 스크립트 필요 | 즉시 되돌리기 어려운 경우가 많다. 트래픽 적은 시간에 별도 창으로 한다 |
 | 재시작·페일오버 | 사실상 되돌리기 불가 | 원인을 확인하기 전에는 최후 수단으로만 |
+
+> **MySQL `SET PERSIST`를 되돌릴 때** — `SET PERSIST`는 런타임 값과 `mysqld-auto.cnf`의 영속값을 함께 바꾼다. `SET PERSIST … = DEFAULT`는 **원래 값이 아니라 그 변수의 기본값**을 저장하므로, 변경 전 값이 기본값과 다르면 원래대로 돌아오지 않는다. 변경 전에 `SELECT @@global.변수명`과 `SELECT * FROM performance_schema.persisted_variables WHERE VARIABLE_NAME = '변수명'`으로 런타임 값과 영속값을 각각 적어 두고, 되돌릴 때도 두 곳을 각각 변경 전 기준으로 복원한다. `RESET PERSIST 변수명`(전체는 `RESET PERSIST`)은 `mysqld-auto.cnf`에 저장된 항목을 삭제할 뿐이며, 이미 바뀐 런타임 값은 그대로 남는다. 런타임 값은 별도로 `SET GLOBAL`로 변경 전 값에 맞춰 되돌린다.
 
 ### 하지 말아야 할 것
 
@@ -408,7 +433,15 @@ PostgreSQL 스탠바이의 `now() - pg_last_xact_replay_timestamp()`도 주 DB�
 
 순서를 지키면 새벽에 머리가 흐려도 덜 틀린다. 정답을 외우는 것보다 이 순서를 몸에 익히는 편이 낫다.
 
-PostgreSQL·MySQL의 락과 커넥션, 복제 지연을 더 깊게 다룬 이전 글도 있다. → [새벽 3시 DB 장애, 첫 5분에 무엇을 보는가 — 진단 SQL 9개와 판단 기준](/posts/2026-12-18-first-5-minutes-db-incident/)
+<div class="related-db" role="note" aria-label="관련 DB 글">
+<p class="related-db-title">같이 보면 좋은 DB 글</p>
+<ul>
+<li><a href="/posts/2026-12-18-first-5-minutes-db-incident/">새벽 3시 DB 장애, 첫 5분에 무엇을 보는가 — 진단 SQL 9개와 판단 기준</a> <span class="related-db-tag">PostgreSQL · MySQL</span></li>
+<li><a href="/posts/2026-12-22_oracle-log-file-sync-cbc-latch/">Oracle AWR log file sync vs latch: cache buffers chains — 커밋 대기와 핫 블록</a> <span class="related-db-tag">Oracle</span></li>
+<li><a href="/posts/2026-12-18-pg-stat-statements-slow-queries/">느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법</a> <span class="related-db-tag">PostgreSQL</span></li>
+<li><a href="/posts/2026-12-16-mysql-index-not-used-5-cases/">인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</a> <span class="related-db-tag">MySQL</span></li>
+</ul>
+</div>
 
 <div class="post-cta" role="note" aria-label="인프런 DB 실무 가이드 안내">
 <p class="post-cta-kicker">📚 인프런 실무 가이드 · PDF 85쪽 4권</p>

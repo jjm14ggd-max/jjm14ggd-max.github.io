@@ -6,7 +6,7 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Thu, 24 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Fri, 25 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
     <title>월세 내고도 세액공제 못 받는 사람 — 2026년 귀속 월세 세액공제 4줄 요약 + 무료 계산기</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-24-rent-tax-credit-checklist/</link>
@@ -246,9 +246,14 @@ A. 점검표는 걸러내는 용도이고, 문장을 새로 쓰는 공식은 아
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-24-db-incident-checklist/</guid>
     <pubDate>Thu, 24 Dec 2026 09:00:00 +0900</pubDate>
     <description>새벽에 DB 장애 알림이 왔을 때 곧바로 인덱스를 추가하거나 세션을 죽이지 않기 위해, Oracle·PostgreSQL·MySQL에서 같은 순서로 쓰는 4단계 진단 절차를 정리했다. ① 증상 분류 ② 대기·락·세션 ③ 실행계획·복제 지연 ④ 변경 전 롤백 기준. 각 단계에서 먼저 보는 뷰와 짧은 참고 SQL, 운영 DB에 그대로 실행하지 않기 위한 버전·권한·환경 주의를 함께 적었다.</description>
-    <content:encoded><![CDATA[<blockquote>
+    <content:encoded><![CDATA[<div class="incident-4step" role="note" aria-label="4단계 한 줄 요약">
+<p class="incident-4step-line"><strong>4단계 한 줄 요약</strong> 증상 범위 → 대기·락 → 실행계획·복제 → 변경 전 롤백</p>
+<p class="incident-4step-link"><a href="https://www.inflearn.com/course/dont-guess-when-your?cid=346266" target="_blank" rel="noopener">인프런 PDF 85쪽 · Vol.1 미리보기 →</a></p>
+</div>
+
+<blockquote>
 <p><strong>실무 장애 대응 노트 · Oracle 19c · PostgreSQL 14+ · MySQL 8.0 기준</strong><br />
-<strong>이 글의 SQL은 진단 예시다.</strong> 운영 DB에 그대로 붙여넣지 않는다. 버전·권한·환경에 따라 뷰와 컬럼 이름, 볼 수 있는 범위가 다르다. 먼저 읽기 전용 계정이나 리플리카에서 확인하고, 필요한 문장만 골라 쓴다. <code>EXPLAIN ANALYZE</code>와 쓰기 문장은 실제로 실행된다.<br />
+<strong>이 글의 SQL은 진단 예시다.</strong> 운영 DB에 그대로 붙여넣지 않는다. 버전·권한·환경에 따라 뷰와 컬럼 이름, 볼 수 있는 범위가 다르다. 먼저 읽기 전용 계정이나 리플리카에서 확인하고, 필요한 문장만 골라 쓴다. <code>EXPLAIN ANALYZE</code>는 <code>SELECT</code>도 실제로 실행하고, 쓰기 문장은 데이터를 바꾼다.<br />
 글 안의 수치는 전부 설명용 예시다. <strong>필명</strong>: 미니데이터</p>
 </blockquote>
 <p>새벽 2시 47분, 알림이 온다. "DB CPU 98%", "응답 시간 5초 초과". 잠이 덜 깬 상태에서 손이 먼저 가는 것은 세 가지다. 인덱스 하나 추가, 파라미터 하나 올리기, "일단 그 세션 죽여".</p>
@@ -293,7 +298,7 @@ A. 점검표는 걸러내는 용도이고, 문장을 새로 쓰는 공식은 아
 </table></div>
 <hr />
 <h2 id="1단계--증상-분류-첫-5분은-아무것도-바꾸지-않는다">1단계 — 증상 분류: 첫 5분은 아무것도 바꾸지 않는다</h2>
-<p>알림 문구는 증상이지 진단이 아니다. "CPU 98%"는 원인이 아니라 결과다. 첫 5분 동안은 조회만 하고, 아래 여섯 가지를 메모에 적는다. 나중에 장애가 끝나고 사후 분석을 할 때도 이 메모가 출발점이 된다.</p>
+<p>알림 문구는 증상이지 진단이 아니다. "CPU 98%"는 원인이 아니라 결과다. 첫 5분 동안은 조회만 하고, 아래 여섯 가지를 메모에 적는다. 나중에 장애가 끝나고 사후 분석을 할 때도 이 메모가 출발점이 된다. 다만 이 첫 5분 조회 원칙은 팀이 미리 승인해 둔 긴급 대응 런북(예: 이미 승인된 페일오버·트래픽 차단·세션 종료 절차)의 우선순위를 뒤집는 절대 규칙은 아니다. 승인된 런북이 먼저라면 그 절차를 따르고, 조회는 그다음에 붙인다.</p>
 <ol>
 <li><strong>언제 시작됐나</strong> — 알림 시각, 첫 에러 시각, 마지막 정상 응답 시각</li>
 <li><strong>무엇이 느린가</strong> — 전체 화면인지 특정 기능인지, 읽기인지 쓰기인지</li>
@@ -370,15 +375,22 @@ SHOW GLOBAL VARIABLES <span class="t-kw">LIKE</span> <span class="t-st">'max_con
 <h2 id="2단계--대기락세션-지금-누가-무엇을-기다리는가">2단계 — 대기·락·세션: 지금 누가 무엇을 기다리는가</h2>
 <p>장애 순간의 DB 세션은 대개 일이 많아서가 아니라 <strong>무언가를 기다려서</strong> 느리다. 그래서 CPU 사용률 다음으로 봐야 할 것은 활성 세션의 대기 분포다. 상위 대기 유형이 CPU인지, I/O인지, 락인지에 따라 3단계에서 보는 화면이 달라진다.</p>
 <h3 id="oracle">Oracle</h3>
-<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle 19c: 현재 활성 사용자 세션의 대기 클래스 분포</span>
-<span class="t-kw">SELECT</span> NVL(wait_class, <span class="t-st">'CPU'</span>) <span class="t-kw">AS</span> wait_class,
-       <span class="t-kw">COUNT</span>(*)               <span class="t-kw">AS</span> active_sessions
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle 19c: 지금 대기 중인 활성 사용자 세션의 대기 클래스 분포 (STATE = 'WAITING'만)</span>
+<span class="t-kw">SELECT</span> NVL(wait_class, <span class="t-st">'Other'</span>) <span class="t-kw">AS</span> wait_class,
+       <span class="t-kw">COUNT</span>(*)                 <span class="t-kw">AS</span> waiting_sessions
 <span class="t-kw">FROM</span>   v$session
 <span class="t-kw">WHERE</span>  status = <span class="t-st">'ACTIVE'</span>
-  <span class="t-kw">AND</span>  type = <span class="t-st">'USER'</span>
+  <span class="t-kw">AND</span>  state  = <span class="t-st">'WAITING'</span>
+  <span class="t-kw">AND</span>  type   = <span class="t-st">'USER'</span>
 <span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> wait_class
-<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> active_sessions <span class="t-kw">DESC</span>;</code></pre></div>
-<p><code>wait_class</code>가 NULL이면 대기 없이 CPU를 쓰는 세션이다. 예를 들어 <code>CPU</code>와 <code>Application</code>이 비슷하게 나오면 CPU 포화보다는 락 대기를 먼저 의심한다. RAC이면 <code>v$session</code> 대신 <code>gv$session</code>에 <code>inst_id</code>를 붙여 본다.</p>
+<span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> waiting_sessions <span class="t-kw">DESC</span>;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle 19c: 지금 대기 중이 아닌 활성 사용자 세션 수 (CPU에서 실행 중)</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">COUNT</span>(*) <span class="t-kw">AS</span> on_cpu_sessions
+<span class="t-kw">FROM</span>   v$session
+<span class="t-kw">WHERE</span>  status = <span class="t-st">'ACTIVE'</span>
+  <span class="t-kw">AND</span>  (state <span class="t-kw">IS</span> <span class="t-kw">NULL</span> <span class="t-kw">OR</span> state &lt;&gt; <span class="t-st">'WAITING'</span>)
+  <span class="t-kw">AND</span>  type   = <span class="t-st">'USER'</span>;</code></pre></div>
+<p><code>wait_class</code>는 지금 대기 중이 아닌 세션에도 <strong>마지막 대기 이벤트의 클래스</strong>가 남아 있다. 그래서 <code>NVL(wait_class, 'CPU')</code>만으로는 CPU에서 실행 중인 세션과 마지막 대기를 구분할 수 없다. 현재 대기 중인 세션은 <code>STATE = 'WAITING'</code>으로 걸러야 하고, 활성 세션 중 대기 밖의 세션을 CPU 실행 쪽으로 따로 센다. 예를 들어 <code>WAITING</code> 상위 클래스가 <code>Application</code>·<code>Concurrency</code>·<code>Cluster</code> 등으로 나오면 CPU 포화보다는 락·경합 대기를 먼저 의심한다. RAC이면 <code>v$session</code> 대신 <code>gv$session</code>에 <code>inst_id</code>를 붙여 본다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle 19c: 다른 세션을 막고 있는 세션(블로킹 체인)</span>
 <span class="t-kw">SELECT</span> sid,
        serial#,
@@ -392,9 +404,9 @@ SHOW GLOBAL VARIABLES <span class="t-kw">LIKE</span> <span class="t-st">'max_con
 <span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> seconds_in_wait <span class="t-kw">DESC</span>;</code></pre></div>
 <p><code>blocking_session</code>이 채워진 세션은 락을 기다리고 있다는 뜻이다. <code>event</code>가 <code>enq: TX - row lock contention</code>이면 행 락, <code>library cache lock</code>이나 <code>row cache lock</code>이면 DDL·딕셔너리 경합을 먼저 의심한다. 중요한 것은 오래 기다린 세션이 아니라 <strong>체인의 뿌리</strong>(<code>blocking_session</code>이 없는 가장 위쪽 세션)다.</p>
 <h3 id="postgresql">PostgreSQL</h3>
-<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 활성 세션의 대기 유형 분포</span>
-<span class="t-kw">SELECT</span> <span class="t-kw">COALESCE</span>(wait_event_type, <span class="t-st">'CPU'</span>) <span class="t-kw">AS</span> wait_type,
-       wait_event,
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 활성 세션의 대기 유형 분포 (NULL은 '관측 시 보고된 대기 없음')</span>
+<span class="t-kw">SELECT</span> <span class="t-kw">COALESCE</span>(wait_event_type, <span class="t-st">'(none reported)'</span>) <span class="t-kw">AS</span> wait_type,
+       <span class="t-kw">COALESCE</span>(wait_event, <span class="t-st">'(none reported)'</span>)      <span class="t-kw">AS</span> wait_event_name,
        <span class="t-kw">count</span>(*) <span class="t-kw">AS</span> sessions
 <span class="t-kw">FROM</span>   pg_stat_activity
 <span class="t-kw">WHERE</span>  state = <span class="t-st">'active'</span>
@@ -402,7 +414,7 @@ SHOW GLOBAL VARIABLES <span class="t-kw">LIKE</span> <span class="t-st">'max_con
 <span class="t-kw">GROUP</span>  <span class="t-kw">BY</span> wait_event_type, wait_event
 <span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> sessions <span class="t-kw">DESC</span>
 <span class="t-kw">LIMIT</span>  <span class="t-num">15</span>;</code></pre></div>
-<p><code>wait_event_type</code>이 NULL이면 CPU를 쓰는 세션이다. 주요 유형은 <code>Lock</code>(관계·튜플·트랜잭션 ID 락), <code>IO</code>(파일 읽기·쓰기), <code>LWLock</code>(내부 경량 락), <code>Timeout</code>, <code>Client</code>다. <code>Client</code>의 <code>ClientRead</code>는 앱이 다음 요청을 보내길 기다리는 상태라 느린 쿼리와는 다르다.</p>
+<p><code>wait_event_type</code>이 NULL이면 그 관측 시점에 <strong>보고된 대기가 없다</strong>는 뜻이지, CPU를 쓰고 있다고 확정하는 값은 아니다. 실제로 계산 중인 세션도 NULL이 되지만, 관측 순간 대기 필드가 비어 있을 뿐인 세션도 있으므로 활성 세션 수(<code>pg_stat_activity</code>의 <code>state = 'active'</code>)와 CPU 사용률을 함께 본다. 주요 유형은 <code>Lock</code>(관계·튜플·트랜잭션 ID 락), <code>IO</code>(파일 읽기·쓰기), <code>LWLock</code>(내부 경량 락), <code>Timeout</code>, <code>Client</code>다. <code>Client</code>의 <code>ClientRead</code>는 앱이 다음 요청을 보내길 기다리는 상태라 느린 쿼리와는 다르다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 락을 기다리는 세션과 그 세션을 막는 PID</span>
 <span class="t-kw">SELECT</span> pid,
        usename,
@@ -506,10 +518,13 @@ FETCH  FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;<
 <span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> total_exec_time <span class="t-kw">DESC</span>
 <span class="t-kw">LIMIT</span>  <span class="t-num">10</span>;</code></pre></div>
 <p><code>pg_stat_statements</code>는 <code>shared_preload_libraries</code>에 등록돼 있어야 수집된다. PostgreSQL 13에서 <code>total_time</code>·<code>mean_time</code>이 <code>total_exec_time</code>·<code>mean_exec_time</code>으로 바뀌었으니 이전 버전에서는 컬럼 이름이 다르다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 실제 실행 계획과 버퍼 사용량 (SELECT 예시)</span>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 운영에서는 먼저 계획만 본다 (문장을 실행하지 않음)</span>
+<span class="t-kw">EXPLAIN</span>
+<span class="t-kw">SELECT</span> ...;</code></pre></div>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- PostgreSQL 14+: 실제 실행 통계와 버퍼 사용량 (문장을 실제로 실행함 — 승인된 검증 환경에서만)</span>
 <span class="t-kw">EXPLAIN</span> (<span class="t-kw">ANALYZE</span>, BUFFERS)
 <span class="t-kw">SELECT</span> ...;</code></pre></div>
-<p><code>EXPLAIN ANALYZE</code>는 문장을 <strong>실제로 실행한다</strong>. SELECT는 괜찮지만 UPDATE·DELETE·INSERT에 운영에서 그냥 붙이면 데이터가 바뀐다. 부득이하면 트랜잭션 안에서 실행하고 롤백하되, 시퀀스(<code>nextval</code>)는 롤백해도 되돌아오지 않고 트리거·잠금 같은 부작용도 남는다. 가능하면 스테이징이나 리플리카에서 먼저 본다.</p>
+<p><code>EXPLAIN ANALYZE</code>는 문장을 <strong>실제로 실행한다.</strong> <code>SELECT</code>도 예외가 아니다. 결과를 만들기 위해 함수·서브쿼리·스캔이 그대로 돌고, 부하와 잠금이 발생할 수 있다. 그래서 운영에서는 일반 <code>EXPLAIN</code>과 이미 수집된 통계(<code>pg_stat_statements</code>, <code>pg_stat_user_tables</code> 등)부터 보고, <code>EXPLAIN (ANALYZE, BUFFERS)</code>는 승인된 검증 환경(스테이징·테스트 DB·리플리카)에서만 실행한다. <code>UPDATE</code>·<code>DELETE</code>·<code>INSERT</code>에 운영에서 붙이면 데이터가 바뀐다. 부득이한 검증에서 트랜잭션 안에서 실행하고 롤백하더라도 시퀀스(<code>nextval</code>)는 되돌아오지 않고, 트리거·잠금 같은 부작용도 남는다. 가능하면 스테이징이나 리플리카에서 먼저 본다.</p>
 <p>읽을 때는 <code>rows</code>(추정)와 <code>actual rows</code>, <code>loops</code>를 같이 본다. 예를 들어 Nested Loop 안쪽 노드가 <code>loops=50000</code>, <code>actual rows=1</code>이면 루프 수만큼 반복한 것이다. <code>Buffers: shared read</code>가 크면 캐시 미스, <code>shared hit</code>가 크면 논리 읽기가 많은 것이다.</p>
 <h3 id="mysql_1">MySQL</h3>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL 8.0: performance_schema 다이제스트 상위 SQL (총 대기 시간 기준)</span>
@@ -523,10 +538,10 @@ FETCH  FIRST <span class="t-num">10</span> <span class="t-kw">ROWS</span> ONLY;<
 <span class="t-kw">ORDER</span>  <span class="t-kw">BY</span> sum_timer_wait <span class="t-kw">DESC</span>
 <span class="t-kw">LIMIT</span>  <span class="t-num">10</span>;</code></pre></div>
 <p>타이머 단위는 피코초다. <code>sum_timer_wait</code>는 1조로 나누면 초, <code>avg_timer_wait</code>는 10억으로 나누면 밀리초다. <code>sum_rows_examined</code>가 <code>sum_rows_sent</code>보다 훨씬 크면 읽은 행에 비해 결과가 적다는 뜻이라 인덱스와 조건을 먼저 본다.</p>
-<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL 8.0.18+: 실제 실행 통계 (SELECT 예시)</span>
+<div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- MySQL 8.0.18+: 실제 실행 통계 (문장을 실제로 실행함 — 승인된 검증 환경에서만)</span>
 <span class="t-kw">EXPLAIN</span> <span class="t-kw">ANALYZE</span>
 <span class="t-kw">SELECT</span> ...;</code></pre></div>
-<p>일반 <code>EXPLAIN</code>은 <code>type</code>(ALL이면 전체 스캔), <code>key</code>(사용한 인덱스), <code>rows</code>(추정 행), <code>filtered</code>, <code>Extra</code>(Using filesort, Using temporary 등)를 본다. <code>EXPLAIN ANALYZE</code>는 각 단계의 실제 행 수와 시간을 보여준다. 8.0.18 이상에서 사용할 수 있고, 쓰기 문장에 쓰면 실제로 실행되므로 운영에서는 조심한다.</p>
+<p>일반 <code>EXPLAIN</code>은 <code>type</code>(ALL이면 전체 스캔), <code>key</code>(사용한 인덱스), <code>rows</code>(추정 행), <code>filtered</code>, <code>Extra</code>(Using filesort, Using temporary 등)를 본다. <code>EXPLAIN ANALYZE</code>는 각 단계의 실제 행 수와 시간을 보여주지만 문장을 실제로 실행하므로, 8.0.18 이상에서도 <code>SELECT</code>를 포함해 운영에서는 쓰지 않고 승인된 검증 환경에서만 사용한다. 쓰기 문장에 쓰면 데이터가 바뀐다.</p>
 <h3 id="복제-지연--읽기-리플리카라면-먼저-확인한다">복제 지연 — 읽기 리플리카라면 먼저 확인한다</h3>
 <p>애플리케이션이 읽기 리플리카로 보내고 있다면, 주 DB가 멀쩡해도 리플리카가 뒤처져서 장애처럼 보일 수 있다. 반대로 리플리카 지연이 오래 누적되면 장애 조치(failover) 때 데이터 손실 위험도 커진다.</p>
 <div class="code"><div class="code-head"><span class="code-lang">SQL</span><button class="code-copy" type="button" data-copy>복사</button></div><pre><code class="lang-sql"><span class="t-cm">-- Oracle (Data Guard 사용 시): 전송 지연과 적용 지연</span>
@@ -621,7 +636,7 @@ SHOW REPLICA STATUS;</code></pre></div>
 <tr>
 <td>파라미터 변경</td>
 <td>원래 값으로 되돌린다</td>
-<td>PostgreSQL은 <code>ALTER SYSTEM</code> 뒤 <code>pg_reload_conf()</code> 또는 재시작. MySQL <code>SET GLOBAL</code>은 재시작 시 사라지고, <code>SET PERSIST</code>는 <code>SET PERSIST … = DEFAULT</code>로 되돌린다. Oracle은 <code>SCOPE=BOTH</code>와 <code>SCOPE=SPFILE</code> 차이를 확인</td>
+<td>PostgreSQL은 <code>ALTER SYSTEM</code> 뒤 <code>pg_reload_conf()</code> 또는 재시작. MySQL <code>SET GLOBAL</code>은 재시작 시 사라지며, <code>SET PERSIST</code>는 런타임 값과 영속값을 각각 변경 전 기준으로 되돌려야 한다. Oracle은 <code>SCOPE=BOTH</code>와 <code>SCOPE=SPFILE</code> 차이를 확인</td>
 </tr>
 <tr>
 <td>DDL·스키마 변경</td>
@@ -635,6 +650,9 @@ SHOW REPLICA STATUS;</code></pre></div>
 </tr>
 </tbody>
 </table></div>
+<blockquote>
+<p><strong>MySQL <code>SET PERSIST</code>를 되돌릴 때</strong> — <code>SET PERSIST</code>는 런타임 값과 <code>mysqld-auto.cnf</code>의 영속값을 함께 바꾼다. <code>SET PERSIST … = DEFAULT</code>는 <strong>원래 값이 아니라 그 변수의 기본값</strong>을 저장하므로, 변경 전 값이 기본값과 다르면 원래대로 돌아오지 않는다. 변경 전에 <code>SELECT @@global.변수명</code>과 <code>SELECT * FROM performance_schema.persisted_variables WHERE VARIABLE_NAME = '변수명'</code>으로 런타임 값과 영속값을 각각 적어 두고, 되돌릴 때도 두 곳을 각각 변경 전 기준으로 복원한다. <code>RESET PERSIST 변수명</code>(전체는 <code>RESET PERSIST</code>)은 <code>mysqld-auto.cnf</code>에 저장된 항목을 삭제할 뿐이며, 이미 바뀐 런타임 값은 그대로 남는다. 런타임 값은 별도로 <code>SET GLOBAL</code>로 변경 전 값에 맞춰 되돌린다.</p>
+</blockquote>
 <h3 id="하지-말아야-할-것">하지 말아야 할 것</h3>
 <ul>
 <li><strong>확인 없이 인덱스를 추가한다</strong> — 실행계획과 대기를 먼저 본다. 늘어난 인덱스는 쓰기와 통계 비용을 키운다.</li>
@@ -658,7 +676,16 @@ SHOW REPLICA STATUS;</code></pre></div>
 <li>[ ] 변경 후 같은 지표를 같은 방법으로 다시 쟀다 (4단계)</li>
 </ul>
 <p>순서를 지키면 새벽에 머리가 흐려도 덜 틀린다. 정답을 외우는 것보다 이 순서를 몸에 익히는 편이 낫다.</p>
-<p>PostgreSQL·MySQL의 락과 커넥션, 복제 지연을 더 깊게 다룬 이전 글도 있다. → <a href="/posts/2026-12-18-first-5-minutes-db-incident/">새벽 3시 DB 장애, 첫 5분에 무엇을 보는가 — 진단 SQL 9개와 판단 기준</a></p>
+<div class="related-db" role="note" aria-label="관련 DB 글">
+<p class="related-db-title">같이 보면 좋은 DB 글</p>
+<ul>
+<li><a href="/posts/2026-12-18-first-5-minutes-db-incident/">새벽 3시 DB 장애, 첫 5분에 무엇을 보는가 — 진단 SQL 9개와 판단 기준</a> <span class="related-db-tag">PostgreSQL · MySQL</span></li>
+<li><a href="/posts/2026-12-22_oracle-log-file-sync-cbc-latch/">Oracle AWR log file sync vs latch: cache buffers chains — 커밋 대기와 핫 블록</a> <span class="related-db-tag">Oracle</span></li>
+<li><a href="/posts/2026-12-18-pg-stat-statements-slow-queries/">느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법</a> <span class="related-db-tag">PostgreSQL</span></li>
+<li><a href="/posts/2026-12-16-mysql-index-not-used-5-cases/">인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</a> <span class="related-db-tag">MySQL</span></li>
+</ul>
+</div>
+
 <div class="post-cta" role="note" aria-label="인프런 DB 실무 가이드 안내">
 <p class="post-cta-kicker">📚 인프런 실무 가이드 · PDF 85쪽 4권</p>
 <p class="post-cta-title">장애 대응 순서를 더 체계적으로 정리하고 싶다면</p>

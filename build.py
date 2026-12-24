@@ -488,6 +488,8 @@ def load_posts():
                 "cards": cards or [],
                 "source": meta.get("source", ""),
                 "hide_footer_cta": meta.get("hide_footer_cta") is True,
+                "hide_footer_promo": meta.get("hide_footer_promo") is True,
+                "hide_post_nav": meta.get("hide_post_nav") is True,
             }
         )
     posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
@@ -621,9 +623,7 @@ FOOT = """</main>
   <div class="wrap foot-inner">
     <div class="foot-brand"><strong>{site_title}</strong><span>{tagline}</span></div>
     <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
-    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="{pickle_url}" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="{bird_url}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code}</a> · 새 초대 링크 <a href="{bird_url2}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code2}</a> · Muse 초대 코드 <a href="{muse_url}" target="_blank" rel="noopener">muse.ai/join · {muse_code}</a></p>
-    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
-    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+{promo_foot}    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
     <p class="foot-copy">© {year} {site_title}. Built with a plain-Python static generator.</p>
   </div>
 </footer>
@@ -632,10 +632,15 @@ FOOT = """</main>
 </html>
 """
 
+# 사이트 공통 푸터의 초대 링크·결산표 줄. 글에 `hide_footer_promo: true` 를 선언하면 그 글에서만 뺀다.
+FOOT_PROMO = """    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="{pickle_url}" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="{bird_url}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code}</a> · 새 초대 링크 <a href="{bird_url2}" target="_blank" rel="noopener">bird.naver.com/invite/{bird_code2}</a> · Muse 초대 코드 <a href="{muse_url}" target="_blank" rel="noopener">muse.ai/join · {muse_code}</a></p>
+    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
+"""
+
 MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg>'
 
 
-def page(title, desc, url, content, og_type="website", og_image="", extra_head=""):
+def page(title, desc, url, content, og_type="website", og_image="", extra_head="", footer_promo=True):
     nav = "".join(
         '<a href="%s">%s</a>' % (url_path(href), esc(label)) for href, label in NAV
     )
@@ -653,7 +658,7 @@ def page(title, desc, url, content, og_type="website", og_image="", extra_head="
         css_hash=CSS_HASH,
         extra_head=extra_head,
     )
-    foot = FOOT.format(
+    foot_vals = dict(
         site_title=esc(SITE_TITLE),
         tagline=esc(SITE_TAGLINE),
         year=dt.date.today().year,
@@ -665,6 +670,10 @@ def page(title, desc, url, content, og_type="website", og_image="", extra_head="
         bird_code2=BIRD_CODE2,
         muse_url=MUSE_INVITE,
         muse_code=MUSE_CODE,
+    )
+    foot = FOOT.format(
+        **foot_vals,
+        promo_foot=FOOT_PROMO.format(**foot_vals) if footer_promo else "",
     )
     return head + content + foot
 
@@ -875,6 +884,8 @@ def render_post(p, prev_p, next_p):
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []
+    if p.get("hide_post_nav"):
+        prev_p = next_p = None
     if prev_p:
         nav.append(f'<a class="pn prev" href="/posts/{url_path(prev_p["slug"])}/"><span>이전 글</span><strong>{esc(prev_p["title"])}</strong></a>')
     if next_p:
@@ -923,7 +934,7 @@ def render_post(p, prev_p, next_p):
   <script type="application/ld+json">{jsonld}</script>
 </article>"""
     content = content.replace("\n  \n", "\n")
-    return page(f"{p['title']} — {SITE_TITLE}", p["summary"], f"{SITE_URL}/posts/{quote(p['slug'])}/", content, "article", og_image)
+    return page(f"{p['title']} — {SITE_TITLE}", p["summary"], f"{SITE_URL}/posts/{quote(p['slug'])}/", content, "article", og_image, footer_promo=not p.get("hide_footer_promo"))
 
 
 def render_tag_index(posts):
