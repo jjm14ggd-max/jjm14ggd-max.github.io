@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>월세 세액공제 계산기 (2026년 귀속) — MINIDATA FINANCE Vol. 01</title>
-<meta name="description" content="월세와 총급여만 넣으면 2026년 귀속 월세 세액공제율(17%·15%), 연 1,000만원 한도, 예상 세액공제와 지방소득세 포함 금액을 3초 만에 계산합니다. 맞벌이 주말부부 각자 공제 계산 포함. MINIDATA FINANCE Vol.01 무료 도구."/>
+<title>월세 세액공제 계산기 (2026년 귀속·2027년 지급분) — MINIDATA FINANCE Vol. 01</title>
+<meta name="description" content="월세와 총급여만 넣으면 2026년 귀속(연 1,000만원 한도·17%·15%)과 2027년 지급분(연 1,400만원 한도·청년 15~34세 17%) 월세 세액공제를 토글로 계산합니다. 예상 세액공제·지방소득세 포함 금액과 2026년 대비 변화액을 3초 만에. 맞벌이 주말부부 각자 공제 계산 포함. MINIDATA FINANCE Vol.01 무료 도구."/>
 <meta name="author" content="미니데이터"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"/>
 <style>
@@ -63,6 +63,19 @@ h1 em{font-style:normal;color:var(--blue)}
 .quick{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
 .quick button{border:1px solid var(--sky-line);background:var(--sky);color:var(--blue-d);border-radius:99px;padding:5px 10px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
 .quick button:active{transform:scale(.97)}
+.year-toggle{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--sky);border:1px solid var(--sky-line);border-radius:16px;padding:5px;margin-bottom:12px}
+.year-toggle button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:0;background:transparent;border-radius:12px;padding:9px 11px;font:inherit;text-align:left;cursor:pointer;color:var(--sub);transition:background .15s,color .15s,box-shadow .15s;min-width:0}
+.year-toggle button b{font-size:13px;font-weight:800;letter-spacing:-.03em;line-height:1.3}
+.year-toggle button span{font-size:10.5px;font-weight:600;color:var(--muted);line-height:1.4}
+.year-toggle button[aria-pressed="true"]{background:#fff;color:var(--blue-d);box-shadow:0 2px 8px rgba(27,100,218,.14)}
+.year-toggle button[aria-pressed="true"] span{color:var(--blue-d)}
+.year-toggle button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.compare{background:#fff;border:1.5px solid var(--mint);border-radius:16px;padding:11px 14px;margin:0 0 14px;box-shadow:0 8px 20px rgba(0,196,140,.10)}
+.compare .cmp-line{font-size:12.5px;font-weight:700;color:var(--sub);line-height:1.5}
+.compare .cmp-line b{font-size:16px;font-weight:800;color:var(--mint-d);font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.compare .cmp-sub{margin-top:2px;font-size:11px;font-weight:600;color:var(--muted);line-height:1.5}
+.chk.youth{background:var(--mint-s);border-color:#BFEEDD}
+.chk.youth.is-off{opacity:.55}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .checks{border:0;margin:4px 0 0;padding:0}
 .checks legend{font-size:12.5px;font-weight:800;color:var(--sub);margin-bottom:8px;padding:0}
@@ -147,13 +160,13 @@ h1 em{font-style:normal;color:var(--blue)}
       <span class="logo" aria-hidden="true">M</span>
       <span>미니데이터<small>MINIDATA FINANCE · VOL. 01</small></span>
     </a>
-    <span class="badge">2026년 귀속 · 무료 계산기</span>
+    <span class="badge" id="topBadge">2026년 귀속 · 무료 계산기</span>
   </header>
 
   <section class="hero">
     <p class="eyebrow">MINIDATA FINANCE · Vol.01 무료 도구</p>
     <h1>월세 세액공제,<br/><em>3초 만에 계산</em></h1>
-    <p>월세와 총급여만 넣으면 공제율(17%·15%), 연 1,000만원 한도, 예상 세액공제와 지방소득세 포함 금액을 바로 보여줍니다. <b>2026년 귀속(2027년 1~2월 정산)</b> · 조세특례제한법 제95조의2 기준입니다.</p>
+    <p>월세와 총급여만 넣으면 공제율(17%·15%), 연 한도, 예상 세액공제와 지방소득세 포함 금액을 바로 보여줍니다. <b>2026년 귀속(이번 연말정산)</b>과 <b>2027년 지급분(2028년 정산)</b>을 기준 연도 토글로 골라 계산하고, 2026년 대비 변화액까지 한 줄로 확인하세요. 조세특례제한법 제95조의2 기준입니다.</p>
     <p class="hero-links"><a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">자세히 보기 — 2026년 귀속 월세 세액공제 체크리스트 →</a></p>
     <p class="hero-links"><a href="/posts/2026-12-25-2027-policy-guide/">2027 바뀌는 정책 총정리 →</a></p>
   </section>
@@ -161,16 +174,23 @@ h1 em{font-style:normal;color:var(--blue)}
   <main class="grid">
     <!-- ================= INPUT ================= -->
     <section class="col-input card" aria-label="조건 입력">
+      <div class="year-toggle" role="group" aria-label="기준 연도 토글">
+        <button type="button" id="tab2026" aria-pressed="true"><b>2026년 귀속</b><span>이번 연말정산 · 한도 1,000만원</span></button>
+        <button type="button" id="tab2027" aria-pressed="false"><b>2027년 지급분</b><span>2028년 정산 · 한도 1,400만원</span></button>
+      </div>
+      <div class="note blue" id="yearNote" style="margin:0 0 14px"><b>2026년 귀속 (2027년 1~2월 정산) 기준</b> — 한도 연 <b>1,000만원</b> · 총급여 5,500만원 이하 17% · 5,500만원 초과 8,000만원 이하 15%. 2027년 1월 1일 이후 지급한 월세부터 한도 1,400만원·청년 17%가 적용됩니다.</div>
       <h2>내 조건 입력</h2>
       <div class="field">
         <label for="rent">월세 <small>보증금·관리비 제외</small></label>
-        <div class="inputrow"><input id="rent" type="number" inputmode="numeric" min="0" step="1" value="70" aria-label="월세 (만원)"/><span class="unit">만원 / 월</span></div>
+        <div class="inputrow"><input id="rent" type="number" inputmode="numeric" min="0" step="1" value="90" aria-label="월세 (만원)"/><span class="unit">만원 / 월</span></div>
         <div class="quick" aria-label="월세 빠른 선택">
           <button type="button" onclick="setV('rent',50)">50만</button>
           <button type="button" onclick="setV('rent',60)">60만</button>
           <button type="button" onclick="setV('rent',70)">70만</button>
           <button type="button" onclick="setV('rent',80)">80만</button>
           <button type="button" onclick="setV('rent',90)">90만</button>
+          <button type="button" onclick="setV('rent',100)">100만</button>
+          <button type="button" onclick="setV('rent',120)">120만</button>
         </div>
       </div>
 
@@ -183,32 +203,39 @@ h1 em{font-style:normal;color:var(--blue)}
           <button type="button" onclick="setV('salary',6000)">6,000만</button>
           <button type="button" onclick="setV('salary',7000)">7,000만</button>
         </div>
-        <p class="hint">총급여 5,500만원 이하 → 17% · 5,500만원 초과 8,000만원 이하 → 15% · 8,000만원 초과 → 대상 아님. 연봉이 아니라 비과세를 뺀 총급여 기준입니다.</p>
+        <p class="hint">총급여 5,500만원 이하 → 17% · 5,500만원 초과 8,000만원 이하 → 15% · 8,000만원 초과 → 대상 아님. 연봉이 아니라 비과세를 뺀 총급여 기준입니다. <b>2027년 지급분은 청년(15~34세)이면 총급여 5,500만원 초과도 17%</b>입니다.</p>
       </div>
 
       <fieldset class="checks">
         <legend>요건 5가지 — 모두 충족해야 공제됩니다</legend>
-        <label class="chk"><input type="checkbox" id="c1" checked/> <span><b>2026.12.31 기준 무주택 세대주</b> (또는 세대주가 공제받지 않는 세대원·요건 충족 배우자)</span></label>
+        <label class="chk"><input type="checkbox" id="c1" checked/> <span><b id="c1Title">2026.12.31 기준 무주택 세대주</b> (또는 세대주가 공제받지 않는 세대원·요건 충족 배우자)</span></label>
         <label class="chk"><input type="checkbox" id="c2" checked/> <span><b>계약서 주소 = 주민등록 주소</b> · 해당 집에 실제 거주(전입신고)</span></label>
         <label class="chk"><input type="checkbox" id="c3" checked/> <span><b>국민주택규모(전용 85㎡) 이하</b> 또는 계약일 기준시가 4억원 이하 (주거용 오피스텔·고시원 포함)</span></label>
         <label class="chk"><input type="checkbox" id="c4" checked/> <span><b>본인 또는 기본공제대상자 명의</b>로 임대차계약 체결</span></label>
         <label class="chk"><input type="checkbox" id="c5" checked/> <span><b>계좌이체·무통장입금 등</b> 월세 지급 증빙 보유</span></label>
       </fieldset>
+      <label class="chk youth is-off" id="youthWrap"><input type="checkbox" id="youth"/> <span><b>만 15~34세 청년</b> — 2027년 지급분부터 총급여와 관계없이 17% (2027.1.1~2029.12.31 지급분)</span></label>
+      <p class="hint" id="youthHint">청년 체크는 2027년 지급분 계산(비교 요약의 2027년 예상액 포함)에만 적용됩니다. 2026년 귀속 계산에는 반영되지 않습니다.</p>
       <p class="hint">근로소득 외 종합소득금액이 4,500만원(17%)·7,000만원(15%)을 넘으면 공제 대상에서 제외됩니다. 3자녀 이상 다자녀 가구는 2026.1.1 이후 지급분부터 100㎡ 이하 주택도 대상입니다.</p>
     </section>
 
     <!-- ================= RESULT ================= -->
     <section class="col-rtop" aria-live="polite">
       <div class="res-hero">
-        <div class="k">예상 월세 세액공제 · 2026년 귀속</div>
-        <div class="big"><b id="rCredit">1,428,000</b><span>원</span></div>
+        <div class="k" id="resKicker">예상 월세 세액공제 · 2026년 귀속</div>
+        <div class="big"><b id="rCredit">1,700,000</b><span>원</span></div>
         <div class="rate" id="rRate">총급여 5,000만원 → 공제율 17%</div>
-        <p class="disc">예상액이며 조건에 따라 달라집니다 · 대상 여부·공제액은 소득·주택 조건에 따라 다르니 홈택스·회사 안내로 최종 확인하세요.</p>
+        <p class="disc" id="resDisc">예상액이며 조건에 따라 달라집니다 · 대상 여부·공제액은 소득·주택 조건에 따라 다르니 홈택스·회사 안내로 최종 확인하세요.</p>
         <div class="meta">
-          <div><span>연간 월세</span><b id="rRent">8,400,000원</b></div>
-          <div><span>공제대상 월세</span><b id="rBase">8,400,000원</b></div>
-          <div><span>지방소득세 포함</span><b id="rLocal">1,570,800원</b></div>
+          <div><span>연간 월세</span><b id="rRent">10,800,000원</b></div>
+          <div><span>공제대상 월세</span><b id="rBase">10,000,000원</b></div>
+          <div><span>지방소득세 포함</span><b id="rLocal">1,870,000원</b></div>
         </div>
+      </div>
+
+      <div class="compare" id="compareBox" aria-live="polite">
+        <p class="cmp-line">2026년 대비 2027년 예상 공제액 변화: <b id="cmpDiff">+₩136,000</b></p>
+        <p class="cmp-sub" id="cmpSub">2026년 1,700,000원 → 2027년 1,836,000원 (지방소득세 제외)</p>
       </div>
 
       <div class="cta-box">
@@ -227,12 +254,12 @@ h1 em{font-style:normal;color:var(--blue)}
         <div class="rows" id="detailRows"></div>
         <div class="note blue" id="formulaNote"></div>
         <div class="note warn" id="warnBox" hidden></div>
-        <div class="note mint"><b>무료 계산 공식</b> — 연간 월세(월세 × 12)를 연 1,000만원 한도로 자른 뒤 공제율 17% 또는 15%를 곱하면 세액공제액이 나옵니다. 여기에 지방소득세 10%를 더하면 실제 환급 효과(<b>× 1.1</b>)입니다. 월세 세액공제를 받은 월세는 현금영수증 등 신용카드 소득공제에 중복 적용할 수 없습니다.</div>
+        <div class="note mint"><b>무료 계산 공식</b> — 연간 월세(월세 × 12)를 연 <span id="formulaCap">1,000만원</span> 한도로 자른 뒤 공제율 17% 또는 15%를 곱하면 세액공제액이 나옵니다. 여기에 지방소득세 10%를 더하면 실제 환급 효과(<b>× 1.1</b>)입니다. 월세 세액공제를 받은 월세는 현금영수증 등 신용카드 소득공제에 중복 적용할 수 없습니다.</div>
       </div>
 
       <div class="card">
         <h2>맞벌이 주말부부 — 각자 공제 계산</h2>
-        <p class="hint">2026.1.1 이후 지급한 월세부터 세대주와 <b>주소지가 다른 시·군·구</b>에 사는 배우자도 요건을 갖추면 각자 공제받습니다. 단 부부 합산 연 1,000만원 한도이고, 초과분은 배우자 월세에서 먼저 뺍니다.</p>
+        <p class="hint">2026.1.1 이후 지급한 월세부터 세대주와 <b>주소지가 다른 시·군·구</b>에 사는 배우자도 요건을 갖추면 각자 공제받습니다. 단 부부 합산 연 <span id="coupleCapText">1,000만원</span> 한도이고, 초과분은 배우자 월세에서 먼저 뺍니다.</p>
         <div class="two">
           <div class="field">
             <label for="hRent">세대주 월세</label>
@@ -262,7 +289,7 @@ h1 em{font-style:normal;color:var(--blue)}
 
   <footer class="foot">
     <b>미니데이터 · MINIDATA FINANCE · VOL. 01 · 2027 연말정산 · 신혼부부 절세 올인원 팩</b><br/>
-    2026년 귀속(2027년 1~2월 정산) · 소득세법·조세특례제한법 제95조의2 · 국세청 안내(2026.12.16 보도자료 및 자주묻는 Q&amp;A) 기준, 확인일 2026-12-23.<br/>
+    2026년 귀속(2027년 1~2월 정산) · 2027년 지급분(2028년 정산, 조세특례제한법 제95조의2 2026.12.22 공포·2027.1.1 시행) · 국세청 안내(2026.12.16 보도자료 및 자주묻는 Q&amp;A) 기준, 확인일 2026-12-25. 2027년 지급분의 청년 요건 등 세부 사항은 시행령·국세청 안내 확인을 권장합니다.<br/>
     모든 숫자는 입력한 값으로 계산한 <b>예시 금액</b>이며 세무 자문이 아닙니다. 공제 요건은 소득·세대·주택 상황에 따라 달라지므로 최종 확인은 국세청(nts.go.kr)과 국세상담센터 126, 회사 연말정산 담당자에게 하세요.<br/>
     함께 보기 — <a href="/posts/2026-12-25-2027-policy-guide/">2027 바뀌는 정책 총정리 →</a> · <a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">월세 세액공제 체크리스트</a> · <a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">연말정산 공제 7가지 무료 가이드</a> · <a href="/shop/">통합 샵</a>
   </footer>
@@ -273,6 +300,9 @@ h1 em{font-style:normal;color:var(--blue)}
   "use strict";
   var $ = function(id){ return document.getElementById(id); };
   var W = 10000; // 만원 → 원
+  var CAP_2026 = 10000000;
+  var CAP_2027 = 14000000;
+  var YEAR = 2026;
 
   function fmt(n){ return Math.round(n).toLocaleString('ko-KR'); }
   function parse(v){ var n = parseFloat(v); return (isNaN(n) || n < 0) ? 0 : n; }
@@ -287,16 +317,38 @@ h1 em{font-style:normal;color:var(--blue)}
     ["c5", "월세 지급 증빙 보유"]
   ];
 
+  function capFor(y){ return y === 2027 ? CAP_2027 : CAP_2026; }
+  function capText(y){ return y === 2027 ? "1,400만원" : "1,000만원"; }
+  function rateFor(y, salaryM, youth){
+    if (salaryM <= 5500) return 0.17;
+    if (y === 2027 && youth) return 0.17;
+    return 0.15;
+  }
+  function rateBasis(y, salaryM, youth){
+    if (salaryM <= 5500) return "17% (총급여 5,500만원 이하)";
+    if (y === 2027 && youth) return "17% (청년 15~34세 · 2027.1.1~2029.12.31 지급분)";
+    return "15% (총급여 5,500만원 초과 8,000만원 이하)";
+  }
+  function creditOf(y, rentY, salaryM, youth, reqOk){
+    var base = Math.min(rentY, capFor(y));
+    var rate = rateFor(y, salaryM, youth);
+    var eligible = reqOk && salaryM > 0 && salaryM <= 8000 && rentY > 0;
+    return { eligible: eligible, base: base, rate: rate, credit: eligible ? Math.round(base * rate) : 0 };
+  }
+
   function row(name, value, sub){
     return '<div class="row"><span class="nm">' + name + '</span><span class="rt"><b>' + value + '</b>' +
       (sub ? '<span>' + sub + '</span>' : '') + '</span></div>';
   }
 
   function compute(){
+    var year = YEAR;
+    var youth = $("youth").checked;
     var rentM = parse($("rent").value);     // 만원 / 월
     var salaryM = parse($("salary").value); // 만원 / 년
     var rentY = rentM * W * 12;
-    var salary = salaryM * W;
+    var cap = capFor(year);
+    var ct = capText(year);
 
     var reasons = [];
     if (rentM <= 0) reasons.push("월세를 입력하세요");
@@ -308,8 +360,8 @@ h1 em{font-style:normal;color:var(--blue)}
     });
 
     var eligible = reasons.length === 0 && salaryM > 0 && rentM > 0;
-    var rate = salaryM <= 5500 ? 0.17 : 0.15;
-    var capBase = Math.min(rentY, 10000000);
+    var rate = rateFor(year, salaryM, youth);
+    var capBase = Math.min(rentY, cap);
     var credit = eligible ? Math.round(capBase * rate) : 0;
     var local = Math.round(credit * 1.1);
 
@@ -318,27 +370,26 @@ h1 em{font-style:normal;color:var(--blue)}
       ? "총급여를 입력하세요"
       : (salaryM > 8000
         ? ("총급여 " + fmt(salaryM) + "만원 → 공제 대상 아님 (8,000만원 초과)")
-        : ("총급여 " + fmt(salaryM) + "만원 → 공제율 " + Math.round(rate * 100) + "%"));
+        : ("총급여 " + fmt(salaryM) + "만원" + ((year === 2027 && youth && salaryM > 5500) ? " · 청년(15~34세)" : "") + " → 공제율 " + Math.round(rate * 100) + "%"));
     $("rRent").textContent = fmt(rentY) + "원";
     $("rBase").textContent = fmt(capBase) + "원";
     $("rLocal").textContent = fmt(local) + "원";
 
-    var rateLabel = salaryM <= 5500 ? "17% (총급여 5,500만원 이하)" : "15% (총급여 5,500만원 초과 8,000만원 이하)";
-    var maxCredit = Math.round(10000000 * rate);
+    var maxCredit = Math.round(cap * rate);
     var rows = "";
     if (salaryM > 8000) {
       rows += row("공제율", "대상 아님", "총급여 8,000만원 초과");
     } else {
-      rows += row("공제율", Math.round(rate * 100) + "%", rateLabel);
+      rows += row("공제율", Math.round(rate * 100) + "%", rateBasis(year, salaryM, youth));
     }
-    rows += row("공제대상 월세", fmt(capBase) + "원", "연간 월세 " + fmt(rentY) + "원 → 연 1,000만원 한도");
+    rows += row("공제대상 월세", fmt(capBase) + "원", "연간 월세 " + fmt(rentY) + "원 → 연 " + ct + " 한도");
     rows += row("예상 세액공제", fmt(credit) + "원", fmt(capBase) + " × " + Math.round(rate * 100) + "%");
     rows += row("지방소득세 포함", fmt(local) + "원", "세액공제 × 1.1 (지방소득세 10%)");
-    rows += row("이 구간 최대 공제액", fmt(maxCredit) + "원", "연 월세 1,000만원을 채웠을 때");
+    rows += row("이 구간 최대 공제액", fmt(maxCredit) + "원", "연 월세 " + ct + "을 채웠을 때");
     $("detailRows").innerHTML = rows;
 
     $("formulaNote").innerHTML = eligible
-      ? ("<b>계산식</b> — 연간 월세 " + fmt(rentY) + "원을 연 1,000만원 한도로 자르면 <b>" + fmt(capBase) + "원</b>, 여기에 공제율 <b>" + Math.round(rate * 100) + "%</b>를 곱해 <b>" + fmt(credit) + "원</b>의 세액공제가 나옵니다. 지방소득세 10%까지 더하면 <b>" + fmt(local) + "원</b>의 환급 효과입니다. (2026년 귀속 예시 금액)")
+      ? ("<b>계산식</b> — 연간 월세 " + fmt(rentY) + "원을 연 " + ct + " 한도로 자르면 <b>" + fmt(capBase) + "원</b>, 여기에 공제율 <b>" + Math.round(rate * 100) + "%</b>를 곱해 <b>" + fmt(credit) + "원</b>의 세액공제가 나옵니다. 지방소득세 10%까지 더하면 <b>" + fmt(local) + "원</b>의 환급 효과입니다. (" + (year === 2027 ? "2027년 지급분" : "2026년 귀속") + " 예시 금액)")
       : "<b>계산식</b> — 공제 요건을 모두 충족하면 연간 월세 " + fmt(rentY) + "원의 " + Math.round(rate * 100) + "%인 <b>" + fmt(Math.round(capBase * rate)) + "원</b>이 예상 공제액입니다. 아래 미충족 항목을 확인하세요.";
 
     var warn = $("warnBox");
@@ -350,36 +401,56 @@ h1 em{font-style:normal;color:var(--blue)}
       warn.innerHTML = "";
     }
 
+    computeCompare(rentY, salaryM, youth, eligible);
     computeCouple();
   }
 
+  function computeCompare(rentY, salaryM, youth, okAll){
+    var v26 = creditOf(2026, rentY, salaryM, youth, okAll).credit;
+    var v27 = creditOf(2027, rentY, salaryM, youth, okAll).credit;
+    var diff = v27 - v26;
+    $("cmpDiff").textContent = (diff < 0 ? "-₩" : "+₩") + fmt(Math.abs(diff));
+    if (!okAll) {
+      $("cmpSub").textContent = "요건을 모두 충족하면 2026년·2027년 예상액을 비교합니다.";
+      return;
+    }
+    var sub = "2026년 " + fmt(v26) + "원 → 2027년 " + fmt(v27) + "원 (지방소득세 제외)";
+    if (salaryM > 5500 && salaryM <= 8000 && !youth) {
+      var y27 = creditOf(2027, rentY, salaryM, true, okAll).credit;
+      if (y27 > v27) sub += " · 청년(15~34세)이면 2027년 " + fmt(y27) + "원";
+    } else if (diff === 0 && rentY <= CAP_2026) {
+      sub += " · 월세가 연 1,000만원을 넘으면 2027년 한도 상향이 반영됩니다";
+    }
+    $("cmpSub").textContent = sub;
+  }
+
   function computeCouple(){
+    var year = YEAR, youth = $("youth").checked;
+    var cap = capFor(year), ct = capText(year);
     var hrM = parse($("hRent").value);
     var hsM = parse($("hSalary").value);
     var srM = parse($("sRent").value);
     var ssM = parse($("sSalary").value);
     var hr = hrM * W * 12, sr = srM * W * 12;
 
-    var rateH = hsM <= 5500 ? 0.17 : 0.15;
-    var rateS = ssM <= 5500 ? 0.17 : 0.15;
+    var rateH = rateFor(year, hsM, youth);
+    var rateS = rateFor(year, ssM, youth);
     var okH = hsM > 0 && hsM <= 8000 && hrM > 0;
     var okS = ssM > 0 && ssM <= 8000 && srM > 0 && $("cc1").checked && $("cc2").checked;
 
     var totalRent = hr + sr;
-    var excess = Math.max(0, totalRent - 10000000);
-    var hBase = Math.min(hr, 10000000);
+    var excess = Math.max(0, totalRent - cap);
+    var hBase = Math.min(hr, cap);
     var sBase = okS ? Math.max(0, sr - excess) : 0;
     var hCredit = okH ? Math.round(hBase * rateH) : 0;
-    var sCredit = okS ? Math.round(sBase * rateS) : Math.round(Math.max(0, sr - excess) * rateS);
-    if (!okH) hCredit = 0;
-    if (!okS) sCredit = 0;
+    var sCredit = okS ? Math.round(sBase * rateS) : 0;
     var total = hCredit + sCredit;
     var totalLocal = Math.round(total * 1.1);
 
     var rows = "";
     rows += row("세대주 공제", fmt(hCredit) + "원", "공제대상 " + fmt(hBase) + "원 × " + Math.round(rateH * 100) + "%");
     rows += row("배우자 공제", fmt(sCredit) + "원", "공제대상 " + fmt(sBase) + "원 × " + Math.round(rateS * 100) + "%");
-    rows += row("부부 합산 월세", fmt(totalRent) + "원", "한도 1,000만원 · 초과 " + fmt(excess) + "원은 배우자 몫에서 차감");
+    rows += row("부부 합산 월세", fmt(totalRent) + "원", "한도 " + ct + " · 초과 " + fmt(excess) + "원은 배우자 몫에서 차감");
     rows += '<div class="row total"><span class="nm">부부 합계 공제</span><span class="rt"><b>' + fmt(total) + '원</b><span>지방소득세 포함 ' + fmt(totalLocal) + '원</span></span></div>';
     $("coupleRows").innerHTML = rows;
 
@@ -397,19 +468,56 @@ h1 em{font-style:normal;color:var(--blue)}
       warn.innerHTML = "";
     }
 
+    var yNote = (year === 2027 && youth) ? " 2027년 청년(15~34세) 17% 특례가 적용됐습니다. 두 사람 모두 청년일 때 적용됩니다." : "";
     $("coupleNote").innerHTML = (excess > 0)
-      ? ("부부 합산 월세가 한도 1,000만원을 <b>" + fmt(excess) + "원</b> 넘어, 초과분을 배우자 월세에서 차감했습니다. (예시 금액 기준)")
-      : "부부 합산 월세가 한도 1,000만원 이하라 차감 없이 각자 계산했습니다. 세대주·배우자와 주소지가 같은 직계존비속(배우자 포함)·형제자매도 2026.12.31 기준 무주택이어야 합니다.";
+      ? ("부부 합산 월세가 한도 " + ct + "을 <b>" + fmt(excess) + "원</b> 넘어, 초과분을 배우자 월세에서 차감했습니다. (예시 금액 기준)" + yNote)
+      : "부부 합산 월세가 한도 " + ct + " 이하라 차감 없이 각자 계산했습니다. 세대주·배우자와 주소지가 같은 직계존비속(배우자 포함)·형제자매도 " + (year === 2027 ? "2027.12.31" : "2026.12.31") + " 기준 무주택이어야 합니다." + yNote;
   }
 
-  ["rent","salary"].concat(REQ.map(function(r){ return r[0]; })).concat(["hRent","hSalary","sRent","sSalary","cc1","cc2"]).forEach(function(id){
+  function applyYear(){
+    var is27 = YEAR === 2027;
+    $("tab2026").setAttribute("aria-pressed", is27 ? "false" : "true");
+    $("tab2027").setAttribute("aria-pressed", is27 ? "true" : "false");
+    $("topBadge").textContent = is27 ? "2027년 지급분 · 무료 계산기" : "2026년 귀속 · 무료 계산기";
+    $("resKicker").textContent = is27 ? "예상 월세 세액공제 · 2027년 지급분 (2028년 정산)" : "예상 월세 세액공제 · 2026년 귀속";
+    $("c1Title").textContent = is27 ? "2027.12.31 기준 무주택 세대주" : "2026.12.31 기준 무주택 세대주";
+    $("yearNote").innerHTML = is27
+      ? "<b>2027년 지급분 (2028년 정산) 기준</b> — 한도 연 <b>1,400만원</b> · 기본 15% · 총급여 5,500만원 이하 또는 청년(15~34세) <b>17%</b>. 근거: 조세특례제한법 제95조의2(2026.12.22 공포, 2027.1.1 시행). <b>청년 17%는 2027.1.1~2029.12.31 지급한 월세</b>에 적용되며, 청년 나이·판정 시점 등 세부 요건은 국세청 안내 확인을 권장합니다."
+      : "<b>2026년 귀속 (2027년 1~2월 정산) 기준</b> — 한도 연 <b>1,000만원</b> · 총급여 5,500만원 이하 17% · 5,500만원 초과 8,000만원 이하 15%. 2027년 1월 1일 이후 지급한 월세부터 한도 1,400만원·청년 17%가 적용됩니다.";
+    $("resDisc").textContent = is27
+      ? "예상액이며 조건에 따라 달라집니다 · 2027.1.1 이후 지급한 월세 기준이며, 청년 요건 등 세부 사항은 시행령·국세청 안내로 최종 확인하세요."
+      : "예상액이며 조건에 따라 달라집니다 · 대상 여부·공제액은 소득·주택 조건에 따라 다르니 홈택스·회사 안내로 최종 확인하세요.";
+    $("formulaCap").textContent = capText(YEAR);
+    $("coupleCapText").textContent = capText(YEAR);
+    $("youthWrap").classList.toggle("is-off", !is27);
+    $("youthHint").textContent = is27
+      ? "청년(15~34세)이면 총급여 5,500만원을 넘어도 17%가 적용됩니다(2027~2029년 지급분 한시). 나이·판정 시점 등 세부 요건은 국세청 안내를 확인하세요."
+      : "청년 체크는 2027년 지급분 계산(비교 요약의 2027년 예상액 포함)에만 적용됩니다. 2026년 귀속 계산에는 반영되지 않습니다.";
+    compute();
+  }
+
+  function setYear(y){ YEAR = y === 2027 ? 2027 : 2026; applyYear(); }
+  $("tab2026").addEventListener("click", function(){ setYear(2026); });
+  $("tab2027").addEventListener("click", function(){ setYear(2027); });
+
+  ["rent","salary"].concat(REQ.map(function(r){ return r[0]; })).concat(["youth","hRent","hSalary","sRent","sSalary","cc1","cc2"]).forEach(function(id){
     var el = $(id);
     if (!el) return;
     el.addEventListener("input", compute);
     el.addEventListener("change", compute);
   });
 
-  compute();
+  (function initYear(){
+    try {
+      var m = /[?&]year=(2026|2027)/.exec(location.search || "");
+      if (m) { YEAR = parseInt(m[1], 10); return; }
+      var h = /^#(2026|2027)$/.exec(location.hash || "");
+      if (h) { YEAR = parseInt(h[1], 10); return; }
+      if (/2027/.test(document.referrer || "")) YEAR = 2027;
+    } catch (e) {}
+  })();
+
+  applyYear();
 })();
 </script>
 </body>
