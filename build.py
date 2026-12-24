@@ -487,6 +487,7 @@ def load_posts():
                 "body_md": body,
                 "cards": cards or [],
                 "source": meta.get("source", ""),
+                "hide_footer_cta": meta.get("hide_footer_cta") is True,
             }
         )
     posts.sort(key=lambda p: (p["date"], p["slug"]), reverse=True)
@@ -868,7 +869,9 @@ def render_post(p, prev_p, next_p):
         cta_top = f'<div class="wrap-narrow">{pickle_cta("top")}</div>' if is_ai_post else ""
         cta_bottom = f'<div class="wrap-narrow">{pickle_cta("bottom")}</div>' if is_ai_post else ""
     # 모든 글 하단에 통합 샵 CTA (피클 카드가 있으면 그 아래)
-    cta_bottom = product_footer(p["tags"]) + shop_cta() + cta_bottom
+    # 단, 글이 자체 CTA 하나만 두겠다고 `hide_footer_cta: true`를 선언하면 자동 푸터는 넣지 않는다.
+    if not p.get("hide_footer_cta"):
+        cta_bottom = product_footer(p["tags"]) + shop_cta() + cta_bottom
     gallery = render_gallery(p["cards"])
     toc_html = render_toc(toc)
     nav = []
