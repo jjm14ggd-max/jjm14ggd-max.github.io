@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-<title>구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03</title>
-<meta name="description" content="구독·멤버십 체크박스와 통신·배달·카드 슬라이더로 연간 새는 고정비와 10년 복리 기회비용을 실시간으로 계산합니다. MINIDATA FINANCE Vol. 03 고정비·구독료 다이어트 키트"/>
+<title>고정비 비율 계산기 (월급 대비 %) · 구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03</title>
+<meta name="description" content="월급(월 실수령액)과 고정비 합계를 넣으면 월급 대비 고정비 비율과 남는 돈을 1분 만에 계산합니다. 이어서 구독·멤버십 체크박스와 통신·배달·카드 슬라이더로 연간 새는 고정비와 10년 복리 기회비용까지 진단하세요. MINIDATA FINANCE Vol. 03 고정비·구독료 다이어트 키트"/>
 <meta name="author" content="미니데이터"/>
-<meta property="og:title" content="구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03"/>
-<meta property="og:description" content="체크박스·슬라이더로 연간 누수액과 10년 복리 기회비용을 3분 만에 계산하세요."/>
+<meta property="og:title" content="고정비 비율 계산기 (월급 대비 %) · 구독료·고정비 누수 진단기 — MINIDATA FINANCE Vol. 03"/>
+<meta property="og:description" content="월급 대비 고정비 비율을 1분 만에 계산하고, 연간 새는 고정비와 10년 복리 기회비용까지 확인하세요."/>
 <meta property="og:type" content="website"/>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"/>
 <style>
@@ -183,6 +183,37 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
   .cta .buys a{width:100%}
 }
 .field,.kpi,.chk,.rows .nm,.rows .rt{min-width:0}
+/* 고정비 비율 1분 계산 (월급 대비 %) */
+.ratio{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:18px}
+.ratio .rk{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.14em;color:var(--em-d);margin-bottom:6px}
+.ratio h2{font-size:clamp(19px,4vw,24px);font-weight:800;letter-spacing:-.03em;line-height:1.3}
+.ratio .lead{margin-top:6px;font-size:13px;color:var(--sub);line-height:1.6;max-width:680px}
+.ratio-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}
+.ratio-inputs{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+.ratio-inputs .field{margin:0 0 10px}
+.ratio-inputs .hint{grid-column:1 / -1;margin-top:0}
+.inputrow{position:relative;display:flex;align-items:center}
+.inputrow input[type="number"]{width:100%;height:50px;border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:0 56px 0 12px;font:inherit;font-size:19px;font-weight:800;letter-spacing:-.03em;color:var(--ink);text-align:right;outline:none;transition:border-color .15s, box-shadow .15s;-moz-appearance:textfield;min-width:0}
+.inputrow input[type="number"]::-webkit-outer-spin-button,.inputrow input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.inputrow input:focus,.inputrow input:focus-visible{border-color:var(--blue);box-shadow:0 0 0 4px rgba(49,130,246,.14)}
+.inputrow .unit{position:absolute;right:12px;font-size:12px;font-weight:700;color:var(--muted);pointer-events:none}
+.rh{background:linear-gradient(160deg,#047857 0%,#059669 58%,#10B981 100%);color:#fff;border-radius:18px;padding:18px 18px;box-shadow:0 14px 30px rgba(5,150,105,.24)}
+.rh .k{font-size:11.5px;font-weight:700;letter-spacing:.05em;color:#D1FAE5;margin-bottom:4px}
+.rh .big{display:flex;align-items:baseline;gap:6px}
+.rh .big b{font-size:clamp(38px,9vw,54px);font-weight:800;letter-spacing:-.05em;line-height:1.05;font-variant-numeric:tabular-nums}
+.rh .big span{font-size:18px;font-weight:800;color:#D1FAE5}
+.rh .band{display:inline-block;margin-top:8px;background:rgba(255,255,255,.16);border-radius:99px;padding:5px 11px;font-size:11.5px;font-weight:700;line-height:1.4}
+.rh .disc{margin-top:8px;font-size:11px;color:#E3F7EF;line-height:1.5;word-break:keep-all}
+.rm{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.rm div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0}
+.rm span{display:block;font-size:10.5px;color:var(--muted);font-weight:700}
+.rm b{display:block;font-size:14px;font-weight:800;letter-spacing:-.03em;margin-top:2px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.rm b.neg{color:var(--warn)}
+.ratio .cta-box{margin:14px 0 0}
+.cta-note{margin:6px 2px 0;font-size:11.5px;color:var(--sub);text-align:center;line-height:1.55;font-weight:600}
+.cta-note a{color:var(--blue-d);font-weight:800;text-decoration:underline}
+@media (max-width:860px){.top{margin-bottom:12px}.hero{margin-bottom:12px}.hero p{margin-top:6px}.ratio-body{grid-template-columns:1fr;gap:10px;margin-top:10px}.ratio{padding:14px 14px}.ratio .lead{font-size:12.5px;margin-top:4px}.rh{padding:14px 15px}.rh .big b{font-size:44px}.rm{margin-top:8px}.ratio .cta-box{margin-top:10px}}
+@media (max-width:400px){.inputrow input[type="number"]{font-size:17px;height:46px;padding-right:48px}.inputrow .unit{font-size:11px;right:10px}.rm span{font-size:10px}.rm b{font-size:12.5px}.rm div{padding:8px}}
 </style>
 </head>
 <body>
@@ -193,10 +224,53 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
   </div>
 
   <header class="hero">
-    <div class="eyebrow">FIXED-COST LEAK DIAGNOSTIC · 2026.12</div>
-    <h1>새는 고정비,<br/><em>연 100만 원</em>부터 찾아냅니다</h1>
-    <p>구독·멤버십은 체크하고, 통신·배달·카드는 슬라이더로 맞춰 보세요. 연간 새는 고정비와 <b>10년 복리 기회비용</b>이 실시간으로 계산됩니다. 요금은 2026.12 확인 기준(원)입니다.</p>
+    <div class="eyebrow">FIXED-COST RATIO &amp; LEAK DIAGNOSTIC · 2026.12</div>
+    <h1>내 고정비, 월급의<br/><em>몇 %</em>인가요?</h1>
+    <p>월급과 고정비 합계만 넣으면 <b>월급 대비 고정비 비율</b>이 바로 나옵니다. 이어서 구독·통신·카드 누수까지 진단해 보세요. 요금은 2026.12 확인 기준(원)입니다.</p>
   </header>
+
+  <!-- ================= 월급 대비 고정비 비율 (쇼츠 3번 유입) ================= -->
+  <section class="ratio" id="fixed-ratio" aria-labelledby="ratioTitle">
+    <div class="rk">1분 계산 · 월급 대비 고정비 비율</div>
+    <h2 id="ratioTitle">고정비 합계와 월급만 넣으면 비율이 나옵니다</h2>
+    <p class="lead">월 실수령액과 매달 자동이체로 빠져나가는 <b>고정비 합계</b>를 넣어 보세요. 월급 대비 비율과 고정비를 빼고 남는 돈을 바로 계산합니다.</p>
+    <div class="ratio-body">
+      <div class="ratio-inputs">
+        <div class="field">
+          <label for="ratioSalary">월급 (월 실수령액)</label>
+          <div class="inputrow"><input id="ratioSalary" type="number" inputmode="numeric" min="0" step="10" value="300" aria-label="월급 (만원)"/><span class="unit">만원</span></div>
+        </div>
+        <div class="field">
+          <label for="ratioFixed">월 고정비 합계</label>
+          <div class="inputrow"><input id="ratioFixed" type="number" inputmode="numeric" min="0" step="10" value="120" aria-label="월 고정비 합계 (만원)"/><span class="unit">만원</span></div>
+        </div>
+        <p class="hint">고정비 합계 = 월세·통신비·구독료·보험료·교통비·대출 상환 등 매달 나가는 돈 전부. (300·120만 원은 예시)</p>
+      </div>
+      <div aria-live="polite">
+        <div class="rh">
+          <div class="k">월급 대비 고정비 비율</div>
+          <div class="big"><b id="rRatio">40</b><span>%</span></div>
+          <div class="band" id="rBand">예시 기준 40% 이상 · 점검 구간</div>
+          <p class="disc">※ 비율 구간 문구는 예시 기준이며, 개인 상황에 따라 다릅니다.</p>
+        </div>
+        <div class="rm">
+          <div><span>고정비 합계</span><b id="rFixedTotal">1,200,000원</b></div>
+          <div><span>월급</span><b id="rSalaryTotal">3,000,000원</b></div>
+          <div><span>고정비 빼고 남는 돈</span><b id="rRemain">1,800,000원</b></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 결과 숫자 바로 아래 CTA 1개 ===== -->
+    <div class="cta-box">
+      <a class="cta-main" id="ctaKit" href="https://payhip.com/b/0BMdf" target="_blank" rel="noopener">
+        <span class="cta-k">고정비·구독료 누수 다이어트 키트 · 가이드북 PDF 32쪽 + 자동 트래커 엑셀 5시트 + 웹 진단기</span>
+        <span class="cta-t">고정비를 줄이는 순서까지 정리한 체크팩 보기 →</span>
+      </a>
+      <p class="cta-sub">무료 계산 결과는 그대로 저장할 수 있습니다</p>
+      <p class="cta-note">💳 PayPal · 직불/신용카드 결제 지원 · <a href="https://smartstore.naver.com/minidata_life/products/13969475731" target="_blank" rel="noopener">스마트스토어 12,900원</a> · <a href="https://ko-fi.com/s/41963cfc4f" target="_blank" rel="noopener">Ko-fi $8.90</a> · <a href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">FINANCE 3부작 번들 $14.90</a></p>
+    </div>
+  </section>
 
   <main class="grid">
     <!-- ================= INPUT ================= -->
@@ -266,15 +340,6 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
           <div><span>월 구독·멤버십</span><b id="rSubs">0원</b></div>
           <div><span>30일 실행 목표</span><b id="rTarget">0원</b></div>
         </div>
-      </div>
-
-      <!-- ===== 결과 숫자 바로 아래 CTA (번들 전환) ===== -->
-      <div class="cta-box">
-        <a class="cta-main" id="ctaBundle" href="https://payhip.com/b/ThKfP" target="_blank" rel="noopener">
-          <span class="cta-k">MINIDATA FINANCE 3부작 올인원 번들 · 정가 $27.70 → $14.90 (46% OFF)</span>
-          <span class="cta-t">내 결과 저장하고 고정비 줄이는 법 보기 →</span>
-        </a>
-        <p class="cta-sub">가이드북 3권 101쪽 + 자동 계산 엑셀 16시트 + 웹 계산기 2종 · <a href="https://smartstore.naver.com/minidata_life/products/13969551155" target="_blank" rel="noopener">스마트스토어 19,900원</a></p>
       </div>
     </section>
 
@@ -503,6 +568,35 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
     box.innerHTML = adv.map(function(a){ return '<div class="adv ' + a[0] + '">' + a[1] + '</div>'; }).join("");
   }
 
+  // ===== 월급 대비 고정비 비율 (쇼츠 3번 유입) =====
+  function computeRatio(){
+    var salEl = $("ratioSalary"), fixEl = $("ratioFixed");
+    if (!salEl || !fixEl) return;
+    var salM = parseFloat(salEl.value); if (!isFinite(salM) || salM < 0) salM = 0;
+    var fixM = parseFloat(fixEl.value); if (!isFinite(fixM) || fixM < 0) fixM = 0;
+    var sal = salM * 10000, fixed = fixM * 10000;
+    $("rFixedTotal").textContent = won(fixed) + "원";
+    $("rSalaryTotal").textContent = won(sal) + "원";
+    var remain = sal - fixed;
+    var remEl = $("rRemain");
+    remEl.textContent = (remain < 0 ? "−" : "") + won(Math.abs(remain)) + "원";
+    remEl.className = remain < 0 ? "neg" : "";
+    if (sal <= 0) {
+      $("rRatio").textContent = "—";
+      $("rBand").textContent = "월급(월 실수령액)을 입력하세요";
+      return;
+    }
+    var ratio = fixed / sal * 100;
+    $("rRatio").textContent = String(Math.round(ratio * 10) / 10);
+    var band;
+    if (ratio >= 100) band = "예시 기준 100% 이상 · 고정비가 월급을 넘습니다";
+    else if (ratio >= 40) band = "예시 기준 40% 이상 · 점검 구간";
+    else if (ratio >= 30) band = "예시 기준 30~40% · 주의 구간";
+    else if (ratio >= 20) band = "예시 기준 20~30% · 안정 구간";
+    else band = "예시 기준 20% 미만 · 여유 구간";
+    $("rBand").textContent = band;
+  }
+
   window.setRate = function(rate){
     state.rate = rate;
     $("rt3").setAttribute("aria-pressed", rate === 0.03 ? "true" : "false");
@@ -518,7 +612,14 @@ input[type="range"]{width:100%;height:28px;accent-color:var(--em);cursor:pointer
     el.addEventListener("input", compute);
     el.addEventListener("change", compute);
   });
+  ["ratioSalary","ratioFixed"].forEach(function(id){
+    var el = $(id);
+    if (!el) return;
+    el.addEventListener("input", computeRatio);
+    el.addEventListener("change", computeRatio);
+  });
   compute();
+  computeRatio();
 })();
 </script>
 </body>
