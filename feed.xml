@@ -8,6 +8,230 @@
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
   <lastBuildDate>Fri, 25 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
+    <title>2027년부터 바뀌는 돈·청년 정책 총정리 — 최저임금·월세 세액공제·청년미래적금·청년월세·국민연금·혼인세액공제 (확정 vs 예정)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-25-2027-policy-guide/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-25-2027-policy-guide/</guid>
+    <pubDate>Fri, 25 Dec 2026 09:00:00 +0900</pubDate>
+    <description>2026년 12월 25일 기준 법 공포·고시 내용으로 정리한 2027년 돈·청년 정책 6가지. 최저임금 10,700원(월 2,236,300원), 월세 세액공제 연 1,400만 원·청년(15~34세) 17%, 청년미래적금 3차 일반형 소득요건 폐지, 청년월세 소득기준 월 274만 원 이하·실제 지원 월 최대 20만 원×24개월, 국민연금 10%(직장인 본인 5%)·구직촉진수당 65만 원, 혼인세액공제 종료까지 확정과 예정을 구분하고 공식 출처와 무료 계산기 2종을 연결했습니다.</description>
+    <content:encoded><![CDATA[<div class="post-cta" role="note" aria-label="무료 계산기 2종 바로가기">
+<p class="post-cta-kicker">🧮 무료 계산기 2종 · 설치·로그인 없음</p>
+<p class="post-cta-title">2027년 내 지갑, <strong>무료 계산기</strong>로 먼저 계산해 보세요</p>
+<p class="post-cta-sub">월세 세액공제액과 월급 대비 고정비 누수액을 브라우저에서 바로 계산합니다.</p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">무료 고정비 계산기 열기 →</a><a class="post-cta-btn" href="https://jjm14ggd-max.github.io/shop/rent_tax_calc.html">무료 월세 세액공제 계산기 →</a></p>
+</div>
+
+<blockquote>
+<p><strong>2026년 12월 25일 기준 · 법 공포·고시·부처 발표 내용만</strong><br />
+이 글은 일반 정보이며 세무·법률 자문이 아닙니다. 세부 기준은 이후 공고에 따라 달라질 수 있으니 신청·납부 전에 각 부처 공고를 확인하세요.<br />
+<strong>확정</strong>은 법 공포·고시·예산 의결로 정해진 것, <strong>예정</strong>은 일정이나 세부 기준이 아직 공고되지 않은 것입니다.</p>
+</blockquote>
+<p>2027년 1월 1일부터 내 지갑에 바뀌는 돈·청년 정책 6가지입니다. 최저임금과 국민연금처럼 1월 급여명세서에서 바로 보이는 것도 있고, 청년미래적금·청년월세처럼 2027년 공고를 기다리는 것도 있습니다. <strong>확정된 것과 아직 예정인 것을 섞지 않고</strong> 숫자부터 정리했습니다.</p>
+<h2 id="핵심-요약표--2026년-vs-2027년">핵심 요약표 — 2026년 vs 2027년</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th>2026년</th>
+<th>2027년</th>
+<th>확정 여부</th>
+<th>적용 시점</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>최저임금</td>
+<td>시간급 10,320원<br>월 2,156,880원</td>
+<td>시간급 <strong>10,700원</strong><br>월 <strong>2,236,300원</strong> (+3.7%)</td>
+<td>✅ 확정<br>고용노동부 고시 제2026-60호</td>
+<td>2027.1.1</td>
+</tr>
+<tr>
+<td>월세 세액공제</td>
+<td>연 1,000만 원 한도<br>15% · 17%</td>
+<td>연 <strong>1,400만 원</strong> 한도<br>청년(15~34세) <strong>17%</strong></td>
+<td>✅ 확정<br>조세특례제한법 제95조의2</td>
+<td>2027.1.1 이후 <strong>지급</strong>한 월세부터<br>(2028년 정산 반영)</td>
+</tr>
+<tr>
+<td>청년미래적금</td>
+<td>일반형 소득 요건 있음</td>
+<td>일반형 <strong>소득 요건 폐지</strong><br>19~34세 누구나 · 우대형 15% · 지방 중기 25%</td>
+<td>🕒 예정<br>신청일 미발표</td>
+<td>3차 <strong>2027년 1분기</strong> 예정</td>
+</tr>
+<tr>
+<td>청년월세 지원</td>
+<td>1인 월 154만 원 이하<br>(중위 60%)</td>
+<td>소득 기준 <strong>월 274만 원 이하</strong><br>(중위 100%) · <strong>월 최대 20만 원 × 24개월</strong></td>
+<td>🕒 공고 예정<br>예산 2,694억 원 확정</td>
+<td>세부 공고 <strong>2027년</strong> 발표 예정</td>
+</tr>
+<tr>
+<td>국민연금</td>
+<td>총 9.5%<br>(직장인 본인 4.75%)</td>
+<td>총 <strong>10%</strong><br>직장인 본인 <strong>5%</strong> · 사용자 5%</td>
+<td>✅ 확정</td>
+<td>2027.1.1</td>
+</tr>
+<tr>
+<td>구직촉진수당</td>
+<td>월 60만 원</td>
+<td>월 <strong>65만 원</strong><br>(최대 6개월 390만 원)</td>
+<td>✅ 확정<br>해당 제도 자격 기준</td>
+<td>2027.1.1</td>
+</tr>
+<tr>
+<td>혼인세액공제</td>
+<td>부부 100만 원<br>(1인 50만 원)</td>
+<td><strong>종료</strong><br>2026.12.31 혼인신고분까지</td>
+<td>✅ 종료 확정<br>연장 없음</td>
+<td>2026.12.31까지</td>
+</tr>
+<tr>
+<td>혼인지원금</td>
+<td>—</td>
+<td>부부 100만 원 (추진)</td>
+<td>⏳ 미확정<br>법 개정 심사 중</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>📱 모바일에서는 표를 좌우로 밀어 <strong>확정 여부 · 적용 시점</strong> 열까지 확인하세요.</li>
+<li><strong>청년월세 274만 원은 소득 기준입니다.</strong> 실제 지원금은 월 최대 20만 원 × 24개월(최대 480만 원)입니다.</li>
+<li><strong>국민연금 10%는 총 보험료율입니다.</strong> 직장인 본인 부담은 5%, 사용자 부담은 5%입니다.</li>
+<li><strong>"언제 낸 것인지"가 기준입니다.</strong> 월세 세액공제는 2027년 1월 1일 이후 지급한 월세부터 새 한도가 적용됩니다.</li>
+</ul>
+<h2 id="1-최저임금-10700원--확정-202711">1. 최저임금 10,700원 — 확정 (2027.1.1)</h2>
+<ul>
+<li>2026년 시간급 10,320원(월 2,156,880원) → 2027년 시간급 <strong>10,700원</strong>(월 <strong>2,236,300원</strong>), <strong>+380원 · +3.7%</strong></li>
+<li>월 환산액은 주 소정근로 40시간, 월 환산 기준시간 209시간(주당 유급주휴 8시간 포함) 기준입니다.</li>
+<li>업종 구분 없이 모든 사업장에 똑같이 적용되고, 적용 기간은 2027년 1월 1일~12월 31일까지입니다.</li>
+<li>근거: 고용노동부 고시 제2026-60호(2026.8.5 제정, 2027.1.1 시행)</li>
+<li>출처: <a href="https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000283564">국가법령정보센터 — 2027년 적용 최저임금 고시</a> · <a href="https://www.minimumwage.go.kr/customer/notice/view.do?bultnId=4774">최저임금위원회 — 2027년 적용 최저임금 고시 공고</a> · <a href="https://www.korea.kr/multi/visualNewsView.do?newsId=148969553">대한민국 정책브리핑 — 2027년 최저임금 시급 10,700원</a></li>
+</ul>
+<h2 id="2-월세-세액공제-연-1400만-원--청년-17--확정-202711-지급분부터">2. 월세 세액공제 연 1,400만 원 · 청년 17% — 확정 (2027.1.1 지급분부터)</h2>
+<ul>
+<li>공제 대상 월세 한도: 2026년 연 1,000만 원 → 2027년 연 <strong>1,400만 원</strong></li>
+<li>공제율: 2026년 15% 또는 17%(총급여 5,500만 원 이하 17%) → 2027년에는 여기에 <strong>청년(15~34세) 17%</strong>가 더해집니다.</li>
+<li>기준은 <strong>2027년 1월 1일 이후 지급한 월세</strong>입니다. 2026년에 낸 월세는 종전 한도·공제율이 적용되고, 2027년에 낸 월세는 <strong>2028년 정산(2027년 귀속 연말정산)</strong>에 반영됩니다.</li>
+<li>근거: 조세특례제한법 제95조의2(2026.12.22 공포)</li>
+<li>예시: 연 월세 1,200만 원을 내는 청년(17%)이면 2026년에는 1,000만 원 한도로 170만 원, 2027년에는 1,200만 원 전액에 17%가 적용돼 <strong>204만 원</strong>입니다. (예시 금액)</li>
+<li>총급여 8,000만 원 이하 무주택 세대주 등 기본 요건은 그대로입니다. 내 월세 공제액은 <a href="/shop/rent_tax_calc.html">무료 월세 세액공제 계산기</a>로 바로 확인할 수 있습니다.</li>
+<li>출처: <a href="https://www.law.go.kr/LSW/lsLinkProc.do?efYd=20270101&amp;joNo=009502&amp;lsNm=%EC%A1%B0%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95&amp;mode=11">국가법령정보센터 — 조세특례제한법 제95조의2 (2027.1.1 시행)</a></li>
+</ul>
+<h2 id="3-청년미래적금-3차--예정-2027년-1분기-신청일-미발표">3. 청년미래적금 3차 — 예정 (2027년 1분기, 신청일 미발표)</h2>
+<ul>
+<li>3차부터 일반형 <strong>소득 요건이 폐지</strong>되어 19~34세 청년 누구나 가입할 수 있습니다. 단, <strong>금융소득종합과세자는 제외</strong>됩니다.</li>
+<li>우대형 정부기여금 비율: 기존 12% → <strong>15%</strong>, <strong>지방 중소기업 재직자는 25%</strong></li>
+<li>3차 신청 기간은 <strong>2027년 1분기 예정</strong>이며, 정확한 신청일은 아직 발표되지 않았습니다.</li>
+<li>근거: 금융위원회 2026.12.3 보도자료(2027년 예산안 국회 심사 통과에 따른 3차 모집 계획)</li>
+<li>출처: <a href="https://fsc.go.kr/no010101/88309">금융위원회 — 청년미래적금 2차 가입기간 운영 결과 (2026.12.3)</a></li>
+</ul>
+<h2 id="4-청년월세-지원--공고-예정-세부-공고-2027년">4. 청년월세 지원 — 공고 예정 (세부 공고 2027년)</h2>
+<ul>
+<li>소득 기준: 2026년 1인 가구 월 154만 원 이하(기준 중위소득 60%) → 2027년 <strong>월 274만 원 이하(중위 100%)</strong>로 완화</li>
+<li>실제 지원금은 소득 기준이 아니라 <strong>월 최대 20만 원 × 24개월</strong>(최대 480만 원)입니다.</li>
+<li>국토교통부 예산 <strong>2,694억 원 확정</strong>. 대상·신청 절차 등 세부 내용은 <strong>2027년 공고</strong>로 발표될 예정입니다.</li>
+<li>274만 원은 2027년 1인 가구 기준 중위소득 100%(2,736,042원)를 기준으로 한 소득 기준선입니다.</li>
+<li>출처: <a href="https://www.korea.kr/news/policyFocusView.do?newsId=148977868&amp;pkgId=49500845">대한민국 정책브리핑 — [2027 국민예산] 청년주거비 부담을 덜어드립니다 (국토교통부)</a> · <a href="https://www.korea.kr/news/policyFocusView.do?newsId=148977128&amp;pkgId=49500845">대한민국 정책브리핑 — 2027년 국토교통부 예산 확정 (청년월세 소득기준 274만 원)</a> · <a href="https://www.mohw.go.kr/menu.es?mid=a10708010900">보건복지부 — 기준 중위소득 (2027년 1인 가구 2,736,042원)</a></li>
+</ul>
+<h2 id="5-국민연금-10--구직촉진수당-65만-원--확정-202711">5. 국민연금 10% · 구직촉진수당 65만 원 — 확정 (2027.1.1)</h2>
+<ul>
+<li>국민연금 보험료율: 2026년 9.5% → 2027년 <strong>10%</strong>. 10%는 <strong>총 보험료율</strong>이고, 직장인은 <strong>본인 5% + 사용자 5%</strong>로 나눠 냅니다. 지역가입자는 10% 전액을 본인이 부담합니다.</li>
+<li>예시: 기준소득월액 300만 원인 직장인은 본인 부담이 월 142,500원(4.75%)에서 150,000원(5%)으로 월 7,500원 늘어납니다. (예시 금액)</li>
+<li>구직촉진수당: 2026년 월 60만 원 → 2027년 <strong>월 65만 원</strong>(최대 6개월, 390만 원). 해당 제도의 자격 기준을 충족하는 참여자가 대상입니다.</li>
+<li>근거: 국민연금법(2027.1.1 시행) · 고용노동부 2026.12.17 보도자료(국민취업지원제도 구직촉진수당 인상)</li>
+<li>출처: <a href="https://www.law.go.kr/lsInfoP.do?efYd=20270101&amp;lsiSeq=291347">국가법령정보센터 — 국민연금법 (2027.1.1 시행)</a> · <a href="https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20433">고용노동부 — 국민취업지원제도 구직촉진수당 인상 (2026.12.17)</a> · <a href="https://www.korea.kr/news/policyFocusView.do?newsId=148977467&amp;pkgId=49500845">대한민국 정책브리핑 — [2027 국민예산] 청년 첫 취업 지원 제도</a></li>
+</ul>
+<h2 id="6-혼인세액공제-종료--혼인지원금--종료-확정--지원금-미확정">6. 혼인세액공제 종료 · 혼인지원금 — 종료 확정 / 지원금 미확정</h2>
+<ul>
+<li>혼인세액공제(부부 100만 원, 1인 50만 원): <strong>2026년 12월 31일 혼인신고분까지</strong>로 종료. <strong>연장은 없습니다.</strong>(조세특례제한법 제92조)</li>
+<li>2027년 혼인지원금(부부 100만 원): 예산은 확정됐지만 <strong>지급 근거 법 개정 심사 중으로 미확정</strong>입니다.</li>
+<li>2026년 12월 31일까지 혼인신고를 했다면 2027년 1~2월 연말정산에서 혼인세액공제를 신청할 수 있습니다.</li>
+<li>출처: <a href="https://law.go.kr/LSW/lsLinkProc.do?joNo=009200&amp;lsNm=%EC%A1%B0%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95&amp;mode=11">국가법령정보센터 — 조세특례제한법 제92조 (혼인에 대한 세액공제)</a> · <a href="https://betterfuture.go.kr/home/kor/M922695586/board.do?act=detail&amp;idx=cb00d1a0008a85e71a41b8741facbffe1db4697ad440aa5c81ca5bae5a3cabd9">인구전략위원회 — 2027년 꼭 챙겨야 할 인구정책 22선 (2026.12.22 보도자료)</a></li>
+</ul>
+<h2 id="2027년-공고-캘린더--언제-무엇을-확인할까">2027년 공고 캘린더 — 언제 무엇을 확인할까</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>시점</th>
+<th>무엇을</th>
+<th>확인할 것</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1월 1일 확정</strong></td>
+<td>최저임금 10,700원 · 국민연금 10% · 구직촉진수당 65만 원</td>
+<td>1월 급여명세서</td>
+</tr>
+<tr>
+<td><strong>1분기 예정</strong></td>
+<td>청년미래적금 3차</td>
+<td>신청일 미발표 — 금융위원회·은행 앱 공고</td>
+</tr>
+<tr>
+<td><strong>2027년 공고 예정</strong></td>
+<td>청년월세 지원</td>
+<td>국토교통부·복지로 세부 공고</td>
+</tr>
+<tr>
+<td><strong>종료</strong></td>
+<td>혼인세액공제</td>
+<td>2026.12.31 혼인신고분까지</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="무료-계산기-2종--내-숫자로-바로-확인">무료 계산기 2종 — 내 숫자로 바로 확인</h2>
+<p>정책 숫자를 읽고 끝내면 내 돈이 얼마나 달라지는지 모릅니다. 두 계산기 모두 설치·로그인 없이 브라우저에서 열립니다.</p>
+<ul>
+<li><strong>무료 고정비 계산기</strong> — 월급(월 실수령액)과 고정비 합계를 넣으면 월급 대비 고정비 비율과 남는 돈을 계산합니다. 이어서 구독·멤버십 체크와 통신·배달·카드 항목으로 연간 새는 고정비까지 진단합니다.</li>
+<li><strong>무료 월세 세액공제 계산기</strong> — 월세와 총급여만 넣으면 공제율(17%·15%), 연 한도, 예상 세액공제와 지방소득세 포함 금액을 계산합니다.</li>
+</ul>
+<div class="post-cta" role="note" aria-label="무료 계산기 2종 안내">
+<p class="post-cta-kicker">🧮 무료 계산기 · 10초</p>
+<p class="post-cta-title">2027년에 바뀌는 돈, <strong>무료 계산기</strong>로 지금 확인하세요</p>
+<p class="post-cta-sub">월세 세액공제액은 월세·총급여로, 숨은 고정비는 월급·고정비 합계로 계산합니다. 설치·로그인 없이 열립니다.</p>
+<p class="post-cta-btns"><a class="post-cta-btn primary" href="https://jjm14ggd-max.github.io/shop/rent_tax_calc.html">무료 월세 세액공제 계산기 열기 →</a><a class="post-cta-btn" href="https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html">무료 고정비 계산기 →</a></p>
+</div>
+
+<h2 id="자주-묻는-질문-faq">자주 묻는 질문 (FAQ)</h2>
+<h3 id="2027년-최저임금은-얼마인가요">2027년 최저임금은 얼마인가요?</h3>
+<p>시간급 <strong>10,700원</strong>, 주 소정근로 40시간(월 209시간) 기준 월 환산액 <strong>2,236,300원</strong>입니다. 2026년 10,320원보다 380원(3.7%) 올랐고, 업종 구분 없이 모든 사업장에 똑같이 적용됩니다.</p>
+<h3 id="월세-세액공제-연-1400만-원은-언제-낸-월세부터-적용되나요">월세 세액공제 연 1,400만 원은 언제 낸 월세부터 적용되나요?</h3>
+<p><strong>2027년 1월 1일 이후 지급한 월세</strong>부터입니다. 2026년에 낸 월세는 종전 한도(연 1,000만 원)와 공제율이 적용됩니다. 2027년에 낸 월세는 2028년 정산에 반영됩니다.</p>
+<h3 id="청년월세-지원-274만-원은-지원금인가요">청년월세 지원 274만 원은 지원금인가요?</h3>
+<p>아닙니다. 274만 원은 1인 가구 기준 <strong>소득 기준선</strong>(기준 중위소득 100%)이고, 실제 지원금은 <strong>월 최대 20만 원 × 24개월</strong>(최대 480만 원)입니다. 2027년 세부 공고는 아직 나오지 않았습니다.</p>
+<h3 id="국민연금-10는-내가-전부-내나요">국민연금 10%는 내가 전부 내나요?</h3>
+<p>아닙니다. 10%는 <strong>총 보험료율</strong>입니다. 직장인은 본인 5% + 사용자 5%, 지역가입자는 10% 전액을 본인이 부담합니다.</p>
+<h3 id="2027년에-혼인신고하면-혼인세액공제를-받을-수-있나요">2027년에 혼인신고하면 혼인세액공제를 받을 수 있나요?</h3>
+<p>받을 수 없습니다. 혼인세액공제는 <strong>2026년 12월 31일 혼인신고분까지</strong>이고 연장이 없습니다. 2027년 혼인지원금(부부 100만 원)은 법 개정 심사 중으로 미확정입니다.</p>
+<h3 id="청년미래적금-3차는-언제-신청하나요">청년미래적금 3차는 언제 신청하나요?</h3>
+<p><strong>2027년 1분기 예정</strong>이며 신청일은 아직 발표되지 않았습니다. 3차부터 일반형 소득 요건이 폐지되어 19~34세 청년 누구나(금융소득종합과세자 제외) 가입할 수 있습니다.</p>
+<h2 id="참고한-공식-자료">참고한 공식 자료</h2>
+<ul>
+<li><a href="https://www.law.go.kr/admRulInfoP.do?admRulSeq=2100000283564">국가법령정보센터 — 2027년 적용 최저임금 고시 (고용노동부 고시 제2026-60호)</a></li>
+<li><a href="https://www.law.go.kr/LSW/lsLinkProc.do?efYd=20270101&amp;joNo=009502&amp;lsNm=%EC%A1%B0%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95&amp;mode=11">국가법령정보센터 — 조세특례제한법 제95조의2 (월세액에 대한 세액공제)</a></li>
+<li><a href="https://fsc.go.kr/no010101/88309">금융위원회 — 청년미래적금 2차 가입기간 운영 결과 (2026.12.3)</a></li>
+<li><a href="https://www.korea.kr/news/policyFocusView.do?newsId=148977868&amp;pkgId=49500845">대한민국 정책브리핑 — [2027 국민예산] 청년주거비 부담을 덜어드립니다</a></li>
+<li><a href="https://www.mohw.go.kr/menu.es?mid=a10708010900">보건복지부 — 기준 중위소득 (2027년)</a></li>
+<li><a href="https://www.law.go.kr/lsInfoP.do?efYd=20270101&amp;lsiSeq=291347">국가법령정보센터 — 국민연금법 (2027.1.1 시행)</a></li>
+<li><a href="https://www.moel.go.kr/news/enews/report/enewsView.do?news_seq=20433">고용노동부 — 국민취업지원제도 구직촉진수당 인상 (2026.12.17)</a></li>
+<li><a href="https://law.go.kr/LSW/lsLinkProc.do?joNo=009200&amp;lsNm=%EC%A1%B0%EC%84%B8%ED%8A%B9%EB%A1%80%EC%A0%9C%ED%95%9C%EB%B2%95&amp;mode=11">국가법령정보센터 — 조세특례제한법 제92조 (혼인에 대한 세액공제)</a></li>
+<li><a href="https://betterfuture.go.kr/home/kor/M922695586/board.do?act=detail&amp;idx=cb00d1a0008a85e71a41b8741facbffe1db4697ad440aa5c81ca5bae5a3cabd9">인구전략위원회 — 2027년 꼭 챙겨야 할 인구정책 22선 (2026.12.22)</a></li>
+</ul>
+<h2 id="함께-보면-좋은-글">함께 보면 좋은 글</h2>
+<ul>
+<li><a href="/posts/2026-12-24-rent-tax-credit-checklist/">월세 내고도 세액공제 못 받는 사람 — 2026년 귀속 월세 세액공제 4줄 요약 + 무료 계산기</a></li>
+<li><a href="/posts/2026-12-23-2026-rent-tax-credit-checklist/">2026 귀속 신혼부부·직장인 연말정산 월세 세액공제 체크리스트</a></li>
+<li><a href="/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/">2027 연말정산·신혼부부 놓치기 쉬운 공제 7가지 체크리스트</a></li>
+<li><a href="/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/">2027 숨은 구독료·통신비·배달팁 누수 점검표</a></li>
+<li><a href="/posts/2026-12-22-6-bucket-salary-split-ratio-guide/">월급날 자동으로 돈 모으는 6칸 통장 쪼개기 비율</a></li>
+<li><a href="/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/">2027년 갓생·월급 관리 동시에 끝내는 디지털 플래너 세팅법</a></li>
+</ul>]]></content:encoded>
+  </item>
+  <item>
     <title>월세 내고도 세액공제 못 받는 사람 — 2026년 귀속 월세 세액공제 4줄 요약 + 무료 계산기</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-24-rent-tax-credit-checklist/</link>
     <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-24-rent-tax-credit-checklist/</guid>
