@@ -1497,6 +1497,7 @@ def render_sitemap(posts):
     urls = [
         (SITE_URL + "/", dt.date.today()),
         (SITE_URL + "/shop/", dt.date.today()),
+        (SITE_URL + "/stickers/", dt.date.today()),
         (SITE_URL + "/portfolio/", dt.date.today()),
         (SITE_URL + "/portfolio/summary/", dt.date.today()),
         (SITE_URL + "/roadmap/", dt.date.today()),
