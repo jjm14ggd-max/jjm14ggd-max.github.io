@@ -132,6 +132,7 @@ h1 em{font-style:normal; color:var(--red); border-bottom:8px solid rgba(246,183,
 .soon{display:flex; gap:16px; align-items:center; margin:0 0 16px; padding:14px 16px; border-radius:18px; background:linear-gradient(180deg,#FFFDF6,#FBF4E4); border:1.5px solid var(--peach); box-shadow:var(--shadow)}
 .soon .thumb{flex:none; width:112px; height:112px; border-radius:14px; background:#fff; border:1px solid var(--line); overflow:hidden}
 .soon .thumb img{width:100%; height:100%; object-fit:contain}
+.soon[hidden]{display:none}
 .soon .badge{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:900; padding:4px 9px; border-radius:99px; background:var(--red); color:#fff; letter-spacing:.02em}
 .soon h3{margin:6px 0 4px; font-size:17px; letter-spacing:-.03em; line-height:1.35}
 .soon p{margin:0; font-size:13px; color:var(--ink-2); line-height:1.65}
@@ -235,7 +236,7 @@ footer a:hover{color:var(--red); border-color:var(--red)}
         <p class="sec-sub">카드를 누르면 LINE 스토어의 그 세트가 새 창으로 열려요. 검색은 캐릭터 이름으로, 필터는 스타일로.</p>
       </div>
 
-      <article class="soon" id="happu" aria-label="하뿌 심사 중 예고">
+      <article class="soon" id="happu" data-cat="soon" data-name="하뿌 빵둥이 아기 하프물범 물범 happu" aria-label="하뿌 심사 중 예고">
         <span class="thumb"><img src="/stickers/img/happu.png" alt="하뿌 — 6B 색연필 손그림 아기 하프물범 24종" width="240" height="240" loading="lazy"></span>
         <div>
           <span class="badge">심사 중 · 예고</span>
@@ -259,6 +260,7 @@ footer a:hover{color:var(--red); border-color:var(--red)}
           <button class="chip" type="button" data-cat="mongle" aria-pressed="false">몽글 아기 <b>34</b></button>
           <button class="chip" type="button" data-cat="doodle" aria-pressed="false">낙서 리액션 <b>19</b></button>
           <button class="chip" type="button" data-cat="special" aria-pressed="false">개성·움직임 <b>15</b></button>
+          <button class="chip" type="button" data-cat="soon" aria-pressed="false">하뿌 예고 <b>1</b></button>
         </div>
         <div class="chars" aria-label="대표 캐릭터 빠른 찾기">
           <span>빠른 찾기</span>
@@ -376,6 +378,8 @@ footer a:hover{color:var(--red); border-color:var(--red)}
   "use strict";
   var grid = document.getElementById("grid");
   var cards = Array.prototype.slice.call(grid.querySelectorAll(".card"));
+  var soon = document.getElementById("happu");
+  var soonName = (soon.getAttribute("data-name") || "").toLowerCase();
   var q = document.getElementById("q");
   var qClear = document.getElementById("qClear");
   var chips = Array.prototype.slice.call(document.querySelectorAll("#chips .chip"));
@@ -396,8 +400,21 @@ footer a:hover{color:var(--red); border-color:var(--red)}
       var show = okCat && okQ;
       if (show) { c.removeAttribute("hidden"); shown++; } else { c.setAttribute("hidden", ""); }
     });
-    count.innerHTML = "<b>" + shown + "</b>세트 보는 중" + (state.cat === "all" && !tokens.length ? " · 전체 68세트" : " · 전체 68세트 중");
-    empty.hidden = shown !== 0;
+    var okSoonCat = state.cat === "all" || state.cat === "soon";
+    var soonOk = okSoonCat && tokens.every(function (t) { return soonName.indexOf(t) !== -1; });
+    if (soonOk) { soon.removeAttribute("hidden"); } else { soon.setAttribute("hidden", ""); }
+    if (state.cat === "soon") {
+      count.innerHTML = "하뿌 <b>1</b>세트 · LINE 심사 중 예고";
+    } else if (tokens.length && soonOk && shown === 0) {
+      count.innerHTML = "판매 중 <b>0</b>세트 · 하뿌 예고 <b>1</b>세트";
+    } else if (tokens.length && soonOk) {
+      count.innerHTML = "<b>" + shown + "</b>세트 보는 중 · 하뿌 예고 <b>1</b>";
+    } else if (state.cat === "all" && !tokens.length) {
+      count.innerHTML = "<b>68</b>세트 보는 중 · 전체 68세트";
+    } else {
+      count.innerHTML = "<b>" + shown + "</b>세트 보는 중 · 전체 68세트 중";
+    }
+    empty.hidden = !(shown === 0 && !(tokens.length && soonOk));
     qClear.classList.toggle("is-on", q.value.length > 0);
   }
 
