@@ -46,7 +46,7 @@ KMONG_SQL = "https://kmong.com/gig/907649"
 KMONG_REVIEW = "https://kmong.com/gig/908773"
 
 INSTA = "https://www.instagram.com/minidata_life/"
-YOUTUBE = "https://www.youtube.com/@eirynic"
+YOUTUBE = "https://www.youtube.com/@minidata_life"
 GITHUB = "https://github.com/jjm14ggd-max"
 PICKLE = "https://pickle.com/i/8558R5LFKW5W"
 MUSE = "https://muse.ai/join"
@@ -1174,7 +1174,7 @@ SHOWCASE = [
 
 CHANNELS = [
     ("인스타그램", "@minidata_life", "카드뉴스·릴스로 부업 기록", INSTA),
-    ("유튜브", "@eirynic", "로파이·믹스 음악 채널", YOUTUBE),
+    ("유튜브", "@minidata_life", "직장인 돈·정책 노트", YOUTUBE),
     ("GitHub", "@jjm14ggd-max", "db-doctor 등 공개 랩 3종", GITHUB),
     ("피클", "초대 링크", "이 채널을 굴리는 AI 비서", PICKLE),
 ]
