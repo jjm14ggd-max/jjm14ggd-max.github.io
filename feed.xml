@@ -6,7 +6,86 @@
   <description>데이터베이스와 AI 시스템을 운영하며 직접 재현하고 측정한 기록. Oracle·PostgreSQL·MySQL 튜닝, 장애 대응, 벡터 검색, Text-to-SQL.</description>
   <language>ko</language>
   <atom:link href="https://jjm14ggd-max.github.io/feed.xml" rel="self" type="application/rss+xml"/>
-  <lastBuildDate>Fri, 25 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Mon, 28 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <item>
+    <title>견적서·주간보고, 엑셀 대신 10분 만에 끝내는 법 (1인 개발자·프리랜서 업무 정리)</title>
+    <link>https://jjm14ggd-max.github.io/posts/2026-12-28-onemanshow-quote-weeklyreport-guide/</link>
+    <guid isPermaLink="true">https://jjm14ggd-max.github.io/posts/2026-12-28-onemanshow-quote-weeklyreport-guide/</guid>
+    <pubDate>Mon, 28 Dec 2026 09:00:00 +0900</pubDate>
+    <description>혼자 일하면 견적서, 매출 정리, 주간보고가 전부 내 일이 됩니다. 프로그램을 사지 않아도 바로 쓸 수 있는 견적서 필수 5항목과 10분 주간보고 정리법, 그리고 이 두 가지를 한 PC 프로그램으로 묶은 원맨쇼(크몽 #991316) 소개입니다.</description>
+    <content:encoded><![CDATA[<p>혼자 일하면 견적서 쓰고, 매출 정리하고, 금요일 밤에 주간보고까지 씁니다. 셋 다 작은 일인데 매주 돌아오니 시간이 제법 사라집니다. 이 글 앞부분은 프로그램을 사지 않아도 바로 쓸 수 있는 실무 정리법이고, 뒤에서 이 두 가지를 한 프로그램으로 묶은 원맨쇼를 소개합니다.</p>
+<h2 id="1-견적서에-빠뜨리기-쉬운-5가지-항목">1. 견적서에 빠뜨리기 쉬운 5가지 항목</h2>
+<p>견적서는 금액만 맞으면 된다고 생각하기 쉽습니다. 막상 일이 커지면 빠진 항목 하나가 분쟁의 시작이 됩니다.</p>
+<ol>
+<li><strong>유효기간</strong>: "발행일로부터 14일"처럼 언제까지 이 가격이 유효한지 적습니다.</li>
+<li><strong>결제 조건</strong>: 선금·잔금 비율, 입금 기한, 세금계산서 발행 시점을 적습니다.</li>
+<li><strong>작업 범위와 수정 횟수</strong>: 산출물 형식, 수정 가능 횟수, 추가 수정 단가를 정합니다.</li>
+<li><strong>일정과 지연 조건</strong>: 시작일과 납기, 자료 제공이 늦어지면 일정이 밀린다는 문구를 넣습니다.</li>
+<li><strong>부가세와 할인 처리</strong>: 공급가액과 부가세를 나눠 쓰고, 할인은 항목별로 표시합니다.</li>
+</ol>
+<p>간단한 예시입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th style="text-align: right;">수량</th>
+<th style="text-align: right;">단가</th>
+<th style="text-align: right;">금액</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>디자인 작업</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">500,000</td>
+<td style="text-align: right;">500,000</td>
+</tr>
+<tr>
+<td>유지보수</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">150,000</td>
+<td style="text-align: right;">300,000</td>
+</tr>
+</tbody>
+</table></div>
+<p>공급가액 800,000원, 할인 10% -80,000원, 부가세 72,000원, 합계 792,000원. 이 계산을 엑셀 수식으로 매번 새로 만들다 보면 할인과 부가세를 빠뜨리기 쉽습니다. 유효기간과 결제 조건은 작은 글씨로라도 꼭 넣으세요.</p>
+<h2 id="2-10분-만에-끝내는-주간보고-정리법">2. 10분 만에 끝내는 주간보고 정리법</h2>
+<p>주간보고는 글을 잘 쓰는 일이 아니라, 이번 주에 한 일을 세 칸에 옮기는 일입니다.</p>
+<ul>
+<li><strong>3분 훑기</strong>: 메일, 메신저, 문서 제목만 훑어 이번 주에 건드린 일을 모읍니다.</li>
+<li><strong>5분 적기</strong>: 완료, 진행 중, 이월 세 칸에 "동사 + 대상 + 결과" 한 줄로 적습니다.</li>
+<li><strong>1분 이유 붙이기</strong>: 이월 항목에는 자료 대기, 승인 대기처럼 이유를 한 단어 붙입니다.</li>
+<li><strong>1분 다음 주</strong>: 다음 주 첫 할 일 하나를 맨 위에 적습니다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>완료</th>
+<th>진행 중</th>
+<th>이월</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>견적서 3건 발송</td>
+<td>샘플 제작</td>
+<td>계약서 검토</td>
+</tr>
+<tr>
+<td>거래처 답변 정리</td>
+<td>단가표 수정</td>
+<td>세금계산서 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p>금요일 퇴근 10분 전에 타이머를 맞춰 두면 기억을 더듬는 일이 줄어듭니다. 이월이 세 개를 넘으면 다음 주 할 일을 먼저 줄입니다.</p>
+<h2 id="3-견적-계산부터-주간보고까지-원맨쇼">3. 견적 계산부터 주간보고까지, 원맨쇼</h2>
+<p>이 두 가지를 엑셀 대신 한 PC 프로그램에서 하게 만든 것이 <strong>원맨쇼</strong>입니다. 1회 19,000원이고 월 요금은 0원이며, 업무 자료는 내 PC에 저장됩니다.</p>
+<p>AI를 연결하지 않아도 바로 되는 일은 견적 계산(항목·수량·단가로 할인과 부가세까지), CSV 매출 집계(상품별·월별 매출과 비중), 주간보고(완료·진행 중·이월 정리), 칸반과 결재(이전 버전 기록), 업무 양식 43종, 자동 백업과 복원, 5분 체험 모드입니다. 처음 열면 5분 체험 모드로 화면부터 눌러 볼 수 있습니다. 글 초안, 회의록, 메일 답변과 AI 채팅은 무료 Ollama를 직접 설치하거나 유료 API 키를 연결해야 하고, 연결하지 않으면 빈 양식이 나옵니다.</p>
+<p>솔직한 제한도 적습니다. Windows 10/11 64비트 전용이라 맥과 휴대폰에서는 쓸 수 없습니다. 코드 서명이 없어 첫 실행 때 보안 경고가 뜰 수 있고, 스마트 앱 컨트롤이 켜져 있으면 차단될 수 있습니다. 원격 설치 대행, SNS 자동 게시, 순이익과 세금 계산 기능은 없습니다.</p>
+<p>자세한 내용과 구매는 크몽 <a href="https://kmong.com/gig/991316?utm_source=blog&amp;utm_medium=article">원맨쇼 (#991316)</a>에서 확인할 수 있습니다.</p>
+<p>※ 이 글은 제가 직접 만든 프로그램을 소개하는 글입니다.</p>]]></content:encoded>
+  </item>
   <item>
     <title>2027년부터 바뀌는 돈·청년 정책 총정리 — 최저임금·월세 세액공제·청년미래적금·청년월세·국민연금·혼인세액공제 (확정 vs 예정)</title>
     <link>https://jjm14ggd-max.github.io/posts/2026-12-25-2027-policy-guide/</link>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
+<title>견적서·주간보고, 엑셀 대신 10분 만에 끝내는 법 (1인 개발자·프리랜서 업무 정리) — 미니데이터</title>
+<meta name="description" content="혼자 일하면 견적서, 매출 정리, 주간보고가 전부 내 일이 됩니다. 프로그램을 사지 않아도 바로 쓸 수 있는 견적서 필수 5항목과 10분 주간보고 정리법, 그리고 이 두 가지를 한 PC 프로그램으로 묶은 원맨쇼(크몽 #991316) 소개입니다.">
+<meta name="author" content="미니데이터">
+<meta property="og:type" content="article">
+<meta property="og:title" content="견적서·주간보고, 엑셀 대신 10분 만에 끝내는 법 (1인 개발자·프리랜서 업무 정리) — 미니데이터">
+<meta property="og:description" content="혼자 일하면 견적서, 매출 정리, 주간보고가 전부 내 일이 됩니다. 프로그램을 사지 않아도 바로 쓸 수 있는 견적서 필수 5항목과 10분 주간보고 정리법, 그리고 이 두 가지를 한 PC 프로그램으로 묶은 원맨쇼(크몽 #991316) 소개입니다.">
+<meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-28-onemanshow-quote-weeklyreport-guide/">
+<meta property="og:site_name" content="미니데이터">
+
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css?v=89974ac1">
+
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4746179211579459" crossorigin="anonymous"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로</a>
+<header class="site-head">
+  <div class="wrap head-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg></span>
+      <span class="brand-text"><strong>미니데이터</strong><small>DB &amp; AI Engineering Notes</small></span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <a href="/shop/">샵</a><a href="/tools/">도구</a><a href="/portfolio/">포트폴리오</a><a href="/roadmap/">노선도</a><a href="/portfolio/summary/">1장 요약</a><a href="/">글</a><a href="/study/">스터디</a><a href="/tags/">태그</a><a href="/feed.xml">RSS</a>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="테마 전환" title="라이트/다크 전환">
+      <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.2M12 19.4v2.2M2.4 12h2.2M19.4 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+
+<article class="post">
+  <header class="post-head wrap-narrow">
+    <a class="back" href="/">← 글 목록</a>
+    <p class="post-series">1인 개발자 업무 정리</p>
+    <h1>견적서·주간보고, 엑셀 대신 10분 만에 끝내는 법 (1인 개발자·프리랜서 업무 정리)</h1>
+    <div class="post-meta">
+      <time datetime="2026-12-28">2026.12.28</time>
+      <span class="dot"></span>
+      <span>3분 읽기</span>
+    </div>
+    <div class="post-tags"><a class="chip" href="/tags/%EA%B2%AC%EC%A0%81%EC%84%9C/">#견적서</a><a class="chip" href="/tags/%EC%A3%BC%EA%B0%84%EB%B3%B4%EA%B3%A0/">#주간보고</a><a class="chip" href="/tags/%ED%94%84%EB%A6%AC%EB%9E%9C%EC%84%9C/">#프리랜서</a><a class="chip" href="/tags/1%EC%9D%B8%20%EC%82%AC%EC%97%85%EC%9E%90/">#1인 사업자</a><a class="chip" href="/tags/%EC%97%85%EB%AC%B4%EA%B4%80%EB%A6%AC/">#업무관리</a><a class="chip" href="/tags/CSV/">#CSV</a><a class="chip" href="/tags/%EC%83%9D%EC%82%B0%EC%84%B1/">#생산성</a><a class="chip" href="/tags/%EC%9B%90%EB%A7%A8%EC%87%BC/">#원맨쇼</a></div>
+  </header>
+  <div class="wrap-narrow"></div>
+  <div class="wrap-narrow"><details class="toc-inline"><summary>목차 열기</summary><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-견적서에-빠뜨리기-쉬운-5가지-항목">1. 견적서에 빠뜨리기 쉬운 5가지 항목</a></li><li class="lvl-2"><a href="#2-10분-만에-끝내는-주간보고-정리법">2. 10분 만에 끝내는 주간보고 정리법</a></li><li class="lvl-2"><a href="#3-견적-계산부터-주간보고까지-원맨쇼">3. 견적 계산부터 주간보고까지, 원맨쇼</a></li></ol></nav></details></div>
+  <div class="post-body-wrap wrap">
+    <aside class="post-side"><nav class="toc" aria-label="목차"><p class="toc-title">목차</p><ol><li class="lvl-2"><a href="#1-견적서에-빠뜨리기-쉬운-5가지-항목">1. 견적서에 빠뜨리기 쉬운 5가지 항목</a></li><li class="lvl-2"><a href="#2-10분-만에-끝내는-주간보고-정리법">2. 10분 만에 끝내는 주간보고 정리법</a></li><li class="lvl-2"><a href="#3-견적-계산부터-주간보고까지-원맨쇼">3. 견적 계산부터 주간보고까지, 원맨쇼</a></li></ol></nav></aside>
+    <div class="post-body">
+      <p>혼자 일하면 견적서 쓰고, 매출 정리하고, 금요일 밤에 주간보고까지 씁니다. 셋 다 작은 일인데 매주 돌아오니 시간이 제법 사라집니다. 이 글 앞부분은 프로그램을 사지 않아도 바로 쓸 수 있는 실무 정리법이고, 뒤에서 이 두 가지를 한 프로그램으로 묶은 원맨쇼를 소개합니다.</p>
+<h2 id="1-견적서에-빠뜨리기-쉬운-5가지-항목">1. 견적서에 빠뜨리기 쉬운 5가지 항목</h2>
+<p>견적서는 금액만 맞으면 된다고 생각하기 쉽습니다. 막상 일이 커지면 빠진 항목 하나가 분쟁의 시작이 됩니다.</p>
+<ol>
+<li><strong>유효기간</strong>: "발행일로부터 14일"처럼 언제까지 이 가격이 유효한지 적습니다.</li>
+<li><strong>결제 조건</strong>: 선금·잔금 비율, 입금 기한, 세금계산서 발행 시점을 적습니다.</li>
+<li><strong>작업 범위와 수정 횟수</strong>: 산출물 형식, 수정 가능 횟수, 추가 수정 단가를 정합니다.</li>
+<li><strong>일정과 지연 조건</strong>: 시작일과 납기, 자료 제공이 늦어지면 일정이 밀린다는 문구를 넣습니다.</li>
+<li><strong>부가세와 할인 처리</strong>: 공급가액과 부가세를 나눠 쓰고, 할인은 항목별로 표시합니다.</li>
+</ol>
+<p>간단한 예시입니다.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>항목</th>
+<th style="text-align: right;">수량</th>
+<th style="text-align: right;">단가</th>
+<th style="text-align: right;">금액</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>디자인 작업</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">500,000</td>
+<td style="text-align: right;">500,000</td>
+</tr>
+<tr>
+<td>유지보수</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">150,000</td>
+<td style="text-align: right;">300,000</td>
+</tr>
+</tbody>
+</table></div>
+<p>공급가액 800,000원, 할인 10% -80,000원, 부가세 72,000원, 합계 792,000원. 이 계산을 엑셀 수식으로 매번 새로 만들다 보면 할인과 부가세를 빠뜨리기 쉽습니다. 유효기간과 결제 조건은 작은 글씨로라도 꼭 넣으세요.</p>
+<h2 id="2-10분-만에-끝내는-주간보고-정리법">2. 10분 만에 끝내는 주간보고 정리법</h2>
+<p>주간보고는 글을 잘 쓰는 일이 아니라, 이번 주에 한 일을 세 칸에 옮기는 일입니다.</p>
+<ul>
+<li><strong>3분 훑기</strong>: 메일, 메신저, 문서 제목만 훑어 이번 주에 건드린 일을 모읍니다.</li>
+<li><strong>5분 적기</strong>: 완료, 진행 중, 이월 세 칸에 "동사 + 대상 + 결과" 한 줄로 적습니다.</li>
+<li><strong>1분 이유 붙이기</strong>: 이월 항목에는 자료 대기, 승인 대기처럼 이유를 한 단어 붙입니다.</li>
+<li><strong>1분 다음 주</strong>: 다음 주 첫 할 일 하나를 맨 위에 적습니다.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>완료</th>
+<th>진행 중</th>
+<th>이월</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>견적서 3건 발송</td>
+<td>샘플 제작</td>
+<td>계약서 검토</td>
+</tr>
+<tr>
+<td>거래처 답변 정리</td>
+<td>단가표 수정</td>
+<td>세금계산서 확인</td>
+</tr>
+</tbody>
+</table></div>
+<p>금요일 퇴근 10분 전에 타이머를 맞춰 두면 기억을 더듬는 일이 줄어듭니다. 이월이 세 개를 넘으면 다음 주 할 일을 먼저 줄입니다.</p>
+<h2 id="3-견적-계산부터-주간보고까지-원맨쇼">3. 견적 계산부터 주간보고까지, 원맨쇼</h2>
+<p>이 두 가지를 엑셀 대신 한 PC 프로그램에서 하게 만든 것이 <strong>원맨쇼</strong>입니다. 1회 19,000원이고 월 요금은 0원이며, 업무 자료는 내 PC에 저장됩니다.</p>
+<p>AI를 연결하지 않아도 바로 되는 일은 견적 계산(항목·수량·단가로 할인과 부가세까지), CSV 매출 집계(상품별·월별 매출과 비중), 주간보고(완료·진행 중·이월 정리), 칸반과 결재(이전 버전 기록), 업무 양식 43종, 자동 백업과 복원, 5분 체험 모드입니다. 처음 열면 5분 체험 모드로 화면부터 눌러 볼 수 있습니다. 글 초안, 회의록, 메일 답변과 AI 채팅은 무료 Ollama를 직접 설치하거나 유료 API 키를 연결해야 하고, 연결하지 않으면 빈 양식이 나옵니다.</p>
+<p>솔직한 제한도 적습니다. Windows 10/11 64비트 전용이라 맥과 휴대폰에서는 쓸 수 없습니다. 코드 서명이 없어 첫 실행 때 보안 경고가 뜰 수 있고, 스마트 앱 컨트롤이 켜져 있으면 차단될 수 있습니다. 원격 설치 대행, SNS 자동 게시, 순이익과 세금 계산 기능은 없습니다.</p>
+<p>자세한 내용과 구매는 크몽 <a href="https://kmong.com/gig/991316?utm_source=blog&amp;utm_medium=article">원맨쇼 (#991316)</a>에서 확인할 수 있습니다.</p>
+<p>※ 이 글은 제가 직접 만든 프로그램을 소개하는 글입니다.</p>
+    </div>
+  </div>
+  <div class="wrap-narrow"><a class="shop-band" href="/shop/">
+  <p class="shop-kicker">SHOP · 미니데이터</p>
+  <strong>캐릭터 이모티콘 44세트 · 다꾸 PNG/GIF 팩 · DBA 실무 키트</strong>
+  <p>이 글을 쓰며 만든 것들입니다. 무료 웹 도구 7종과 부업 PDF도 같은 페이지에서 받아 가세요.</p>
+  <span class="shop-btn">샵 전체 보기 →</span>
+  <span class="shop-url">jjm14ggd-max.github.io/shop</span>
+</a></div>
+  <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-25-2027-policy-guide/"><span>이전 글</span><strong>2027년부터 바뀌는 돈·청년 정책 총정리 — 최저임금·월세 세액공제·청년미래적금·청년월세·국민연금·혼인세액공제 (확정 vs 예정)</strong></a></nav></div>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "견적서·주간보고, 엑셀 대신 10분 만에 끝내는 법 (1인 개발자·프리랜서 업무 정리)", "datePublished": "2026-12-28", "dateModified": "2026-12-28", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "혼자 일하면 견적서, 매출 정리, 주간보고가 전부 내 일이 됩니다. 프로그램을 사지 않아도 바로 쓸 수 있는 견적서 필수 5항목과 10분 주간보고 정리법, 그리고 이 두 가지를 한 PC 프로그램으로 묶은 원맨쇼(크몽 #991316) 소개입니다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-28-onemanshow-quote-weeklyreport-guide/", "keywords": "견적서, 주간보고, 프리랜서, 1인 사업자, 업무관리, CSV, 생산성, 원맨쇼"}</script>
+</article></main>
+<footer class="site-foot">
+  <div class="wrap foot-inner">
+    <div class="foot-brand"><strong>미니데이터</strong><span>DB &amp; AI Engineering Notes</span></div>
+    <p class="foot-tools"><a href="/tools/">무료 DBA 미니툴 7종</a> — SQL 진단기 · 용량 계산기 · 개인정보 마스킹 · 인덱스 추천 · 실행계획 분석 · autovacuum 계산 · 락 진단</p>
+    <p class="foot-tools foot-invite">함께 쓰는 초대 링크 — 피클(Pickle) <a href="https://pickle.com/i/8558R5LFKW5W" target="_blank" rel="noopener">pickle.com/i/8558R5LFKW5W</a> · 네이버 버드 <a href="https://bird.naver.com/invite/BIRD-N3SNJBWG" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-N3SNJBWG</a> · 새 초대 링크 <a href="https://bird.naver.com/invite/BIRD-H2P3R764" target="_blank" rel="noopener">bird.naver.com/invite/BIRD-H2P3R764</a> · Muse 초대 코드 <a href="https://muse.ai/join" target="_blank" rel="noopener">muse.ai/join · GFS97W</a></p>
+    <p class="foot-tools"><a href="https://ko-fi.com/s/e71c6f0645">미니데이터 무료 결산표 1주일치 →</a></p>
+    <p class="foot-note">글은 직접 재현·측정한 것만 적습니다. 잘못된 부분은 <a href="/feed.xml">RSS</a>로 새 글과 함께 확인하실 수 있습니다.</p>
+    <p class="foot-copy">© 2026 미니데이터. Built with a plain-Python static generator.</p>
+  </div>
+</footer>
+<script src="/app.js?v=2165f235" defer></script>
+</body>
+</html>
