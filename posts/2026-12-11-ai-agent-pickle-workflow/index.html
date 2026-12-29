@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴 — 미니데이터</title>
-<meta name="description" content="단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화 티켓 관리 방법을 정리한다.">
+<meta name="description" content="단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴 — 미니데이터">
-<meta property="og:description" content="단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화 티켓 관리 방법을 정리한다.">
+<meta property="og:description" content="단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴 — 미니데이터">
+<meta name="twitter:description" content="단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -133,7 +139,8 @@
   <span class="pk-url">https://pickle.com/i/8558R5LFKW5W</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn next" href="/posts/2026-12-11-ai-db-guardrail-rag-measure/"><span>다음 글</span><strong>LLM SQL을 운영 DB 앞에서 세 번 거른다 — AST·세션·계획 게이트 실측과, RRF가 서브워드 검색보다 나빴던 이유</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화 티켓 관리 방법을 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/", "keywords": "AI 에이전트, 피클, 자동화, 생산성, 부업, 개발자 일상"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "단순 질의응답 챗봇을 넘어 실제 파일 시스템과 쉘, 브라우저를 직접 다루는 AI 비서 피클(Pickle)을 도입해 보았다. 밤새 4개 백그라운드 슬롯으로 기술 블로그와 인프라 랩을 구축하고, 출석체크·체험단 모니터링까지 위임한 실전 후기와 함께, 일일 사용량 한도와 초기화 티켓 관리 방법을 정리한다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/", "inLanguage": "ko", "keywords": "AI 에이전트, 피클, 자동화, 생산성, 부업, 개발자 일상", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "AI 비서 피클(Pickle)과 함께 일하며 느낀 24시간 자동화 루틴", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

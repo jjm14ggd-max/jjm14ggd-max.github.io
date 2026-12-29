@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍 — 미니데이터</title>
-<meta name="description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.">
+<meta name="description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍 — 미니데이터">
-<meta property="og:description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.">
+<meta property="og:description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍 — 미니데이터">
+<meta name="twitter:description" content="10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -184,7 +190,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-apply-worker-saturation/"><span>이전 글</span><strong>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-instrumentation-traps/"><span>다음 글</span><strong>CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/", "keywords": "PostgreSQL, CDC, 배치, 실측"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "10만 행(약 20MB WAL)을 한 트랜잭션으로 넣으면 구독자에는 1.8~6.5초 동안 아무것도 보이지 않는다. 25초짜리 4만 행 트랜잭션은 커밋 후 8.4초가 더 걸렸다. streaming=on과 logical_decoding_work_mem=8MB로 청크가 실제로 나뉘는 것(stream_txns=1, 5 chunks)까지 확인했지만, 첫 행이 빨라지지는 않았다 — 청크 크기가 곧 메모리 예산이기 때문이다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 배치, 실측", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

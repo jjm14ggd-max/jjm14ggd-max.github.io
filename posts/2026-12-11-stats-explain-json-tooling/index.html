@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터</title>
-<meta name="description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.">
+<meta name="description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터">
-<meta property="og:description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.">
+<meta property="og:description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기 — 미니데이터">
+<meta name="twitter:description" content="EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 &#x27;orders를 읽는 노드&#x27;를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -246,7 +252,8 @@ summary = []
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-explain-buffers/"><span>이전 글</span><strong>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법</strong></a><a class="pn next" href="/posts/2026-12-11-stats-join-cost-model/"><span>다음 글</span><strong>Nested Loop가 답인데 Hash Join을 고른다 — 조인 비용을 손으로 계산해 보면</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 'orders를 읽는 노드'를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/", "keywords": "PostgreSQL, 실행계획, 파이썬, 자동화, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "EXPLAIN (ANALYZE, FORMAT JSON)의 결과는 중첩된 dict다. 여기서 'orders를 읽는 노드'를 찾아 추정·실제 행 수를 뽑고, q-error와 조인 방식을 계산하면 플랜을 자동으로 채점할 수 있다. 이 랩의 측정 스크립트에서 실제로 쓰는 40줄과, 그 위에 얹은 단계·쿼리·반복 루프를 공개한다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/", "inLanguage": "ko", "keywords": "PostgreSQL, 실행계획, 파이썬, 자동화, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-json-tooling/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

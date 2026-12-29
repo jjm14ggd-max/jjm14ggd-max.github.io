@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터</title>
-<meta name="description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.">
+<meta name="description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터">
-<meta property="og:description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.">
+<meta property="og:description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측) — 미니데이터">
+<meta name="twitter:description" content="상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -209,7 +215,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/"><span>이전 글</span><strong>oracle rman bct 증분백업</strong></a><a class="pn next" href="/posts/2026-12-16-mysql-index-not-used-5-cases/"><span>다음 글</span><strong>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/", "keywords": "MySQL, 커버링 인덱스, COUNT, 실행계획, SQL 튜닝, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "상태별 건수 세는 쿼리가 20만 행 테이블에서 27ms씩 걸렸다. 인덱스를 하나 추가해 6ms로 줄이고, 왜 줄었는지(using_index, 힙 접근 제거)를 EXPLAIN으로 확인했다. 첫 실행 138ms → 6.9ms, 반복 실행 27.2ms → 6.2ms. 같은 작업을 인덱스 풀스캔(type=index)으로 처리하던 상태를 ref + 커버링으로 바꾼 기록과, 커버링이 안 되는 경우·쓰기 비용까지 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/", "inLanguage": "ko", "keywords": "MySQL, 커버링 인덱스, COUNT, 실행계획, SQL 튜닝, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)", "item": "https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

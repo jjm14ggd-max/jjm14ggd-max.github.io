@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터</title>
-<meta name="description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.">
+<meta name="description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터">
-<meta property="og:description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.">
+<meta property="og:description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="무중단 컷오버 761ms — 5회 측정으로 분해한 6단계 — 미니데이터">
+<meta name="twitter:description" content="읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -277,7 +283,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-target-1000/"><span>이전 글</span><strong>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다</strong></a><a class="pn next" href="/posts/2026-12-11-zfs-db-storage-tuning/"><span>다음 글</span><strong>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "무중단 컷오버 761ms — 5회 측정으로 분해한 6단계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/", "keywords": "PostgreSQL, CDC, 무중단 전환, 실측"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "무중단 컷오버 761ms — 5회 측정으로 분해한 6단계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "읽기전용 동결 → drain → 시퀀스 동기화 → 승격 → 앱 재지정 → 검증. 5회 반복해서 총 758.8~868.3ms(p50 761.4ms)가 나왔고, 유실 0행·중복 0건·아웃박스 중복 발행 0건이었다. 단계별 p50은 동결 49.7ms, drain 603.3ms, 시퀀스 31.6ms, 승격 38.9ms, 첫 쓰기 24.0ms — 시간의 79%가 drain이다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 무중단 전환, 실측", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "무중단 컷오버 761ms — 5회 측정으로 분해한 6단계", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

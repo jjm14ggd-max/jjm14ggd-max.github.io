@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터</title>
-<meta name="description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.">
+<meta name="description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터">
-<meta property="og:description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.">
+<meta property="og:description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-redo-sizing/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현 — 미니데이터">
+<meta name="twitter:description" content="버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-redo-sizing/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -959,7 +965,8 @@ Last checkpoint at           1199010530</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-dummy-db-tuning-lab/"><span>이전 글</span><strong>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</strong></a><a class="pn next" href="/posts/2026-12-11-innodb-gap-lock-deadlock/"><span>다음 글</span><strong>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/", "keywords": "MySQL, InnoDB, buffer pool, redo log, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "버퍼 풀 128MiB에 405MiB 테이블, 리두 8MiB. 같은 MySQL 8.0.43에서 설정만 바꿔 재현했다. 풀이 차면 pages_free가 0에 붙고 wait_free가 오르며 전체 스캔이 5.80초에서 0.23초(24배), 랜덤 룩업 p95가 1.04ms에서 0.09ms로 갈렸다. 리두를 8MiB로 줄이면 checkpoint age가 용량의 73.7%에 붙어 적재 처리량이 34,248에서 10,156 rows/s로 떨어지고 MY-014084 경고가 찍힌다. read-ahead를 빼고 계산한 히트율 96%가 실제로는 73%였던 함정, chunk_size 배수 반올림(192MiB→256MiB), INNODB_METRICS가 기본 disabled라 0으로 보이는 함정까지 실측값과 쿼리로 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/", "inLanguage": "ko", "keywords": "MySQL, InnoDB, buffer pool, redo log, DBA", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-redo-sizing/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

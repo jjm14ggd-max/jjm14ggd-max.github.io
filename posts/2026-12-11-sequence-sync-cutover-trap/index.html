@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터</title>
-<meta name="description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.">
+<meta name="description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터">
-<meta property="og:description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.">
+<meta property="og:description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="시퀀스 동기화를 빼면 컷오버는 &#x27;성공&#x27;하는데 INSERT만 죽는다 — 미니데이터">
+<meta name="twitter:description" content="논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -192,7 +198,8 @@ DETAIL:  Key (id)=(1) already exists.</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-safedb-tdm-informatica-governance/"><span>이전 글</span><strong>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층</strong></a><a class="pn next" href="/posts/2026-12-11-stats-analyze-maintenance/"><span>다음 글</span><strong>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/", "keywords": "PostgreSQL, CDC, 무중단 전환, 시퀀스"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "논리 복제는 시퀀스를 복제하지 않는다. 스키마를 덤프해 만든 구독자의 시퀀스는 1부터 시작하고, 컷오버 후 앱의 INSERT는 기존 id와 충돌한다. 실측: 시퀀스 동기화를 생략한 라운드에서 10초 동안 첫 쓰기가 성공하지 못했고 중복키 오류가 671회 났다. SELECT는 멀쩡했고, 데이터 유실도 0이었다 — 그래서 더 위험하다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 무중단 전환, 시퀀스", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

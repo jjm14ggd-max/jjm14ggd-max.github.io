@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측) — 미니데이터</title>
-<meta name="description" content="인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.">
+<meta name="description" content="인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측) — 미니데이터">
-<meta property="og:description" content="인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.">
+<meta property="og:description" content="인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측) — 미니데이터">
+<meta name="twitter:description" content="인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -294,7 +300,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-16-covering-index-count/"><span>이전 글</span><strong>COUNT(*)가 27ms에서 6ms로 — 커버링 인덱스 하나로 끝낸 상태별 집계 (MySQL 8.0 실측)</strong></a><a class="pn next" href="/posts/2026-12-17-moongle-sticker-24-guide/"><span>다음 글</span><strong>굿노트·카톡·노션에서 바로 쓰는 손그림 스티커 24컷 — 아기 판다 '또또'와 아기 토끼 '뭉실이' 활용법</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/", "keywords": "MySQL, 인덱스, 실행계획, SQL 튜닝, DBA, 성능"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)", "datePublished": "2026-12-16", "dateModified": "2026-12-16", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "인덱스를 만들어 두고도 EXPLAIN에 type=ALL이 찍히는 이유 다섯 가지를 MySQL 8.0.43에서 20만 행 테이블로 직접 재현했다. 컬럼 함수(DATE), 앞자리 와일드카드, 왼쪽 접두 규칙 위반, 선택도 낮은 값, 그리고 결과까지 틀리는 타입 불일치까지 — 각 케이스의 rows_examined와 실행 시간, 고친 뒤의 수치를 같이 적었다. 조건을 넣으면 위험 패턴을 짚어 주는 무료 도구 /tools/sql-checker/ 와 /tools/explain-analyzer/ 도 붙였다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/", "inLanguage": "ko", "keywords": "MySQL, 인덱스, 실행계획, SQL 튜닝, DBA, 성능", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "인덱스가 있는데 왜 풀스캔일까 — MySQL 8.0에서 옵티마이저가 인덱스를 건너뛰는 5가지 (20만 행 실측)", "item": "https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

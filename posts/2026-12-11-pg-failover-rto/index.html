@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다 — 미니데이터</title>
-<meta name="description" content="60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.">
+<meta name="description" content="60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다 — 미니데이터">
-<meta property="og:description" content="60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.">
+<meta property="og:description" content="60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다 — 미니데이터">
+<meta name="twitter:description" content="60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -663,7 +669,8 @@ python3 scripts/summary.py results/2026-12-11/runs.csv</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-outbox-exactly-once-cutover/"><span>이전 글</span><strong>아웃박스로 exactly-once를 지키며 컷오버하기 — 중복 2건이 알려준 것</strong></a><a class="pn next" href="/posts/2026-12-11-pg-logical-replication-lag-baseline/"><span>다음 글</span><strong>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/", "keywords": "PostgreSQL, HA, 장애대응, RDS, 실습·강의"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "60초짜리 Failover는 어디서 오나. PostgreSQL 16.2 두 노드를 포트만 다르게 띄우고 부하를 흘리며 primary를 SIGQUIT으로 죽이고 standby를 promote하는 실험을 5개 시나리오 23회 반복했다. RTO는 142~562ms(p50 150~245ms)로 대부분 promote가 차지했고, async는 링크 RTT×TPS 규모로 커밋 0~25건이 유실(0.02~0.12%)된 반면 sync는 8회 전부 0건 — 대신 편도 20ms 링크에서 커밋 p50 47ms·TPS 82로 1/9가 됐다. p50이 감추는 promote 5초 꼬리(wal_retrieve_retry_interval)와 재연결·멱등키 함정, 관리형으로 옮겼을 때 달라지는 것까지 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/", "inLanguage": "ko", "keywords": "PostgreSQL, HA, 장애대응, RDS, 실습·강의", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "60초짜리 Failover는 어디서 오나 — PostgreSQL 16.2 스트리밍 복제 RTO·유실을 23번 재봤다", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

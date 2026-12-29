@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층 — 미니데이터</title>
-<meta name="description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.">
+<meta name="description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층 — 미니데이터">
-<meta property="og:description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.">
+<meta property="og:description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층 — 미니데이터">
+<meta name="twitter:description" content="컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -1123,7 +1129,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-replication-slot-wal-bloat/"><span>이전 글</span><strong>구독자가 죽으면 게시자는 초당 3.3MB씩 WAL을 쌓는다 — 슬롯 적체 30초 실측</strong></a><a class="pn next" href="/posts/2026-12-11-sequence-sync-cutover-trap/"><span>다음 글</span><strong>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/", "keywords": "SafeDB, 암호화, TDM, Informatica, 개인정보, 거버넌스, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "컬럼 암호화를 켜면 = 검색은 되고 LIKE와 범위 검색은 죽는다. 암호화 방식(확률적·결정적·순서보존·형태보존)이 무엇을 허용하고 무엇을 누출하는지, 그 제약 위에서 부분검색을 어떻게 설계하는지, 운영 데이터를 테스트로 내릴 때 TDM 서브세팅·마스킹으로 참조 정합성과 재현성을 어떻게 지키는지, Informatica 대용량 배치가 어디서 멈추는지(파티셔닝·푸시다운·커밋 간격·캐시)를 한 흐름으로 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/", "inLanguage": "ko", "keywords": "SafeDB, 암호화, TDM, Informatica, 개인정보, 거버넌스, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "컬럼 암호화는 인덱스를 죽인다 — SafeDB·TDM·Informatica로 운영 데이터를 안전하게 내리는 3계층", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

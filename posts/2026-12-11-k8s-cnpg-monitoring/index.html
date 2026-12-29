@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계 — 미니데이터</title>
-<meta name="description" content="쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.">
+<meta name="description" content="쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북).">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계 — 미니데이터">
-<meta property="og:description" content="쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.">
+<meta property="og:description" content="쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북).">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-k8s-cnpg/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계 — 미니데이터">
+<meta name="twitter:description" content="쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북).">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-k8s-cnpg/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -660,7 +666,8 @@ max by (pod) (cnpg_pg_settings_setting{name="max_connections"})</code></pre></di
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-innodb-gap-lock-deadlock/"><span>이전 글</span><strong>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부</strong></a><a class="pn next" href="/posts/2026-12-11-lost-slot-resync-cost/"><span>다음 글</span><strong>잃은 슬롯은 복구가 아니라 재동기화다 — 167만 행 28초의 의미</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/", "keywords": "Kubernetes, CloudNativePG, PostgreSQL, Prometheus, HA, 모니터링"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "쿠버네티스에서 DB를 운영한다면 답해야 할 질문은 셋이다. 무엇을 선언하고(Cluster CR 1개), 무엇을 감시하고(PrometheusRule 알람 10종), 알람이 울리면 무엇을 먼저 보는가(진단→조치→확인 런북). 191줄 매니페스트·440줄 알람 규칙·27패널 대시보드와, 그 셋의 메트릭 계약을 기계로 검사하는 검증기까지 설계한 기록.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/", "inLanguage": "ko", "keywords": "Kubernetes, CloudNativePG, PostgreSQL, Prometheus, HA, 모니터링", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-11-k8s-cnpg/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

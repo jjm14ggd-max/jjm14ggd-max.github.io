@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법 — 미니데이터</title>
-<meta name="description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.">
+<meta name="description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법 — 미니데이터">
-<meta property="og:description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.">
+<meta property="og:description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법 — 미니데이터">
+<meta name="twitter:description" content="느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 &#x27;전체 시간을 먹는 쿼리&#x27;와 &#x27;한 번이 느린 쿼리&#x27;를 가르고, Top N을 뽑는 SQL과 그다음…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -156,7 +162,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-18-line44-sticker-catalog/"><span>이전 글</span><strong>LINE 이모티콘 44세트 전종 카탈로그 — 신작 6종과 다꾸 PNG 17종 총정리 (2026.12.18)</strong></a><a class="pn next" href="/posts/2026-12-18-pickle-sidework-12days/"><span>다음 글</span><strong>AI 비서에게 부업을 맡긴 12일 — 돌아온 것, 내가 누른 것, 못 하는 것</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법", "datePublished": "2026-12-18", "dateModified": "2026-12-18", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 '전체 시간을 먹는 쿼리'와 '한 번이 느린 쿼리'를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, DBA, 장애대응"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법", "datePublished": "2026-12-18", "dateModified": "2026-12-18", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "느린 쿼리를 찾을 때 애플리케이션 로그부터 뒤지면 늦습니다. pg_stat_statements의 total_exec_time, mean_exec_time, calls 세 숫자로 '전체 시간을 먹는 쿼리'와 '한 번이 느린 쿼리'를 가르고, Top N을 뽑는 SQL과 그다음 EXPLAIN으로 넘어가는 순서를 정리했습니다. 예시 수치는 가상 데이터입니다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/", "inLanguage": "ko", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, DBA, 장애대응", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "느린 쿼리 Top N, pg_stat_statements로 5분 안에 뽑는 법", "item": "https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

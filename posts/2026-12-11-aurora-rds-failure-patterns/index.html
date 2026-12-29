@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag) — 미니데이터</title>
-<meta name="description" content="관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 &#x27;적용 대기&#x27;, Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가 Aurora·RDS에서 처음 밟는 7가지 패턴과 진단 순서, 그리고 사전 점검 체크리스트.">
+<meta name="description" content="관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 &#x27;적용 대기&#x27;, Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag) — 미니데이터">
-<meta property="og:description" content="관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 &#x27;적용 대기&#x27;, Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가 Aurora·RDS에서 처음 밟는 7가지 패턴과 진단 순서, 그리고 사전 점검 체크리스트.">
+<meta property="og:description" content="관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 &#x27;적용 대기&#x27;, Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-aurora-rds/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag) — 미니데이터">
+<meta name="twitter:description" content="관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 &#x27;적용 대기&#x27;, Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-aurora-rds/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -656,7 +662,8 @@ aws cloudwatch put-metric-alarm \
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-ai-sql-review-guardrails/"><span>이전 글</span><strong>AI 코딩 에이전트(Claude Code)에 운영 SQL 리뷰·인덱스 제안을 맡길 때 반드시 걸어야 하는 5가지 검증 규칙</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-apply-worker-saturation/"><span>다음 글</span><strong>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 '적용 대기', Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가 Aurora·RDS에서 처음 밟는 7가지 패턴과 진단 순서, 그리고 사전 점검 체크리스트.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/", "keywords": "AWS, Aurora, RDS, 장애대응, Replica Lag, Parameter Group"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "관리형 DB의 장애는 엔진이 아니라 그 위의 자동화에서 난다. Parameter Group의 '적용 대기', Blue/Green 전환의 함정, 리더 엔드포인트와 복제 지연 단위(ms vs 초), RDS Proxy pinning, 스토리지 크레딧까지 — 온프레미스 DBA가 Aurora·RDS에서 처음 밟는 7가지 패턴과 진단 순서, 그리고 사전 점검 체크리스트.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/", "inLanguage": "ko", "keywords": "AWS, Aurora, RDS, 장애대응, Replica Lag, Parameter Group", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-11-aurora-rds/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서 — 미니데이터</title>
-<meta name="description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.">
+<meta name="description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서 — 미니데이터">
-<meta property="og:description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.">
+<meta property="og:description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서 — 미니데이터">
+<meta name="twitter:description" content="ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -962,7 +968,8 @@ zpool iostat -r 5</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>이전 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a><a class="pn next" href="/posts/2026-12-12-oracle-spm-plan-baseline/"><span>다음 글</span><strong>통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/", "keywords": "ZFS, Oracle, PostgreSQL, MySQL, 스토리지, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "ZFS는 레코드 단위로 쓰고 DB는 페이지 단위로 쓴다. 8K 페이지를 128K 레코드에 얹으면 한 번의 갱신이 128K 읽기+쓰기가 되고, 문서 기준으로 그 비용은 최대 16배다. recordsize를 DB 페이지에 맞추는 규칙(8K/16K/128K), vdev 생성 뒤 바꿀 수 없는 ashift, ARC와 DB 버퍼 풀의 이중 캐싱, ZIL/SLOG 동기 쓰기 병목, 스냅샷·클론으로 테스트 DB를 뜨는 순서와 일관성 조건을 운영 체크리스트로 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/", "inLanguage": "ko", "keywords": "ZFS, Oracle, PostgreSQL, MySQL, 스토리지, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "DB 페이지는 8K인데 ZFS 레코드는 128K — recordsize·ashift·ARC·SLOG를 DB 워크로드에 맞추는 순서", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

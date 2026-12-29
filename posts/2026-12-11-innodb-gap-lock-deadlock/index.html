@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부 — 미니데이터</title>
-<meta name="description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 &#x27;조회 0건 데드락&#x27;을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.">
+<meta name="description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부 — 미니데이터">
-<meta property="og:description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 &#x27;조회 0건 데드락&#x27;을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.">
+<meta property="og:description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-lock/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부 — 미니데이터">
+<meta name="twitter:description" content="행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-lock/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -1569,7 +1575,8 @@ Record lock, heap no 5 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-innodb-buffer-pool-redo-sizing/"><span>이전 글</span><strong>버퍼 풀은 비었고 조회는 8초였다 — InnoDB wait_free 폭증과 Redo Log 사이징을 8.0.43에서 재현</strong></a><a class="pn next" href="/posts/2026-12-11-k8s-cnpg-monitoring/"><span>다음 글</span><strong>쿠버네티스에서 PostgreSQL 3노드 HA 클러스터 운영 — CloudNativePG와 Prometheus 알람 10종 설계</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 '조회 0건 데드락'을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/", "keywords": "MySQL, InnoDB, 락, 데드락, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "행이 3개뿐인 테이블에서 데드락이 났다. MySQL 8.0.43에서 세션 2~3개를 교차 실행해 performance_schema.data_locks의 행을 직접 세어, 없는 행 조회가 왜 다음 레코드 앞 갭을 잠그는지, 갭 락이 서로 호환되면서 Insert Intention과는 충돌해 '조회 0건 데드락'을 만드는 이유를 재현했다. ON DUPLICATE KEY UPDATE·FK 부모-자식·인덱스 없는 조건의 데드락 3종 실제 로그와 4단 해부법, 락 4,009개를 20개로 줄인 인덱스 실측, READ COMMITTED 전환의 조건(binlog_format=ROW)과 대가까지.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/", "inLanguage": "ko", "keywords": "MySQL, InnoDB, 락, 데드락, DBA", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-11-innodb-lock/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "MySQL InnoDB REPEATABLE READ에서 왜 없는 행에도 락이 걸릴까 — Gap Lock · Next-Key Lock과 데드락 로그 4단 해부", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개 — 미니데이터</title>
-<meta name="description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat(&#x27;x&#x27;,2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.">
+<meta name="description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica).">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개 — 미니데이터">
-<meta property="og:description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat(&#x27;x&#x27;,2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.">
+<meta property="og:description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica).">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개 — 미니데이터">
+<meta name="twitter:description" content="폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica).">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -140,7 +146,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-big-transaction-visibility/"><span>이전 글</span><strong>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-lab-checklist-retro/"><span>다음 글</span><strong>CDC 무중단 전환 체크리스트 — 13편의 실측을 한 장으로</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat('x',2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/", "keywords": "PostgreSQL, CDC, 계측, 실측"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "폴링으로 지연을 재면 p50이 63ms로 나온다(실제 4.7ms, 13배). 복제 적용 시 트리거는 발화하지 않는다(session_replication_role=replica). repeat('x',2048)은 TOAST가 압축해 커밋당 WAL을 466B로 만든다(랜덤 2KB는 2,985B). pg_wal 크기는 재활용 링버퍼라 안 움직인다. pg_stat_user_tables는 1초 단위로 갱신된다. 다섯 개 모두 내가 실제로 밟은 함정이다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 계측, 실측", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "CDC 계측에서 13배 틀린 숫자를 만든 방법 — 함정 다섯 개", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

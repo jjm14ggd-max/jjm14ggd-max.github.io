@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터</title>
-<meta name="description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.">
+<meta name="description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터">
-<meta property="og:description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.">
+<meta property="og:description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙 — 미니데이터">
+<meta name="twitter:description" content="같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -229,7 +235,8 @@ LIMIT 20
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-13_pg-autovacuum-bloat-wraparound/"><span>이전 글</span><strong>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로</strong></a><a class="pn next" href="/posts/2026-12-15-explain-analyze-5min-bottleneck/"><span>다음 글</span><strong>EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/", "keywords": "PostgreSQL, 인덱스, 복합 인덱스, SQL 튜닝, DBA, 실행계획"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "같은 두 컬럼이라도 순서를 바꾸면 인덱스는 절반만 쓰인다. 왼쪽 접두 규칙에서 출발해 등호 → 정렬 → 범위 순으로 자리를 정하는 다섯 규칙, 조인 안쪽 열을 앞에 두는 이유, INCLUDE로 힙 접근을 없앨 때의 함정(VACUUM·Heap Fetches), 그리고 후보 두 개를 실제로 비교해 고르는 검증 절차를 정리했다. WHERE·JOIN·ORDER BY를 넣으면 순서와 이유, CREATE INDEX 문까지 만들어 주는 무료 도구 /tools/index-advisor/ 도 함께 붙였다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/", "inLanguage": "ko", "keywords": "PostgreSQL, 인덱스, 복합 인덱스, SQL 튜닝, DBA, 실행계획", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙", "item": "https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

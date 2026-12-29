@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터</title>
-<meta name="description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.">
+<meta name="description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터">
-<meta property="og:description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.">
+<meta property="og:description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법 — 미니데이터">
+<meta name="twitter:description" content="Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -188,7 +194,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-dependencies/"><span>이전 글</span><strong>CREATE STATISTICS 하나로 170배가 1.02가 되기까지 — 그리고 그 직후 4배 느려진 쿼리</strong></a><a class="pn next" href="/posts/2026-12-11-stats-explain-json-tooling/"><span>다음 글</span><strong>EXPLAIN JSON을 q-error 지표로 바꾸는 40줄 — 플랜을 자동으로 채점하기</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, 모니터링, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "Hash Join은 버퍼 42,750장, Nested Loop는 98,333장을 만졌다. 그런데 시간은 475.5ms 대 97.7ms로 해시가 4.9배 느렸다. Buffer usage의 shared hit/read가 정확히 무엇을 세는지, 왜 장 수와 시간이 비례하지 않는지, EXPLAIN ANALYZE에서 어떤 줄을 먼저 봐야 하는지를 실측 숫자로 정리한다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/", "inLanguage": "ko", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, 모니터링, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "버퍼를 4분의 1만 쓰는 플랜이 5배 느리다 — EXPLAIN BUFFERS를 읽는 법", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-explain-buffers/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

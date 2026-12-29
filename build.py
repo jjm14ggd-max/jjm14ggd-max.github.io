@@ -589,8 +589,14 @@ HEAD = """<!doctype html>
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
 <meta property="og:site_name" content="{site_title}">
+<meta property="og:locale" content="ko_KR">
 {og_image}
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="{twitter_card}">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{desc}">
+{twitter_image}
+<link rel="canonical" href="{canonical}">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="{site_title} RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v={css_hash}">
@@ -640,10 +646,27 @@ FOOT_PROMO = """    <p class="foot-tools foot-invite">함께 쓰는 초대 링�
 MARK = '<svg viewBox="0 0 32 32" aria-hidden="true"><ellipse cx="16" cy="8" rx="9" ry="4"/><path d="M7 8v8c0 2.2 4 4 9 4s9-1.8 9-4V8"/><path d="M7 16v8c0 2.2 4 4 9 4s9-1.8 9-4v-8"/></svg>'
 
 
+def meta_desc(s: str, limit: int = 155) -> str:
+    """검색 결과 스니펫·OG 설명에 쓰는 길이 제한(기본 155자). 문장 경계가 있으면 거기서 자른다."""
+    s = re.sub(r"\s+", " ", (s or "")).strip()
+    if len(s) <= limit:
+        return s
+    cut = s[: limit - 1]
+    best = -1
+    for mm in re.finditer(r"[.?!](?=\s)", cut):
+        best = mm.end()
+    if best >= 70:
+        return cut[:best].strip()
+    if " " in cut:
+        cut = cut[: cut.rfind(" ")]
+    return cut.rstrip(" ,·—–-") + "…"
+
+
 def page(title, desc, url, content, og_type="website", og_image="", extra_head="", footer_promo=True):
     nav = "".join(
         '<a href="%s">%s</a>' % (url_path(href), esc(label)) for href, label in NAV
     )
+    desc = meta_desc(desc)
     head = HEAD.format(
         title=attr(title),
         desc=attr(desc),
@@ -651,8 +674,11 @@ def page(title, desc, url, content, og_type="website", og_image="", extra_head="
         site_title=esc(SITE_TITLE),
         tagline=esc(SITE_TAGLINE),
         url=attr(url),
+        canonical=attr(url),
         og_type=og_type,
         og_image=f'<meta property="og:image" content="{attr(og_image)}">' if og_image else "",
+        twitter_card="summary_large_image" if og_image else "summary",
+        twitter_image=f'<meta name="twitter:image" content="{attr(og_image)}">' if og_image else "",
         mark=MARK,
         nav=nav,
         css_hash=CSS_HASH,
@@ -862,8 +888,62 @@ def product_footer(tags):
     return ""
 
 
+FAQ_HEAD_RE = re.compile(r"^##\s+(?:\d+\.\s*)?(?:자주\s*묻는\s*질문.*|.*FAQ.*)$", re.M)
+
+
+def plain_md(text: str) -> str:
+    """FAQ 답변용 평문: 마크다운 강조·링크·목록 기호·태그를 걷어낸다."""
+    t = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+    t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"\1", t)
+    t = re.sub(r"`([^`]+)`", r"\1", t)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = re.sub(r"(?:^|\s)[-*]\s+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def extract_faq(body_md: str):
+    """본문의 FAQ 섹션에서 (질문, 답변) 쌍을 뽑는다.
+    형식 1: `### 질문` + 답 문단 / 형식 2: `**Q. 질문**` + `A. 답`."""
+    m = FAQ_HEAD_RE.search(body_md)
+    if not m:
+        return []
+    rest = body_md[m.end():]
+    m2 = re.search(r"^##\s+", rest, re.M)
+    if m2:
+        rest = rest[: m2.start()]
+    pairs = []
+    for qm in re.finditer(r"^###\s+(.+?)\s*\n(.*?)(?=^###\s|\Z)", rest, re.M | re.S):
+        q = plain_md(qm.group(1))
+        a = plain_md(qm.group(2))
+        if q and a:
+            pairs.append((q, a))
+    if pairs:
+        return pairs
+    for qm in re.finditer(r"^\*\*Q\.?\s*(.+?)\*\*\s*\n+(.+?)(?=\n\s*\n|\Z)", rest, re.M | re.S):
+        q = plain_md(qm.group(1))
+        a = re.sub(r"^A\.?\s*", "", plain_md(qm.group(2)))
+        if q and a:
+            pairs.append((q, a))
+    return pairs
+
+
+def jsonld_script(obj) -> str:
+    return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
 def render_post(p, prev_p, next_p):
     body, toc = markdown_to_html(p["body_md"])
+    # 본문 이미지에 지연 로딩·비동기 디코딩을 붙인다 (갤러리 이미지는 render_gallery 가 이미 처리)
+    def _lazy_img(m):
+        tag = m.group(0)
+        if "loading=" in tag:
+            return tag
+        inner = tag[:-1].rstrip()
+        if inner.endswith("/"):
+            inner = inner[:-1].rstrip()
+        return inner + ' loading="lazy" decoding="async">'
+    body = re.sub(r"<img\b[^>]*>", _lazy_img, body)
     tags = "".join(tag_chip(t) for t in p["tags"])
     series = f'<p class="post-series">{esc(p["series"])}</p>' if p["series"] else ""
     is_ai_post = any(t in ("피클", "AI 에이전트") for t in p["tags"]) or p["slug"] in {
@@ -891,22 +971,59 @@ def render_post(p, prev_p, next_p):
     if next_p:
         nav.append(f'<a class="pn next" href="/posts/{url_path(next_p["slug"])}/"><span>다음 글</span><strong>{esc(next_p["title"])}</strong></a>')
     pn = f'<nav class="post-nav">{"".join(nav)}</nav>' if nav else ""
+    post_url = f"{SITE_URL}/posts/{quote(p['slug'])}/"
     og_image = f"{SITE_URL}/{url_path(p['cards'][0])}" if p["cards"] else ""
-    jsonld = json.dumps(
-        {
-            "@context": "https://schema.org",
-            "@type": "BlogPosting",
-            "headline": p["title"],
-            "datePublished": p["date"].isoformat(),
-            "dateModified": p["date"].isoformat(),
-            "author": {"@type": "Person", "name": AUTHOR},
-            "publisher": {"@type": "Person", "name": AUTHOR},
-            "description": p["summary"],
-            "mainEntityOfPage": f"{SITE_URL}/posts/{quote(p['slug'])}/",
-            "keywords": ", ".join(p["tags"]),
-        },
-        ensure_ascii=False,
-    )
+    if not og_image:
+        # 카드뉴스가 없는 글: 본문 첫 이미지 → 없으면 사이트 기본 OG 이미지(있을 때만)
+        m_img = re.search(r"!\[[^\]]*\]\((/[^)\s]+)\)", p["body_md"])
+        if m_img:
+            og_image = f"{SITE_URL}{m_img.group(1)}"
+        elif (ROOT / "assets" / "og-default.png").is_file():
+            og_image = f"{SITE_URL}/assets/og-default.png"
+    blogposting = {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": p["title"],
+        "datePublished": p["date"].isoformat(),
+        "dateModified": p["date"].isoformat(),
+        "author": {"@type": "Person", "name": AUTHOR, "url": SITE_URL + "/"},
+        "publisher": {"@type": "Person", "name": AUTHOR, "url": SITE_URL + "/"},
+        "description": p["summary"],
+        "mainEntityOfPage": {"@type": "WebPage", "@id": post_url},
+        "url": post_url,
+        "inLanguage": "ko",
+        "keywords": ", ".join(p["tags"]),
+    }
+    if og_image:
+        blogposting["image"] = [og_image]
+    breadcrumb = {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": SITE_TITLE, "item": SITE_URL + "/"},
+            {"@type": "ListItem", "position": 2, "name": p["title"], "item": post_url},
+        ],
+    }
+    extra_ld = jsonld_script(breadcrumb)
+    # 본문에 FAQPage JSON-LD 를 직접 넣은 글이면 자동 생성은 건너뛴다 (중복 방지)
+    if '"FAQPage"' not in p["body_md"]:
+        faq = extract_faq(p["body_md"])
+        if len(faq) >= 2:
+            extra_ld += jsonld_script(
+                {
+                    "@context": "https://schema.org",
+                    "@type": "FAQPage",
+                    "mainEntity": [
+                        {
+                            "@type": "Question",
+                            "name": q,
+                            "acceptedAnswer": {"@type": "Answer", "text": a},
+                        }
+                        for q, a in faq
+                    ],
+                }
+            )
+    jsonld = json.dumps(blogposting, ensure_ascii=False)
     content = f"""
 <article class="post">
   <header class="post-head wrap-narrow">
@@ -932,9 +1049,10 @@ def render_post(p, prev_p, next_p):
   {cta_bottom}
   <div class="wrap-narrow">{pn}</div>
   <script type="application/ld+json">{jsonld}</script>
+  {extra_ld}
 </article>"""
     content = content.replace("\n  \n", "\n")
-    return page(f"{p['title']} — {SITE_TITLE}", p["summary"], f"{SITE_URL}/posts/{quote(p['slug'])}/", content, "article", og_image, footer_promo=not p.get("hide_footer_promo"))
+    return page(f"{p['title']} — {SITE_TITLE}", p["summary"], post_url, content, "article", og_image, footer_promo=not p.get("hide_footer_promo"))
 
 
 def render_tag_index(posts):
@@ -973,7 +1091,9 @@ def render_tag_page(tag, posts):
 <section class="wrap listing">
   <div class="cards">{cards}</div>
 </section>"""
-    return page(f"#{tag} — {SITE_TITLE}", f"{tag} 태그의 글 {len(posts)}편", f"{SITE_URL}/tags/{quote(tag)}/", content)
+    # 글 1~2편짜리 태그 페이지(전체의 70% 이상)는 얇은 중복 페이지 — 색인은 허용하되 noindex 로 크롤 예산을 지킨다
+    extra = '<meta name="robots" content="noindex, follow">' if len(posts) < 3 else ""
+    return page(f"#{tag} — {SITE_TITLE}", f"{tag} 태그의 글 {len(posts)}편", f"{SITE_URL}/tags/{quote(tag)}/", content, extra_head=extra)
 
 
 def render_404():
@@ -983,7 +1103,7 @@ def render_404():
   <p class="lede">주소가 바뀌었거나 글이 내려갔을 수 있습니다.</p>
   <p><a class="btn" href="/">글 목록으로</a></p>
 </section>"""
-    return page(f"404 — {SITE_TITLE}", "페이지를 찾을 수 없습니다", SITE_URL + "/404.html", content)
+    return page(f"404 — {SITE_TITLE}", "페이지를 찾을 수 없습니다", SITE_URL + "/404.html", content, extra_head='<meta name="robots" content="noindex">')
 
 
 # ---------------------------------------------------------------------------
@@ -1462,9 +1582,18 @@ def render_study():
     )
 
 
+def _mtime_date(rel: str):
+    """정적 파일의 마지막 수정 날짜 (없으면 None → lastmod 생략)."""
+    try:
+        return dt.date.fromtimestamp((ROOT / rel).stat().st_mtime)
+    except OSError:
+        return None
+
+
 def render_feed(posts):
     items = []
-    for p in posts:
+    # 전체 본문 RSS 가 2.3MB 를 넘어 크롤러가 부담을 느낀다 → 최신 30편만 본문 포함
+    for p in posts[:30]:
         body, _ = markdown_to_html(p["body_md"])
         body = body.replace("]]>", "]]&gt;")
         link = f"{SITE_URL}/posts/{quote(p['slug'])}/"
@@ -1511,17 +1640,29 @@ def render_sitemap(posts):
         (SITE_URL + "/tools/lock-diag/", dt.date.today()),
         (SITE_URL + "/study/", dt.date.today()),
         (SITE_URL + "/tags/", dt.date.today()),
+        # 무료 돈 계산기 3종 (build.py 밖 정적 파일) · 하뿌 허브 — 마지막 수정일은 파일 mtime
+        (SITE_URL + "/shop/rent_tax_calc.html", _mtime_date("shop/rent_tax_calc.html")),
+        (SITE_URL + "/shop/fixed_cost_calc.html", _mtime_date("shop/fixed_cost_calc.html")),
+        (SITE_URL + "/shop/salary_split_calc.html", _mtime_date("shop/salary_split_calc.html")),
+        (SITE_URL + "/happu/", _mtime_date("happu/index.html")),
     ]
+    tag_counts = {}
+    for p in posts:
+        for t in p["tags"]:
+            tag_counts[t] = tag_counts.get(t, 0) + 1
     for p in posts:
         urls.append((f"{SITE_URL}/posts/{quote(p['slug'])}/", p["date"]))
         for t in p["tags"]:
-            urls.append((f"{SITE_URL}/tags/{quote(t)}/", p["date"]))
+            # noindex 처리한 얇은 태그 페이지(글 2편 이하)는 사이트맵에서도 뺀다
+            if tag_counts.get(t, 0) >= 3:
+                urls.append((f"{SITE_URL}/tags/{quote(t)}/", p["date"]))
     seen, rows = set(), []
     for u, d in urls:
         if u in seen:
             continue
         seen.add(u)
-        rows.append(f"  <url><loc>{esc(u)}</loc><lastmod>{d.isoformat()}</lastmod></url>")
+        lm = f"<lastmod>{d.isoformat()}</lastmod>" if d else ""
+        rows.append(f"  <url><loc>{esc(u)}</loc>{lm}</url>")
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

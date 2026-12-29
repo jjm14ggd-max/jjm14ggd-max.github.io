@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터</title>
-<meta name="description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 &#x27;적용이 끝났다&#x27;는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.">
+<meta name="description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터">
-<meta property="og:description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 &#x27;적용이 끝났다&#x27;는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.">
+<meta property="og:description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유 — 미니데이터">
+<meta name="twitter:description" content="5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -243,7 +249,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cdc-throughput-lag-curve/"><span>이전 글</span><strong>처리량을 5배로 올려도 p50은 5ms — 부하 사다리로 본 CDC 지연 곡선</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-cli/"><span>다음 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/", "keywords": "PostgreSQL, CDC, 무중단 전환, 성능"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "5회 컷오버에서 drain이 599~689ms로 전체 761ms의 79%를 차지했다. 승격은 32~48ms, 시퀀스 동기화는 25~34ms였다. drain은 '적용이 끝났다'는 확인이 게시자까지 돌아오는 시간이라, 줄이려면 ① 트랜잭션 크기 ② 링크 왕복 ③ 확인 주기 ④ 동결 시점 네 가지를 손봐야 한다. 각각이 이 랩에서 얼마를 차지했는지, 무엇을 아직 분리하지 못했는지 적었다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 무중단 전환, 성능", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

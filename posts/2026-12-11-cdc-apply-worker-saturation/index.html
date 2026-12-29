@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기 — 미니데이터</title>
-<meta name="description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. &#x27;따라간다&#x27;를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.">
+<meta name="description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기 — 미니데이터">
-<meta property="og:description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. &#x27;따라간다&#x27;를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.">
+<meta property="og:description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기 — 미니데이터">
+<meta name="twitter:description" content="논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -187,7 +193,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-aurora-rds-failure-patterns/"><span>이전 글</span><strong>온프레미스 DBA가 AWS Aurora·RDS 넘어와서 처음 겪는 장애 패턴 7가지 (Blue/Green · Parameter Group · Replica Lag)</strong></a><a class="pn next" href="/posts/2026-12-11-cdc-big-transaction-visibility/"><span>다음 글</span><strong>10만 행 한 트랜잭션은 커밋 전까지 안 보인다 — logical_decoding_work_mem과 스트리밍</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. '따라간다'를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/", "keywords": "PostgreSQL, CDC, 성능, 용량산정"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "논리 복제 적용은 구독당 워커 하나가 순서대로 처리한다. 부하를 올려보니 이 랩의 적용은 초당 약 1,000~1,100건에서 벽을 만났고, 그 위에서는 커밋 지연이 아니라 지연 꼬리가 먼저 무너졌다. '따라간다'를 어떻게 판정할지(적용/게시 비율, 잔량 추세, n_tup_ins)와 적용을 늘리는 세 가지 방법(병렬 적용·샤딩·배치 분할)의 조건을 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/", "inLanguage": "ko", "keywords": "PostgreSQL, CDC, 성능, 용량산정", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "적용 워커 하나의 한계는 어디인가 — 1,000 TPS에서 무너지는 CDC 따라잡기", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

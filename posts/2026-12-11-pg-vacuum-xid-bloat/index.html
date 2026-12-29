@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다 — 미니데이터</title>
-<meta name="description" content="DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.">
+<meta name="description" content="DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다 — 미니데이터">
-<meta property="og:description" content="DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.">
+<meta property="og:description" content="DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다 — 미니데이터">
+<meta name="twitter:description" content="DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -529,7 +535,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-pg-logical-replication-lag-baseline/"><span>이전 글</span><strong>논리 복제 지연은 왜 5ms에 붙어 있나 — 하트비트로 재본 CDC의 바닥값</strong></a><a class="pn next" href="/posts/2026-12-11-pgvector-rag/"><span>다음 글</span><strong>RAG는 벡터DB가 아니라 운영 문제였다 — pgvector 하이브리드 검색과 Text-to-SQL 가드레일</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/", "keywords": "PostgreSQL, autovacuum, Bloat, 락, 장애대응, 실습·강의"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "DELETE·UPDATE를 했는데 테이블 파일이 줄지 않는 이유를 PostgreSQL 16.2 실서버에서 네 가지로 재봤다. 20만 행 × 12패스 UPDATE에서 기본 autovacuum(0.2/200)은 127.8MB, 튜닝(0.02/1000)은 111.0MB까지 부풀었지만 VACUUM FULL 기준 진짜 크기는 둘 다 48.8MB — 튜닝은 파일을 줄이지 않고 최고점만 낮춘다(대가는 부하 +6.3%). REPEATABLE READ 유휴 트랜잭션 하나가 있으면 dead tuple 60만 건 중 0건이 지워지고(removable cutoff 고정), 커밋 후 3.0초에 전부 회수된다. VACUUM은 333MB를 그대로 두고 SELECT를 막지 않지만 DDL은 13초 세우고, VACUUM FULL은 3.3초 동안 모든 세션을 세우고 85.3%를 돌려준다. 마지막으로 freeze_max_age를 최소값으로 낮춰 XID 시계를 실제로 넘겨서, 서버가 3.4초 만에 aggressive vacuum을 스스로 띄우는 것까지 확인했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/", "inLanguage": "ko", "keywords": "PostgreSQL, autovacuum, Bloat, 락, 장애대응, 실습·강의", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "지웠는데 왜 파일은 그대로인가 — PostgreSQL 16.2에서 dead tuple·autovacuum·XID를 직접 재봤다", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

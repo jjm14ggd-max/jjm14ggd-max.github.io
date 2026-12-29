@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제 — 미니데이터</title>
-<meta name="description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.">
+<meta name="description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제 — 미니데이터">
-<meta property="og:description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.">
+<meta property="og:description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제 — 미니데이터">
+<meta name="twitter:description" content="최근 60분 평균·표준편차로 z-score를 계산해 |z|&gt;3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -318,7 +324,8 @@ out &amp;= valid &gt;= win // <span class="t-num">2</span>     <span class="t-cm
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-mad/"><span>이전 글</span><strong>중앙값과 MAD로 바꾸면 스파이크가 통계를 망치지 않는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-threshold/"><span>다음 글</span><strong>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "최근 60분 평균·표준편차로 z-score를 계산해 |z|>3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "최근 60분 평균·표준편차로 z-score를 계산해 |z|>3을 알람으로 삼았다. 점 단위 Recall 0.097, F1 0.160으로 처참했지만 이벤트 단위로는 36건 중 34건을 잡았고 지연도 0~52분이었다. 왜 점 지표와 이벤트 지표가 이렇게 다른지, 창이 장애에 적응하는 시간(약 60분)과 얼마나 긴 장애를 놓치는지, 시작 직후 오탐을 막는 최소 표본 규칙까지 실측한다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/", "inLanguage": "ko", "keywords": "모니터링, 통계, 운영, DBA, 파이썬", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "이동 Z-score는 왜 긴 장애를 놓치는가 — 60분 창이 스스로 적응하는 문제", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-moving-z/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

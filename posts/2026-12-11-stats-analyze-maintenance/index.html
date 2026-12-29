@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수 — 미니데이터</title>
-<meta name="description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.">
+<meta name="description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수 — 미니데이터">
-<meta property="og:description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.">
+<meta property="og:description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수 — 미니데이터">
+<meta name="twitter:description" content="ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -220,7 +226,8 @@ SHOW autovacuum_analyze_threshold;      <span class="t-cm">-- 50   (최소 50행
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-sequence-sync-cutover-trap/"><span>이전 글</span><strong>시퀀스 동기화를 빼면 컷오버는 '성공'하는데 INSERT만 죽는다</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>다음 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/", "keywords": "PostgreSQL, 통계, Autovacuum, 운영, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "ANALYZE는 표본을 읽어 pg_statistic을 다시 쓴다. 60만 행에서 콜드 19.1초, 웜 4.5초가 걸렸고 pg_statistic은 182kB에서 189kB로 늘었다. 확장 통계를 추가하면 ANALYZE 1회가 0.5초 더 든다. 통계가 낡는 네 가지 상황과, autovacuum_analyze 설정·수동 ANALYZE 시점·확장 통계 대상 테이블만 골라 분석하는 법을 실측 숫자와 함께 정리한다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/", "inLanguage": "ko", "keywords": "PostgreSQL, 통계, Autovacuum, 운영, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "통계는 언제 낡는가 — ANALYZE 비용·표본·확장 통계 유지보수", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

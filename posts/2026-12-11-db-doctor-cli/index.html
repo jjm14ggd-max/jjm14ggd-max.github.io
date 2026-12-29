@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트 — 미니데이터</title>
-<meta name="description" content="장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -&gt; 23 -&gt; 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합 테스트 12건을 재현하는 방법.">
+<meta name="description" content="장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -&gt; 23 -&gt; 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트 — 미니데이터">
-<meta property="og:description" content="장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -&gt; 23 -&gt; 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합 테스트 12건을 재현하는 방법.">
+<meta property="og:description" content="장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -&gt; 23 -&gt; 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트 — 미니데이터">
+<meta name="twitter:description" content="장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -&gt; 23 -&gt; 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -869,7 +875,8 @@ $ DB_DOCTOR_TEST_DSN=postgresql://postgres@127.0.0.1:5432/postgres \
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-cutover-drain-bottleneck/"><span>이전 글</span><strong>컷오버 시간의 79%는 drain이다 — 승격을 튜닝해도 안 줄어드는 이유</strong></a><a class="pn next" href="/posts/2026-12-11-db-doctor-mcp/"><span>다음 글</span><strong>AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -> 23 -> 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합 테스트 12건을 재현하는 방법.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/", "keywords": "PostgreSQL, MySQL, 오픈소스, 진단·모니터링, 락, Bloat"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "장애 첫 5분에 필요한 건 대시보드가 아니라 읽기 전용 SELECT 여섯 개였다. 3,829줄·검사 6종·SQL 12문장으로 만든 db-doctor의 설계, 3단 락 체인(20 -> 23 -> 26), bloat 76.4% 검출, 그리고 PostgreSQL 16.2 통합 테스트 12건을 재현하는 방법.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/", "inLanguage": "ko", "keywords": "PostgreSQL, MySQL, 오픈소스, 진단·모니터링, 락, Bloat", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

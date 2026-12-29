@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측 — 미니데이터</title>
-<meta name="description" content="채용공고가 요구하는 건 &#x27;AI가 안전하게 호출하는 DB 툴&#x27;이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL 가드레일(54개 금지 키워드·61개 금지 함수)을 연결 전에 적용했다. PostgreSQL 16.2에서 3단 락 체인·2만 행 풀스캔·RCA 초안을 실제로 뽑았고, 233개 단위 테스트와 33개 통합 테스트로 검증했다. 그 과정에서 드러난 다섯 가지 함정도 함께.">
+<meta name="description" content="채용공고가 요구하는 건 &#x27;AI가 안전하게 호출하는 DB 툴&#x27;이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측 — 미니데이터">
-<meta property="og:description" content="채용공고가 요구하는 건 &#x27;AI가 안전하게 호출하는 DB 툴&#x27;이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL 가드레일(54개 금지 키워드·61개 금지 함수)을 연결 전에 적용했다. PostgreSQL 16.2에서 3단 락 체인·2만 행 풀스캔·RCA 초안을 실제로 뽑았고, 233개 단위 테스트와 33개 통합 테스트로 검증했다. 그 과정에서 드러난 다섯 가지 함정도 함께.">
+<meta property="og:description" content="채용공고가 요구하는 건 &#x27;AI가 안전하게 호출하는 DB 툴&#x27;이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측 — 미니데이터">
+<meta name="twitter:description" content="채용공고가 요구하는 건 &#x27;AI가 안전하게 호출하는 DB 툴&#x27;이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -386,7 +392,8 @@ $ DB_DOCTOR_TEST_DSN=postgresql://... python -m pytest
   <span class="pk-url">https://pickle.com/i/8558R5LFKW5W</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-db-doctor-cli/"><span>이전 글</span><strong>운영 DB 30초 헬스체크 CLI를 직접 만든 이유 — db-doctor 설계와 PostgreSQL 16.2 장애 재현 테스트</strong></a><a class="pn next" href="/posts/2026-12-11-dummy-db-tuning-lab/"><span>다음 글</span><strong>랜덤 데이터로는 튜닝을 가르칠 수 없다 — 70만 건 편향 더미 DB 랩을 코드로 만든 기록</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "채용공고가 요구하는 건 'AI가 안전하게 호출하는 DB 툴'이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL 가드레일(54개 금지 키워드·61개 금지 함수)을 연결 전에 적용했다. PostgreSQL 16.2에서 3단 락 체인·2만 행 풀스캔·RCA 초안을 실제로 뽑았고, 233개 단위 테스트와 33개 통합 테스트로 검증했다. 그 과정에서 드러난 다섯 가지 함정도 함께.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/", "keywords": "MCP, AI 에이전트, PostgreSQL, 오픈소스, 진단·모니터링, RCA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "채용공고가 요구하는 건 'AI가 안전하게 호출하는 DB 툴'이었다. db-doctor에 MCP stdio 서버를 붙여 diagnose_health·explain_slow_query·analyze_lock_tree·generate_rca_draft 4개 툴을 만들고, SQL 가드레일(54개 금지 키워드·61개 금지 함수)을 연결 전에 적용했다. PostgreSQL 16.2에서 3단 락 체인·2만 행 풀스캔·RCA 초안을 실제로 뽑았고, 233개 단위 테스트와 33개 통합 테스트로 검증했다. 그 과정에서 드러난 다섯 가지 함정도 함께.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/", "inLanguage": "ko", "keywords": "MCP, AI 에이전트, PostgreSQL, 오픈소스, 진단·모니터링, RCA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "AI에게 DB 진단은 맡기되 쓰기 권한은 주지 않는다 — db-doctor MCP 서버 4개 툴과 PostgreSQL 16.2 실측", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

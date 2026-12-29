@@ -12,8 +12,14 @@
 <meta property="og:description" content="같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-oracle/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다 — 미니데이터">
+<meta name="twitter:description" content="같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-11-oracle/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -588,7 +594,8 @@ EXEC DBMS_STATS.GATHER_TABLE_STATS(<span class="t-st">'SALES'</span>,<span class
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-oracle-awr-ora01555/"><span>이전 글</span><strong>Oracle AWR 대기 이벤트 Top 5 해부와 ORA-01555 Snapshot too old 재발 방지 설계</strong></a><a class="pn next" href="/posts/2026-12-11-oracle-to-aws-dms-migration/"><span>다음 글</span><strong>Oracle 운영 DBA가 설계하는 AWS RDS/Aurora 무중단 마이그레이션 (SCT · DMS CDC · 정합성 검증)</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/", "keywords": "Oracle, 바인드피킹, ACS, 실행계획, SQL 튜닝, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "같은 SQL, 같은 인덱스인데 계획만 뒤집혔다. 바인드 피킹과 Adaptive Cursor Sharing의 원리, 100만 건으로 다시 재현한 기록, 그리고 새벽 배치를 11분으로 되돌린 조치까지.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/", "inLanguage": "ko", "keywords": "Oracle, 바인드피킹, ACS, 실행계획, SQL 튜닝, DBA", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-11-oracle/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "새벽 배치가 41분 걸린 날 — 범인은 인덱스가 아니라 바인드였다", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

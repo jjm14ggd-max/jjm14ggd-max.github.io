@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서 — 미니데이터</title>
-<meta name="description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.">
+<meta name="description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서 — 미니데이터">
-<meta property="og:description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.">
+<meta property="og:description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서 — 미니데이터">
+<meta name="twitter:description" content="느린 쿼리 하나를 붙들고 5분 안에 &#x27;고칠 곳&#x27;을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -306,7 +312,8 @@ Hash  (Batches: 8  Memory Usage: 16384kB)</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-15-composite-index-column-order/"><span>이전 글</span><strong>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙</strong></a><a class="pn next" href="/posts/2026-12-15-personal-ai-agent-muse/"><span>다음 글</span><strong>메타 개인 AI 에이전트 Muse — 초대 코드로 토큰 10억 받고 시작하는 법</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "느린 쿼리 하나를 붙들고 5분 안에 '고칠 곳'을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, EXPLAIN ANALYZE, DBA, 장애대응"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서", "datePublished": "2026-12-15", "dateModified": "2026-12-15", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "느린 쿼리 하나를 붙들고 5분 안에 '고칠 곳'을 정하는 순서를 정리했다. self time으로 가장 비싼 노드를 찾고(loops 곱셈 포함), 추정 행 수와 실제 행 수의 배수로 통계 문제와 데이터 문제를 가르고, Rows Removed by Filter·Heap Fetches·Sort Method·Batches로 스캔 낭비와 디스크 정렬을 확인한다. 이 블로그의 실측(11,585 loops, 98,333장 대 42,750장, 97.7ms 대 475.5ms)을 그대로 예로 썼고, 같은 판단을 자동으로 해 주는 무료 도구 /tools/explain-analyzer/ 도 함께 붙였다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/", "inLanguage": "ko", "keywords": "PostgreSQL, 실행계획, SQL 튜닝, EXPLAIN ANALYZE, DBA, 장애대응", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "EXPLAIN ANALYZE 병목, 5분 안에 잡는 법 — 볼 줄 다섯 개와 그 순서", "item": "https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

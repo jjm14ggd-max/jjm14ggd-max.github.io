@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로 — 미니데이터</title>
-<meta name="description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.">
+<meta name="description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로 — 미니데이터">
-<meta property="og:description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.">
+<meta property="og:description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">
 <meta property="og:site_name" content="미니데이터">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:image" content="https://jjm14ggd-max.github.io/assets/2026-12-13_pg-autovacuum-bloat-wraparound/01.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로 — 미니데이터">
+<meta name="twitter:description" content="bloat는 &#x27;dead tuple이 많다&#x27;와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/2026-12-13_pg-autovacuum-bloat-wraparound/01.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -722,7 +728,8 @@ pg_repack -d shop --table public.orders --only-indexes --jobs 4</code></pre></di
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-12-oracle-spm-plan-baseline/"><span>이전 글</span><strong>통계를 새로 뽑은 뒤 실행계획이 뒤집혔을 때 — Oracle SPM으로 계획을 고정하고 Evolve로 검증하는 순서</strong></a><a class="pn next" href="/posts/2026-12-15-composite-index-column-order/"><span>다음 글</span><strong>복합 인덱스 컬럼 순서, 무엇을 앞에 두나 — 등호·정렬·범위로 정하는 다섯 규칙</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로", "datePublished": "2026-12-13", "dateModified": "2026-12-13", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "bloat는 'dead tuple이 많다'와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/", "keywords": "PostgreSQL, pg_repack, autovacuum, Bloat, XID Wraparound, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로", "datePublished": "2026-12-13", "dateModified": "2026-12-13", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "bloat는 'dead tuple이 많다'와 다른 문제이고, XID는 dead tuple 수와 무관하게 온다. 두 시계를 분리해서 보는 법(pgstattuple_approx·age(datfrozenxid)·horizon을 잡는 네 가지), VACUUM·VACUUM FULL·CLUSTER·pg_repack의 잠금과 디스크 차이, pg_repack 1.5.3의 진행 단계와 실패 뒤 잔여물 정리, 4천만 경고·300만 차단 이후의 비상 순서까지 운영 절차로 정리했다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/", "inLanguage": "ko", "keywords": "PostgreSQL, pg_repack, autovacuum, Bloat, XID Wraparound, DBA", "image": ["https://jjm14ggd-max.github.io/assets/2026-12-13_pg-autovacuum-bloat-wraparound/01.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "VACUUM은 공간을 돌려주지 않는다 — pg_repack 온라인 재작성과 XID 랩어라운드 예방을 운영 순서로", "item": "https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

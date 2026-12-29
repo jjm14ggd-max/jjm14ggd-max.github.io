@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error — 미니데이터</title>
-<meta name="description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.">
+<meta name="description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN…">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error — 미니데이터">
-<meta property="og:description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.">
+<meta property="og:description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN…">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error — 미니데이터">
+<meta name="twitter:description" content="PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN…">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -311,7 +317,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-threshold/"><span>이전 글</span><strong>DB 메트릭에서 '이상'이란 무엇인가 — 정적 임계값의 성적표부터</strong></a><a class="pn next" href="/posts/2026-12-11-stats-cost-constants/"><span>다음 글</span><strong>random_page_cost를 4에서 1.1로 — 캐시 환경의 비용 모델은 어떻게 맞추나</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, 통계, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "PostgreSQL 16.2에 60만 행 주문 테이블과 300만 행 주문항목을 만들고, region·city·district 세 조건을 동시에 건 조인에서 옵티마이저가 Estimated Rows를 68행으로 잡는 동안 실제로는 11,585행이 나오는 것을 EXPLAIN ANALYZE로 확인했다. q-error 170배. 원인은 세 컬럼을 독립 사건으로 곱하는 선택도 계산이고, 이 시리즈는 그 오차를 어떻게 재고 고치고 다시 틀리는지를 실측으로 따라간다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/", "inLanguage": "ko", "keywords": "PostgreSQL, SQL 튜닝, 실행계획, 통계, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "옵티마이저는 왜 11,585행을 68행이라고 믿는가 — 독립 가정과 q-error", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-cardinality-gap/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

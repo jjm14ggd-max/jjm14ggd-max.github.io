@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유 — 미니데이터</title>
-<meta name="description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.">
+<meta name="description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유 — 미니데이터">
-<meta property="og:description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.">
+<meta property="og:description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유 — 미니데이터">
+<meta name="twitter:description" content="EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -319,7 +325,8 @@ holt_winters(db_p95_latency_seconds[1h], 0.2, 0.2)</code></pre></div>
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-anomaly-comparison/"><span>이전 글</span><strong>다섯 탐지기를 같은 데이터에 걸어 보고 — 알람을 설계하는 순서</strong></a><a class="pn next" href="/posts/2026-12-11-stats-anomaly-ks-test/"><span>다음 글</span><strong>KS 검정은 '다른가'를 답하고 '나쁜가'는 답하지 않는다</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/", "keywords": "모니터링, 통계, 운영, DBA, 파이썬"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "EWMA 관리도는 λ 하나로 감도를 조절한다. 교과서 한계식 3σ√(λ/(2-λ))를 그대로 쓰면 43,200분에서 오탐이 하루 439건 나왔다. 이론식이 백색잡음을 가정하는데 DB 메트릭은 AR(1) 자기상관을 갖기 때문이다. 보정 구간에서 EWMA 계열 자체의 표준편차를 재서 한계를 만들면 오탐이 5.3건/일로 내려오고 F1 0.673을 얻는다. λ 선택과 반감기 계산까지.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/", "inLanguage": "ko", "keywords": "모니터링, 통계, 운영, DBA, 파이썬", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "EWMA 관리도: 교과서 한계식이 자기상관 앞에서 무너지는 이유", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

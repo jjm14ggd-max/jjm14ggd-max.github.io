@@ -5,15 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="p:domain_verify" content="edbedab0f49fe1a7c9840fbae40e0e2f"/>
 <title>통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다 — 미니데이터</title>
-<meta name="description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.">
+<meta name="description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다.">
 <meta name="author" content="미니데이터">
 <meta property="og:type" content="article">
 <meta property="og:title" content="통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다 — 미니데이터">
-<meta property="og:description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.">
+<meta property="og:description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다.">
 <meta property="og:url" content="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/">
 <meta property="og:site_name" content="미니데이터">
-
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다 — 미니데이터">
+<meta name="twitter:description" content="default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다.">
+<meta name="twitter:image" content="https://jjm14ggd-max.github.io/assets/og-default.png">
+<link rel="canonical" href="https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/">
+<meta name="google-adsense-account" content="ca-pub-4746179211579459">
 <link rel="alternate" type="application/rss+xml" title="미니데이터 RSS" href="/feed.xml">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css?v=89974ac1">
@@ -257,7 +263,8 @@
   <span class="shop-url">jjm14ggd-max.github.io/shop</span>
 </a></div>
   <div class="wrap-narrow"><nav class="post-nav"><a class="pn prev" href="/posts/2026-12-11-stats-multivariate-mcv/"><span>이전 글</span><strong>일어날 수 없는 조합을 8,032행으로 부풀리는 통계 — 다변량 MCV가 필요한 이유</strong></a><a class="pn next" href="/posts/2026-12-11-zero-downtime-cutover-761ms/"><span>다음 글</span><strong>무중단 컷오버 761ms — 5회 측정으로 분해한 6단계</strong></a></nav></div>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터"}, "publisher": {"@type": "Person", "name": "미니데이터"}, "description": "default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.", "mainEntityOfPage": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA"}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다", "datePublished": "2026-12-11", "dateModified": "2026-12-11", "author": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "publisher": {"@type": "Person", "name": "미니데이터", "url": "https://jjm14ggd-max.github.io/"}, "description": "default_statistics_target을 100에서 1000으로 올리면 MCV와 히스토그램이 촘촘해진다. 그런데 3중 상관 조인의 q-error는 170배에서 168배로 사실상 그대로였다. 반면 단일 편향 컬럼은 이미 1.01로 정확했다. 통계 목표치가 고치는 것과 못 고치는 것을 pg_stats와 ANALYZE 소요 시간으로 갈라 본다.", "mainEntityOfPage": {"@type": "WebPage", "@id": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/"}, "url": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/", "inLanguage": "ko", "keywords": "PostgreSQL, 통계, 실행계획, SQL 튜닝, DBA", "image": ["https://jjm14ggd-max.github.io/assets/og-default.png"]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "미니데이터", "item": "https://jjm14ggd-max.github.io/"}, {"@type": "ListItem", "position": 2, "name": "통계 목표치를 10배로 올려도 안 고쳐지는 오차가 있다", "item": "https://jjm14ggd-max.github.io/posts/2026-12-11-stats-target-1000/"}]}</script>
 </article></main>
 <footer class="site-foot">
   <div class="wrap foot-inner">

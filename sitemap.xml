@@ -1,310 +1,111 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/stickers/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tools/lock-diag/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/stickers/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/portfolio/summary/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/roadmap/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/sql-checker/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/db-size-calc/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/pii-masker/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/index-advisor/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/explain-analyzer/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/vacuum-bloat-calc/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tools/lock-diag/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/study/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/rent_tax_calc.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/fixed_cost_calc.html</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/shop/salary_split_calc.html</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/happu/</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-29-rent-tax-credit-1400-when-applies/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/2026%EB%85%84%20%EA%B7%80%EC%86%8D/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%B0%EB%A7%90%EC%A0%95%EC%82%B0/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EB%A3%8C%20%EA%B3%84%EC%82%B0%EA%B8%B0/</loc><lastmod>2026-12-29</lastmod></url>
+  <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-29-2027-january-paycheck-pension-longterm-care/</loc><lastmod>2026-12-29</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-28-onemanshow-quote-weeklyreport-guide/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B2%AC%EC%A0%81%EC%84%9C/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A3%BC%EA%B0%84%EB%B3%B4%EA%B3%A0/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%84%EB%A6%AC%EB%9E%9C%EC%84%9C/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/1%EC%9D%B8%20%EC%82%AC%EC%97%85%EC%9E%90/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%85%EB%AC%B4%EA%B4%80%EB%A6%AC/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/CSV/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%9D%EC%82%B0%EC%84%B1/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%90%EB%A7%A8%EC%87%BC/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-25-2027-policy-guide/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EC%A0%95%EC%B1%85/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B5%9C%EC%A0%80%EC%9E%84%EA%B8%88/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%AD%EB%85%84%EB%AF%B8%EB%9E%98%EC%A0%81%EA%B8%88/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%AD%EB%85%84%EC%9B%94%EC%84%B8%20%EC%A7%80%EC%9B%90/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%AD%EB%AF%BC%EC%97%B0%EA%B8%88/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%AC%EC%A7%81%EC%B4%89%EC%A7%84%EC%88%98%EB%8B%B9/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%98%BC%EC%9D%B8%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%B0%EB%A7%90%EC%A0%95%EC%82%B0/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EB%A3%8C%20%EA%B3%84%EC%82%B0%EA%B8%B0/</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-24-rent-tax-credit-checklist/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2026%EB%85%84%20%EA%B7%80%EC%86%8D/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C%20%EA%B3%84%EC%82%B0%EA%B8%B0/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A0%ED%98%BC%EB%B6%80%EB%B6%80/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A0%88%EC%84%B8/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-24-de-ai-checklist/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EA%B8%80%EC%93%B0%EA%B8%B0/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%83%88AI/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%B4%ED%81%AC%EB%A6%AC%EC%8A%A4%ED%8A%B8/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EB%A3%8C%20%EB%B0%B0%ED%8F%AC/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EC%8A%A4%ED%83%80%20%EC%BA%A1%EC%85%98/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B8%94%EB%A1%9C%EA%B7%B8%20%EA%B8%80%EC%93%B0%EA%B8%B0/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BD%98%ED%85%90%EC%B8%A0%20%EC%A0%9C%EC%9E%91/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-24-db-incident-checklist/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Oracle/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/PostgreSQL/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/MySQL/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%20%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%84%EB%8B%A8%20%EC%88%9C%EC%84%9C/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8C%80%EA%B8%B0%20%EC%9D%B4%EB%B2%A4%ED%8A%B8/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%9D%BD/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%ED%96%89%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C%20%EC%A7%80%EC%97%B0/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-23-sticker-free-sample-free20-line66-catalog/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/LINE/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B4%EB%AA%A8%ED%8B%B0%EC%BD%98/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%8B%B0%EC%BB%A4/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EB%A3%8C%20%EC%83%98%ED%94%8C/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EB%A3%8C%20%EC%BF%A0%ED%8F%B0/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%BF%EB%85%B8%ED%8A%B8/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8B%A4%EA%BE%B8/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B4%EB%B2%A4%ED%8A%B8/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AF%B8%EB%8B%88%EB%8D%B0%EC%9D%B4%ED%84%B0/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-23-2027-salary-automation-fixed-cost-leak-guide/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EC%9B%94%EA%B8%89%20%EA%B4%80%EB%A6%AC/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EA%B8%89%20%EC%9E%90%EB%8F%99%EA%B4%80%EB%A6%AC/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%86%B5%EC%9E%A5%20%EC%AA%BC%EA%B0%9C%EA%B8%B0/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B3%A0%EC%A0%95%EB%B9%84%20%EC%A4%84%EC%9D%B4%EA%B8%B0/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%AC%EB%8F%85%EB%A3%8C%20%EC%A0%95%EB%A6%AC/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B3%A0%EC%A0%95%EB%B9%84%20%EC%A0%90%EA%B2%80/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%EC%9D%B4%EC%B2%B4/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EC%9E%AC%ED%85%8C%ED%81%AC/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A0%EB%85%84%20%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EA%B3%84%EB%B6%80/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-23-2026-rent-tax-credit-checklist/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C%20%EC%A1%B0%EA%B1%B4/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C%20%EA%B3%84%EC%82%B0/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EC%84%B8%20%EC%84%B8%EC%95%A1%EA%B3%B5%EC%A0%9C%20%EC%84%9C%EB%A5%98/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A7%9E%EB%B2%8C%EC%9D%B4/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A3%BC%EB%A7%90%EB%B6%80%EB%B6%80/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A0%84%EC%9E%85%EC%8B%A0%EA%B3%A0/</loc><lastmod>2026-12-23</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A3%BC%ED%83%9D%20%EC%84%B8%EB%8C%80%EC%A3%BC/</loc><lastmod>2026-12-23</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22_oracle-log-file-sync-cbc-latch/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AWR/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/ASH/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/log%20file%20sync/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/latch/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/cache%20buffers%20chains/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/LGWR/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/DBA/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-de-ai-instagram-blog-5-patterns/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A6%B4%EC%8A%A4%20%ED%9B%84%ED%82%B9/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SNS%20%EC%9A%B4%EC%98%81/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-conversion-copy-before-after-7-pairs/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A0%84%ED%99%98%20%EC%B9%B4%ED%94%BC/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%94%BC%EB%9D%BC%EC%9D%B4%ED%8C%85/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%84%EB%A1%9C%ED%95%84%20%EB%B0%94%EC%9D%B4%EC%98%A4/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Before%20After/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/CTA/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8C%90%EB%A7%A4%20%EB%AC%B8%EA%B5%AC/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%EB%A7%88%ED%8A%B8%EC%8A%A4%ED%86%A0%EC%96%B4/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EC%8A%A4%ED%83%80/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DM%20%EC%9D%91%EB%8C%80/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-6-bucket-salary-split-ratio-guide/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/6%EC%B9%B8%20%ED%86%B5%EC%9E%A5%20%EC%AA%BC%EA%B0%9C%EA%B8%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%94%EA%B8%89%20%EA%B4%80%EB%A6%AC/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/50%2030%2020%20%EB%B2%95%EC%B9%99/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A0%ED%98%BC%EB%B6%80%EB%B6%80%20%EA%B3%B5%EB%8F%99%ED%86%B5%EC%9E%A5/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B9%84%EC%83%81%EA%B8%88/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/ISA/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%B0%EA%B8%88%EC%A0%80%EC%B6%95/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/IRP/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A3%BC%ED%83%9D%EC%B2%AD%EC%95%BD/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%AC%ED%85%8C%ED%81%AC/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-2027-yearend-tax-newlywed-7-deductions/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EC%97%B0%EB%A7%90%EC%A0%95%EC%82%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%B0%EA%B8%88%EC%A0%80%EC%B6%95%20IRP/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B3%A0%ED%96%A5%EC%82%AC%EB%9E%91%EA%B8%B0%EB%B6%80%EA%B8%88/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-2027-subscription-telecom-delivery-fee-leak-checklist/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B3%A0%EC%A0%95%EB%B9%84%20%EC%A0%88%EC%95%BD/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%AC%EB%8F%85%EB%A3%8C%20%EC%A4%84%EC%9D%B4%EA%B8%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/OTT%20%ED%95%B4%EC%A7%80/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9C%A0%ED%8A%9C%EB%B8%8C%20%ED%94%84%EB%A6%AC%EB%AF%B8%EC%97%84%20iOS%20%EA%B2%B0%EC%A0%9C/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EA%B5%AC%EB%8F%85%20%EC%A0%95%EB%A6%AC/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A9%A4%EB%B2%84%EC%8B%AD%20%EB%B3%B8%EC%A0%84%20%EA%B3%84%EC%82%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%B0%EB%8B%AC%ED%8C%81%20%EC%A0%88%EC%95%BD/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%B0%EB%AF%BC%ED%81%B4%EB%9F%BD/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BF%A0%ED%8C%A1%20%EC%99%80%EC%9A%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%86%B5%EC%8B%A0%EB%B9%84%20%EC%A0%88%EC%95%BD/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%A0%ED%83%9D%EC%95%BD%EC%A0%95%2025%25/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%8C%EB%9C%B0%ED%8F%B0/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%ED%84%B0%EB%84%B7%20%EA%B2%B0%ED%95%A9%ED%95%A0%EC%9D%B8/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%EB%93%9C%20%EC%97%B0%ED%9A%8C%EB%B9%84/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EA%B3%A0%EC%A0%95%EB%B9%84/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-22-2027-godsaeng-money-planner-setup-guide/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%ED%94%8C%EB%9E%98%EB%84%88/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%93%EC%83%9D/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%BF%EB%85%B8%ED%8A%B8%20%ED%94%8C%EB%9E%98%EB%84%88/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%94%94%EC%A7%80%ED%84%B8%20%ED%94%8C%EB%9E%98%EB%84%88/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A3%BC%EA%B0%84%20%ED%94%8C%EB%9E%98%EB%84%88/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%B5%EA%B4%80%20%ED%8A%B8%EB%9E%98%EC%BB%A4/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EA%B3%84%EB%B6%80%20%EC%97%91%EC%85%80/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EA%B3%84%ED%9A%8D/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-21-pickle-invite-setup-guide/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/AI%20%EC%97%90%EC%9D%B4%EC%A0%84%ED%8A%B8/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%BC%ED%81%B4/</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Pickle/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EB%8C%80%20%EC%BD%94%EB%93%9C/</loc><lastmod>2026-12-21</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EC%9D%B4%EB%93%9C/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%8F%99%ED%99%94/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-21</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19_innodb-hll-purge-%EC%A7%80%EC%97%B0/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/InnoDB/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/HLL/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Undo/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Purge/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/MVCC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Long%20Transaction/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-year-end-home-party-kitchen-essentials-top6/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%B0%EB%A7%90%20%ED%99%88%ED%8C%8C%ED%8B%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A3%BC%EB%B0%A9%20%EC%A0%95%EB%A6%AC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EC%B7%A8%20%EA%BF%80%ED%85%9C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A0%ED%98%BC%20%EC%82%B4%EB%A6%BC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%90%EC%96%B4%ED%94%84%EB%9D%BC%EC%9D%B4%EC%96%B4%20%EC%A2%85%EC%9D%B4%ED%98%B8%EC%9D%BC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A4%EB%A6%AC%EC%BD%98%20%EC%A1%B0%EB%A6%AC%EB%8F%84%EA%B5%AC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%80%ED%8F%90%EC%9A%A9%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B5%AC%EB%A7%A4%20%EA%B0%80%EC%9D%B4%EB%93%9C/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-winter-humidifier-buying-guide/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%81%EC%9E%A5%EC%9D%B8%20%EB%8D%B0%EC%8A%A4%ED%81%AC%ED%85%9C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EC%8A%B5%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EC%97%B4%EC%8B%9D%20%EA%B0%80%EC%8A%B5%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B4%88%EC%9D%8C%ED%8C%8C%20%EA%B0%80%EC%8A%B5%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B8%B0%ED%99%94%EC%8B%9D%20%EA%B0%80%EC%8A%B5%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B2%A8%EC%9A%B8%20%EC%8A%B5%EA%B4%80/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-winter-desk-bedroom-gadgets-top6/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B2%A8%EC%9A%B8%EC%B2%A0%20%EA%BF%80%ED%85%9C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%81%EC%9E%A5%EC%9D%B8%20%EA%BF%80%ED%85%9C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%86%90%EB%AA%A9%20%EB%B3%B4%ED%98%B8%EB%8C%80/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%A8%EC%97%B4%20%EB%B0%9C%EB%A7%A4%ED%8A%B8/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%83%A0%EB%93%9C%20%EC%A1%B0%EB%AA%85/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%A8%EC%97%B4%20%EC%95%88%EB%8C%80/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-wedding-budget-additional-fees-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B2%B0%ED%98%BC%20%EC%A4%80%EB%B9%84%20%EC%98%88%EC%82%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B2%B0%ED%98%BC%20%EC%A4%80%EB%B9%84%20%EC%B2%B4%ED%81%AC%EB%A6%AC%EC%8A%A4%ED%8A%B8/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%88%EC%8B%9D%EC%9E%A5%20%EC%B6%94%EA%B0%80%EA%B8%88/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%EB%93%9C%EB%A9%94/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%98%BC%EC%9D%B8%EC%8B%A0%EA%B3%A0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%A0%ED%98%BC%EB%B6%80%EB%B6%80%20%ED%8A%B9%EA%B3%B5/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9B%A8%EB%94%A9%20%EC%98%88%EC%82%B0/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-uiwang-skview-special-supply-84-winning-review/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%98%EC%99%95%EC%97%AD%20SK%20VIEW/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8A%B9%EB%B3%84%EA%B3%B5%EA%B8%89/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%AD%EC%95%BD%20%EB%8B%B9%EC%B2%A8%20%ED%9B%84%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/84%E3%8E%A1/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B2%AD%EC%95%BD%20%EC%9E%90%EA%B8%88%EC%A1%B0%EB%8B%AC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/GTX-C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B6%80%EB%8F%99%EC%82%B0%20%EC%B2%AD%EC%95%BD/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-reels-shorts-thumbnail-subtitle-template-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A6%B4%EC%8A%A4%20%EC%8D%B8%EB%84%A4%EC%9D%BC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%87%BC%EC%B8%A0%20%EC%8D%B8%EB%84%A4%EC%9D%BC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%90%EB%A7%89%20%ED%85%9C%ED%94%8C%EB%A6%BF/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/3%EC%B4%88%20%ED%9B%85/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%81%EC%83%81%20%ED%8E%B8%EC%A7%91/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BA%A1%EC%BB%B7/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AF%B8%EB%A6%AC%EC%BA%94%EB%B2%84%EC%8A%A4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%88%8F%ED%8F%BC/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-phone-wallpaper-icon-pack-home-screen-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%84%EC%9D%B4%ED%8F%B0%20%EB%B0%B0%EA%B2%BD%ED%99%94%EB%A9%B4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%99%88%20%ED%99%94%EB%A9%B4%20%EA%BE%B8%EB%AF%B8%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%B1%20%EC%95%84%EC%9D%B4%EC%BD%98/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8B%A8%EC%B6%95%EC%96%B4%20%EC%95%84%EC%9D%B4%EC%BD%98/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%84%EC%9D%B4%ED%8C%A8%EB%93%9C%20%EB%B0%B0%EA%B2%BD%ED%99%94%EB%A9%B4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8C%8C%EC%8A%A4%ED%85%94%20%EB%B0%B0%EA%B2%BD%ED%99%94%EB%A9%B4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8F%B0%EA%BE%B8%EB%AF%B8%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-muse-invite-code-gfs97w-setup/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Muse/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A9%94%ED%83%80/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-monitor-stand-buying-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%20%EB%B0%9B%EC%B9%A8%EB%8C%80/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AA%A8%EB%8B%88%ED%84%B0%EC%95%94/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B1%B0%EB%B6%81%EB%AA%A9/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B1%85%EC%83%81%20%EC%A0%95%EB%A6%AC/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-kota-kinabalu-travel-packing-checklist-top7/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%95%B4%EC%99%B8%EC%97%AC%ED%96%89%20%EC%A4%80%EB%B9%84%EB%AC%BC/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BD%94%ED%83%80%ED%82%A4%EB%82%98%EB%B0%9C%EB%A3%A8%20%EC%97%AC%ED%96%89/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8F%99%EB%82%A8%EC%95%84%20%EC%97%AC%ED%96%89/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%AC%ED%96%89%20%EC%B2%B4%ED%81%AC%EB%A6%AC%EC%8A%A4%ED%8A%B8/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A9%80%ED%8B%B0%EC%96%B4%EB%8C%91%ED%84%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%A9%EC%88%98%ED%8C%A9/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%97%AC%ED%96%89%20%EA%BF%80%ED%85%9C/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-desk-wireless-charger-buying-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%84%A0%EC%B6%A9%EC%A0%84%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/3in1%20%EB%AC%B4%EC%84%A0%EC%B6%A9%EC%A0%84%EA%B8%B0/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Qi2/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-19-2027-mandalart-goal-setting-guide/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/2027%20%EB%A7%8C%EB%8B%A4%EB%9D%BC%ED%8A%B8/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%83%88%ED%95%B4%20%EB%AA%A9%ED%91%9C/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A7%8C%EB%8B%A4%EB%9D%BC%ED%8A%B8%20%EC%96%91%EC%8B%9D/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%95%B4%EB%B9%97%20%ED%8A%B8%EB%9E%98%EC%BB%A4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/100%EC%9D%BC%20%EC%B1%8C%EB%A6%B0%EC%A7%80/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%A3%A8%ED%8B%B4/</loc><lastmod>2026-12-19</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%94%84%EB%A6%B0%ED%84%B0%EB%B8%94%20PDF/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18_pgvector-hnsw-ivfflat-tuning/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/pgvector/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/HNSW/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/IVFFlat/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B2%A1%ED%84%B0%20%EA%B2%80%EC%83%89/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/RAG/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Recall/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/iterative_scan/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-sidework-setup-checklist/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%81%EC%9E%A5%EC%9D%B8%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AI%EB%B6%80%EC%97%85/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%9E%90%EB%B3%B8/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%94%94%EC%A7%80%ED%84%B8%EC%83%81%ED%92%88/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%81%AC%EB%AA%BD/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-pickle-sidework-12days/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-pg-stat-statements-slow-queries/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%ED%8A%9C%EB%8B%9D/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%A5%EC%95%A0%EB%8C%80%EC%9D%91/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-line44-sticker-catalog/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%83%88%EB%A1%9C%EA%B7%B8/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-18-first-5-minutes-db-incident/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-pg-autovacuum-threshold-tuning/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/autovacuum/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/VACUUM/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/bloat/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-muse-daily-sidework-automation/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-17-moongle-sticker-24-guide/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%94%94%EC%A7%80%ED%84%B8%20%EC%8A%A4%ED%8B%B0%EC%BB%A4/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%85%B8%EC%85%98/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%B9%B4%ED%86%A1/</loc><lastmod>2026-12-17</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-mysql-index-not-used-5-cases/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EC%84%B1%EB%8A%A5/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-16-covering-index-count/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%BB%A4%EB%B2%84%EB%A7%81%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/COUNT/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15_oracle-rman-bct-%EC%A6%9D%EB%B6%84%EB%B0%B1%EC%97%85/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AA%A8%EB%8D%B8%EB%A7%81/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-personal-ai-agent-muse/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-explain-analyze-5min-bottleneck/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/EXPLAIN%20ANALYZE/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-15-composite-index-column-order/</loc><lastmod>2026-12-15</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%ED%95%A9%20%EC%9D%B8%EB%8D%B1%EC%8A%A4/</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-13_pg-autovacuum-bloat-wraparound/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/pg_repack/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/Bloat/</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/XID%20Wraparound/</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-12-oracle-spm-plan-baseline/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SPM/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20Plan%20Baseline/</loc><lastmod>2026-12-12</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DBMS_SPM/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zfs-db-storage-tuning/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/ZFS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8A%A4%ED%86%A0%EB%A6%AC%EC%A7%80/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-zero-downtime-cutover-761ms/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/CDC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EC%A0%84%ED%99%98/</loc><lastmod>2026-12-11</lastmod></url>
@@ -330,82 +131,36 @@
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-ewma/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-anomaly-comparison/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-stats-analyze-maintenance/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Autovacuum/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-sequence-sync-cutover-trap/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%8B%9C%ED%80%80%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-safedb-tdm-informatica-governance/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SafeDB/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%94%ED%98%B8%ED%99%94/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/TDM/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Informatica/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%9C%EC%9D%B8%EC%A0%95%EB%B3%B4/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B1%B0%EB%B2%84%EB%84%8C%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-replication-slot-wal-bloat/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C%EC%8A%AC%EB%A1%AF/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-remotesql-db-access-governance/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/RemoteSQL/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DB%20%EC%A0%91%EA%B7%BC%EC%A0%9C%EC%96%B4/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%90%EC%82%AC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pgvector-rag/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Text-to-SQL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-vacuum-xid-bloat/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-logical-replication-lag-baseline/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B3%B5%EC%A0%9C/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-pg-failover-rto/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/HA/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/RDS/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-outbox-exactly-once-cutover/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%95%84%EC%9B%83%EB%B0%95%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-to-aws-dms-migration/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AWS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DMS/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Aurora/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%AC%B4%EC%A4%91%EB%8B%A8%20%EB%B0%B0%ED%8F%AC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-bind-peeking/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%94%EC%9D%B8%EB%93%9C%ED%94%BC%ED%82%B9/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/ACS/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-oracle-awr-ora01555/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-online-ddl-chunk-delete/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%ED%8C%8C%ED%8B%B0%EC%85%94%EB%8B%9D/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/DDL/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-max-slot-wal-keep-size-defense/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-lost-slot-resync-cost/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9E%AC%EB%8F%99%EA%B8%B0%ED%99%94/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-k8s-cnpg-monitoring/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Kubernetes/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/CloudNativePG/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Prometheus/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-gap-lock-deadlock/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%8D%B0%EB%93%9C%EB%9D%BD/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-innodb-buffer-pool-redo-sizing/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/buffer%20pool/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/redo%20log/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-dummy-db-tuning-lab/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-mcp/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/MCP/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%98%A4%ED%94%88%EC%86%8C%EC%8A%A4/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%A7%84%EB%8B%A8%C2%B7%EB%AA%A8%EB%8B%88%ED%84%B0%EB%A7%81/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/RCA/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-db-doctor-cli/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cutover-drain-bottleneck/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-throughput-lag-curve/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-lab-checklist-retro/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-instrumentation-traps/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B3%84%EC%B8%A1/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-big-transaction-visibility/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EB%B0%B0%EC%B9%98/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-cdc-apply-worker-saturation/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EC%9A%A9%EB%9F%89%EC%82%B0%EC%A0%95/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-aurora-rds-failure-patterns/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Replica%20Lag/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Parameter%20Group/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-sql-review-guardrails/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/AI/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/Claude%20Code/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/SQL%20%EB%A6%AC%EB%B7%B0/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/HypoPG/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-db-guardrail-rag-measure/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%80%EB%93%9C%EB%A0%88%EC%9D%BC/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://jjm14ggd-max.github.io/posts/2026-12-11-ai-agent-pickle-workflow/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://jjm14ggd-max.github.io/tags/%EA%B0%9C%EB%B0%9C%EC%9E%90%20%EC%9D%BC%EC%83%81/</loc><lastmod>2026-12-11</lastmod></url>
 </urlset>
