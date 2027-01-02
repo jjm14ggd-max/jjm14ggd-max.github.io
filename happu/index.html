@@ -34,6 +34,24 @@ h1{font-family:"HappuGaegu",sans-serif;font-size:2.5rem;line-height:1.1;margin:1
 .hero-cta{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:10px 18px;border-radius:999px;
   background:var(--ink);color:#FFFDF8;text-decoration:none;font-size:.92rem;font-weight:700;border:2px solid var(--ink)}
 .hero-cta:active{transform:translateY(1px)}
+.gift{margin:16px auto 0;max-width:440px;background:var(--card);border:2px solid var(--ink);border-radius:22px;padding:11px;text-align:left;box-shadow:0 5px 0 rgba(59,53,48,.08)}
+.gift-main{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:var(--coral);border:2px solid #B14C46;color:#FFFDF8;text-decoration:none}
+.gift-main:active{transform:translateY(1px)}
+.gift-main .ico{font-size:1.45rem;line-height:1}
+.gift-main .txt{flex:1;display:flex;flex-direction:column;line-height:1.32}
+.gift-main strong{font-size:1.04rem;font-weight:800;letter-spacing:-.01em}
+.gift-main small{font-size:.73rem;font-weight:500;opacity:.93}
+.gift-main .arr{font-size:1rem;font-weight:700}
+.gift-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.gift-sub{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:8px 6px;border-radius:14px;background:#fff;border:1.5px solid var(--ink);color:var(--ink);text-decoration:none;line-height:1.28;text-align:center}
+.gift-sub strong{font-size:.85rem;font-weight:800}
+.gift-sub small{font-size:.71rem;color:var(--muted)}
+.gift-sub.yt{border-color:var(--sky)}
+.gift-sub.yt strong{color:#33608A}
+.gift-sub:active{transform:translateY(1px)}
+.gift-note{margin:9px 2px 0;font-size:.78rem;color:var(--ink);text-align:center;line-height:1.45}
+.gift-note b{color:var(--coral);font-weight:800}
+.gift-shop{display:block;width:fit-content;margin:8px auto 1px;font-size:.75rem;color:var(--muted);text-decoration:underline;text-underline-offset:2px}
 .quick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:16px 0 2px}
 .quick a{font-size:.8rem;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 11px;text-decoration:none}
 section{margin-top:30px}
@@ -104,8 +122,21 @@ footer a{color:var(--muted)}
   <h1>하뿌 &amp; 모모</h1>
   <p class="tag">오늘도 애쓴 너의 옆자리, 하뿌 🦭</p>
   <p class="sub">6B 색연필로 그린 남극 아기 하프물범 · 매일 저녁 7시 @happu.toon</p>
-  <a class="hero-cta" href="https://www.instagram.com/happu.toon/" target="_blank" rel="noopener">인스타그램 @happu.toon 보러 가기 ↗</a>
+  <div class="gift" aria-label="하뿌 무료 선물">
+    <a class="gift-main" href="https://github.com/jjm14ggd-max/jjm14ggd-max.github.io/releases/tag/happu-winter-gift-20261230" target="_blank" rel="noopener">
+      <span class="ico" aria-hidden="true">🎁</span>
+      <span class="txt"><strong>아이폰 카톡 테마 무료 받기</strong><small>하뿌 겨울 테마 · 배경화면 5종 · 스티커 8종</small></span>
+      <span class="arr" aria-hidden="true">↗</span>
+    </a>
+    <div class="gift-row">
+      <a class="gift-sub" href="https://www.instagram.com/happu.toon/" target="_blank" rel="noopener"><strong>인스타 팔로우</strong><small>@happu.toon</small></a>
+      <a class="gift-sub yt" href="https://www.youtube.com/@happu_toon" target="_blank" rel="noopener"><strong>유튜브 보기</strong><small>@happu_toon</small></a>
+    </div>
+    <p class="gift-note">팔로우하고 댓글에 <b>‘하뿌’</b> 남기면 카톡 테마를 DM으로 보내드려요</p>
+    <a class="gift-shop" href="https://payhip.com/b/6zMKw" target="_blank" rel="noopener">🖱 윈도우 마우스포인터 굿즈 구경하기 ↗</a>
+  </div>
   <nav class="quick" aria-label="바로가기">
+    <a href="#ktheme">카톡 테마</a>
     <a href="#free">무료 굿즈</a>
     <a href="#calendar">1월 달력</a>
     <a href="#wallpaper">배경화면</a>
@@ -118,8 +149,21 @@ footer a{color:var(--muted)}
 </header>
 
 <section id="free">
-  <div class="sec-h"><h2>무료 굿즈</h2><span>5종 · 개인 소장용 · 무료</span></div>
+  <div class="sec-h"><h2>무료 굿즈</h2><span>6종 · 개인 소장용 · 무료</span></div>
   <hr class="dash">
+
+  <!-- 0. 카톡 테마 -->
+  <div class="card" id="ktheme">
+    <h3><span class="num">00</span> 하뿌 겨울 카톡 테마 <span class="tagline-pill">iPhone 전용</span></h3>
+    <p class="meta">카톡 테마(.ktheme) + 배경화면 5종 + 투명 스티커 8종 · 전부 무료</p>
+    <a href="img/ktheme_preview.jpg" target="_blank" rel="noopener"><img class="bigimg" src="img/thumb/ktheme_preview.jpg" alt="하뿌 겨울 카톡 테마 미리보기 (홈·채팅목록·채팅방·탭바)" loading="lazy" style="max-width:100%"></a>
+    <div class="btnrow">
+      <a class="btn primary" href="https://github.com/jjm14ggd-max/jjm14ggd-max.github.io/releases/download/happu-winter-gift-20261230/Happu_Winter_v1.ktheme">테마 파일 받기 <small>.ktheme · 4.8MB</small></a>
+      <a class="btn" href="https://github.com/jjm14ggd-max/jjm14ggd-max.github.io/releases/download/happu-winter-gift-20261230/Happu_Winter_Gift_Pack.zip">전체 선물팩 <small>zip · 27.5MB</small></a>
+    </div>
+    <p class="note">① 아이폰 사파리에서 테마 파일(.ktheme)을 받아 [카카오톡으로 열기] → ② 카카오톡 더보기(…) &gt; 설정 &gt; 테마 &gt; ‘하뿌 겨울’ 선택 → ③ 선물팩 안의 배경화면 5종·스티커 8종은 사진 앱에 저장해서 사용. 안드로이드용(.apk)은 없어요.</p>
+    <p class="note">개인 소장용 · 재판매·재배포 금지 · 카카오 공식 유료 이모티콘이 아닙니다. 일부 일러스트는 AI 이미지 생성을 활용했습니다.</p>
+  </div>
 
   <!-- 1. 달력 -->
   <div class="card" id="calendar">
